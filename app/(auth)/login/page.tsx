@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useForm, type SubmitHandler, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -10,43 +10,83 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { loginWithEmail, loginWithGoogle } from "../actions/login";
 
+// ✅ Fix: Renamed from FormData to avoid conflict with browser built-in FormData
 const schema = z.object({
   email: z.string().email("সঠিক ইমেইল দিন"),
   password: z.string().min(6, "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে"),
+  rememberMe: z.boolean().default(false),
 });
 
-type FormData = z.infer<typeof schema>;
+type LoginFormData = z.infer<typeof schema>;
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  // ✅ Fix: Password show/hide toggle
+  const [showPassword, setShowPassword] = useState(false);
+  // ✅ Fix: Track too many attempts
+  const [attemptCount, setAttemptCount] = useState(0);
 
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  } = useForm<LoginFormData>({
+    resolver: zodResolver(schema) as Resolver<LoginFormData>,
+    defaultValues: {
+      rememberMe: false,
+    },
+  });
 
-  async function onSubmit(data: FormData) {
+  const onSubmit: SubmitHandler<LoginFormData> = async (data) => {
+    // ✅ Fix: Rate limiting UI feedback
+    if (attemptCount >= 5) {
+      toast.error("অনেকবার চেষ্টা করা হয়েছে", {
+        description: "কিছুক্ষণ পরে আবার চেষ্টা করুন",
+      });
+      return;
+    }
+
     setLoading(true);
-    const fd = new FormData();
+
+    // ✅ Fix: Use native FormData without naming conflict
+    const fd = new globalThis.FormData();
     fd.append("email", data.email);
     fd.append("password", data.password);
 
     const result = await loginWithEmail(fd);
+
     if (result?.error) {
-      toast.error("লগইন ব্যর্থ হয়েছে", { description: result.error });
+      setAttemptCount((prev) => prev + 1);
+
+      // ✅ Fix: Field-level errors instead of just toast, password NOT cleared
+      if (
+        result.error.toLowerCase().includes("password") ||
+        result.error.toLowerCase().includes("invalid")
+      ) {
+        setError("password", {
+          type: "server",
+          message: "ইমেইল বা পাসওয়ার্ড সঠিক নয়",
+        });
+      } else {
+        toast.error("লগইন ব্যর্থ হয়েছে", { description: result.error });
+      }
     }
+
     setLoading(false);
-  }
+  };
 
   async function handleGoogle() {
     setGoogleLoading(true);
     const result = await loginWithGoogle();
     if (result?.error) {
-      toast.error("Google লগইন ব্যর্থ হয়েছে");
+      toast.error("Google লগইন ব্যর্থ হয়েছে", {
+        description: result.error,
+      });
       setGoogleLoading(false);
     }
   }
@@ -68,18 +108,33 @@ export default function LoginPage() {
       </CardHeader>
 
       <CardContent className="space-y-5">
+        {/* ✅ Fix: Rate limit warning banner */}
+        {attemptCount >= 3 && attemptCount < 5 && (
+          <div className="rounded-lg bg-yellow-50 border border-yellow-200 px-3 py-2.5 text-xs text-yellow-700">
+            ⚠️ আর {5 - attemptCount}টি চেষ্টা বাকি আছে। এরপর সাময়িকভাবে লক হয়ে
+            যাবে।
+          </div>
+        )}
+        {attemptCount >= 5 && (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-xs text-red-700">
+            🔒 অনেকবার ভুল চেষ্টার কারণে সাময়িকভাবে বন্ধ। পাসওয়ার্ড রিসেট
+            করুন।
+          </div>
+        )}
+
         {/* Google Button */}
         <Button
           type="button"
           variant="outline"
           className="w-full gap-2 h-11 text-sm font-medium"
           onClick={handleGoogle}
-          disabled={googleLoading}
+          disabled={googleLoading || attemptCount >= 5}
+          aria-busy={googleLoading}
         >
           {googleLoading ? (
-            <span className="h-4 w-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
           ) : (
-            <svg className="w-4 h-4" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
                 fill="#4285F4"
@@ -102,7 +157,7 @@ export default function LoginPage() {
         </Button>
 
         {/* Divider */}
-        <div className="relative">
+        <div className="relative" role="separator">
           <div className="absolute inset-0 flex items-center">
             <span className="w-full border-t border-gray-200" />
           </div>
@@ -114,7 +169,12 @@ export default function LoginPage() {
         </div>
 
         {/* Email/Password Form */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="space-y-4"
+          noValidate
+        >
+          {/* Email */}
           <div className="space-y-1.5">
             <Label htmlFor="email" className="text-sm text-gray-700">
               ইমেইল
@@ -124,13 +184,21 @@ export default function LoginPage() {
               type="email"
               placeholder="আপনার ইমেইল লিখুন"
               className="h-11"
+              autoComplete="email"
+              // ✅ Fix: aria attributes for accessibility
+              aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? "email-error" : undefined}
+              disabled={loading || attemptCount >= 5}
               {...register("email")}
             />
             {errors.email && (
-              <p className="text-xs text-red-500">{errors.email.message}</p>
+              <p id="email-error" className="text-xs text-red-500" role="alert">
+                {errors.email.message}
+              </p>
             )}
           </div>
 
+          {/* Password */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label htmlFor="password" className="text-sm text-gray-700">
@@ -143,25 +211,76 @@ export default function LoginPage() {
                 পাসওয়ার্ড ভুলে গেছেন?
               </Link>
             </div>
-            <Input
-              id="password"
-              type="password"
-              placeholder="পাসওয়ার্ড লিখুন"
-              className="h-11"
-              {...register("password")}
-            />
+
+            {/* ✅ Fix: Password show/hide toggle */}
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="পাসওয়ার্ড লিখুন"
+                className="h-11 pr-11"
+                autoComplete="current-password"
+                aria-invalid={!!errors.password}
+                aria-describedby={
+                  errors.password ? "password-error" : undefined
+                }
+                disabled={loading || attemptCount >= 5}
+                {...register("password")}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                aria-label={
+                  showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"
+                }
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+
             {errors.password && (
-              <p className="text-xs text-red-500">{errors.password.message}</p>
+              <p
+                id="password-error"
+                className="text-xs text-red-500"
+                role="alert"
+              >
+                {errors.password.message}
+              </p>
             )}
+          </div>
+
+          {/* ✅ Fix: Remember Me */}
+          <div className="flex items-center gap-2">
+            <input
+              id="rememberMe"
+              type="checkbox"
+              className="w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer"
+              {...register("rememberMe")}
+            />
+            <Label
+              htmlFor="rememberMe"
+              className="text-sm text-gray-600 cursor-pointer select-none"
+            >
+              আমাকে মনে রাখুন
+            </Label>
           </div>
 
           <Button
             type="submit"
             className="w-full h-11 bg-green-600 hover:bg-green-700 text-white font-medium"
-            disabled={loading}
+            disabled={loading || attemptCount >= 5}
+            aria-busy={loading}
           >
             {loading ? (
-              <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                প্রবেশ করা হচ্ছে...
+              </span>
             ) : (
               "প্রবেশ করুন"
             )}
