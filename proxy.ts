@@ -28,7 +28,6 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
   const { pathname } = request.nextUrl;
 
   const publicPaths = [
@@ -38,37 +37,17 @@ export async function proxy(request: NextRequest) {
     "/forgot-password",
     "/reset-password",
     "/public-stats",
-    "/auth/callback",
+    "/auth",
   ];
 
   const isPublic = publicPaths.some(
     (p) => pathname === p || pathname.startsWith(p),
   );
 
-  if (user) {
-    if (pathname === "/login" || pathname === "/register") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/dashboard";
-      return NextResponse.redirect(url);
-    }
-
-    if (
-      !pathname.startsWith("/profile/complete") &&
-      !pathname.startsWith("/auth") &&
-      pathname !== "/"
-    ) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_profile_complete")
-        .eq("id", user.id)
-        .single();
-
-      if (profile && !profile.is_profile_complete) {
-        const url = request.nextUrl.clone();
-        url.pathname = "/profile/complete";
-        return NextResponse.redirect(url);
-      }
-    }
+  if (!user && !isPublic) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
   }
 
   if (user && (pathname === "/login" || pathname === "/register")) {
