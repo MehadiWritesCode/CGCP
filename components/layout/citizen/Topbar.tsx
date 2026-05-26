@@ -1,0 +1,44 @@
+"use client";
+
+import { Bell, Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+
+interface TopbarProps {
+  title?: string;
+  userName?: string;
+}
+
+export function Topbar({ title = "ড্যাশবোর্ড", userName }: TopbarProps) {
+  return (
+    <header className="sticky top-0 z-20 bg-white border-b border-gray-100 px-4 md:px-6 py-3.5 flex items-center justify-between">
+      <div className="flex items-center gap-3">
+        {/* Mobile logo */}
+        <div className="md:hidden flex items-center gap-2">
+          <div className="w-7 h-7 rounded-md bg-green-600 flex items-center justify-center">
+            <span className="text-white text-xs font-bold">স</span>
+          </div>
+        </div>
+        <h1 className="font-semibold text-gray-900 text-base">{title}</h1>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Link href="/notifications">
+          <Button variant="ghost" size="icon" className="relative">
+            <Bell className="w-4 h-4 text-gray-500" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
+          </Button>
+        </Link>
+        {userName && (
+          <Link href="/profile">
+            <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
+              <span className="text-green-700 text-xs font-semibold">
+                {userName.charAt(0).toUpperCase()}
+              </span>
+            </div>
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}
