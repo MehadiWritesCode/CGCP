@@ -1,3 +1,8 @@
+import divisionsData from "./divisions.json";
+import districtsData from "./districts.json";
+import upazilasData from "./upazilas.json";
+import unionsData from "./unions.json";
+
 export interface Division {
   id: string;
   name: string;
@@ -18,17 +23,14 @@ export interface Upazila {
   bn_name: string;
 }
 
-export async function getDivisions(): Promise<Division[]> {
-  const res = await fetch("/data/divisions.json");
-  return res.json();
+export interface Union {
+  id: string;
+  upazilla_id: string;
+  name: string;
+  bn_name: string;
 }
 
-export async function getDistricts(): Promise<District[]> {
-  const res = await fetch("/data/districts.json");
-  return res.json();
-}
-
-export async function getUpazilas(): Promise<Upazila[]> {
-  const res = await fetch("/data/upazilas.json");
-  return res.json();
-}
+export const divisions = divisionsData as Division[];
+export const districts = districtsData as District[];
+export const upazilas = upazilasData as Upazila[];
+export const unions = unionsData as Union[];

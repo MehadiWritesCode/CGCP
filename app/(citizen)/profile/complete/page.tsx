@@ -11,13 +11,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
+import { LogOut } from "lucide-react";
 import {
-  getDivisions,
-  getDistricts,
-  getUpazilas,
-  type Division,
+  divisions,
+  districts,
+  upazilas,
+  unions,
   type District,
   type Upazila,
+  type Union,
 } from "@/data/location";
 
 const schema = z.object({
@@ -25,13 +27,11 @@ const schema = z.object({
     message: "NID ১০, ১৩ বা ১৭ সংখ্যার হতে হবে",
   }),
   date_of_birth: z.string().min(1, "জন্ম তারিখ দিন"),
-  gender: z.enum(["male", "female", "other"], {
-    required_error: "লিঙ্গ নির্বাচন করুন",
-  }),
+  gender: z.string().min(1, "লিঙ্গ নির্বাচন করুন"),
   division: z.string().min(1, "বিভাগ নির্বাচন করুন"),
   district: z.string().min(1, "জেলা নির্বাচন করুন"),
   upazila: z.string().min(1, "উপজেলা নির্বাচন করুন"),
-  thana: z.string().min(1, "থানা লিখুন"),
+  union_or_ward: z.string().min(1, "ইউনিয়ন নির্বাচন করুন"),
   village_or_area: z.string().optional(),
   road_or_house: z.string().optional(),
   postal_code: z
@@ -46,11 +46,9 @@ type FormData = z.infer<typeof schema>;
 export default function ProfileCompletePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [divisions, setDivisions] = useState<Division[]>([]);
-  const [districts, setDistricts] = useState<District[]>([]);
-  const [upazilas, setUpazilas] = useState<Upazila[]>([]);
   const [filteredDistricts, setFilteredDistricts] = useState<District[]>([]);
   const [filteredUpazilas, setFilteredUpazilas] = useState<Upazila[]>([]);
+  const [filteredUnions, setFilteredUnions] = useState<Union[]>([]);
 
   const {
     register,
@@ -61,36 +59,40 @@ export default function ProfileCompletePage() {
 
   const selectedDivision = watch("division");
   const selectedDistrict = watch("district");
+  const selectedUpazila = watch("upazila");
 
-  // Load location data
-  useEffect(() => {
-    Promise.all([getDivisions(), getDistricts(), getUpazilas()]).then(
-      ([divs, dists, upaz]) => {
-        setDivisions(divs);
-        setDistricts(dists);
-        setUpazilas(upaz);
-      },
-    );
-  }, []);
-
-  // Filter districts by division
   useEffect(() => {
     if (!selectedDivision) return;
     const div = divisions.find((d) => d.bn_name === selectedDivision);
     if (div) {
       setFilteredDistricts(districts.filter((d) => d.division_id === div.id));
       setFilteredUpazilas([]);
+      setFilteredUnions([]);
     }
-  }, [selectedDivision, divisions, districts]);
+  }, [selectedDivision]);
 
-  // Filter upazilas by district
   useEffect(() => {
     if (!selectedDistrict) return;
     const dist = districts.find((d) => d.bn_name === selectedDistrict);
     if (dist) {
       setFilteredUpazilas(upazilas.filter((u) => u.district_id === dist.id));
+      setFilteredUnions([]);
     }
-  }, [selectedDistrict, districts, upazilas]);
+  }, [selectedDistrict]);
+
+  useEffect(() => {
+    if (!selectedUpazila) return;
+    const upaz = upazilas.find((u) => u.bn_name === selectedUpazila);
+    if (upaz) {
+      setFilteredUnions(unions.filter((u) => u.upazilla_id === upaz.id));
+    }
+  }, [selectedUpazila]);
+
+  async function handleLogout() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/login");
+  }
 
   async function onSubmit(data: FormData) {
     setLoading(true);
@@ -110,11 +112,11 @@ export default function ProfileCompletePage() {
       .update({
         national_id: data.national_id,
         date_of_birth: data.date_of_birth,
-        gender: data.gender,
+        gender: data.gender as "male" | "female" | "other",
         division: data.division,
         district: data.district,
         upazila: data.upazila,
-        thana: data.thana,
+        union_or_ward: data.union_or_ward,
         village_or_area: data.village_or_area || null,
         road_or_house: data.road_or_house || null,
         postal_code: data.postal_code || null,
@@ -132,16 +134,29 @@ export default function ProfileCompletePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10 px-4">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <div className="flex items-center justify-center gap-2 mb-3">
+    <div className="min-h-screen bg-gray-50">
+      {/* Navbar */}
+      <nav className="bg-white border-b border-gray-100 px-6 py-4 sticky top-0 z-10">
+        <div className="max-w-2xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-md bg-green-600 flex items-center justify-center">
               <span className="text-white text-sm font-bold">স</span>
             </div>
             <span className="font-semibold text-gray-800">CGCP</span>
           </div>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-red-500 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            লগআউট
+          </button>
+        </div>
+      </nav>
+
+      <div className="max-w-2xl mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="mb-8 text-center">
           <h1 className="text-2xl font-bold text-gray-900">
             প্রোফাইল সম্পন্ন করুন
           </h1>
@@ -164,7 +179,6 @@ export default function ProfileCompletePage() {
               <h2 className="font-semibold text-gray-800">ব্যক্তিগত তথ্য</h2>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* NID */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">
                   জাতীয় পরিচয়পত্র নম্বর (NID)
@@ -181,7 +195,6 @@ export default function ProfileCompletePage() {
                 )}
               </div>
 
-              {/* DOB + Gender */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-sm text-gray-700">জন্ম তারিখ</Label>
@@ -224,7 +237,7 @@ export default function ProfileCompletePage() {
               <h2 className="font-semibold text-gray-800">স্থায়ী ঠিকানা</h2>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Division */}
+              {/* বিভাগ */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">বিভাগ</Label>
                 <select
@@ -245,7 +258,7 @@ export default function ProfileCompletePage() {
                 )}
               </div>
 
-              {/* District */}
+              {/* জেলা */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">জেলা</Label>
                 <select
@@ -267,7 +280,7 @@ export default function ProfileCompletePage() {
                 )}
               </div>
 
-              {/* Upazila */}
+              {/* উপজেলা */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">উপজেলা</Label>
                 <select
@@ -289,20 +302,31 @@ export default function ProfileCompletePage() {
                 )}
               </div>
 
-              {/* Thana */}
+              {/* ইউনিয়ন */}
               <div className="space-y-1.5">
-                <Label className="text-sm text-gray-700">থানা</Label>
-                <Input
-                  placeholder="থানার নাম লিখুন"
-                  className="h-11"
-                  {...register("thana")}
-                />
-                {errors.thana && (
-                  <p className="text-xs text-red-500">{errors.thana.message}</p>
+                <Label className="text-sm text-gray-700">
+                  ইউনিয়ন / ওয়ার্ড
+                </Label>
+                <select
+                  className="w-full h-11 rounded-md border border-gray-200 px-3 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
+                  disabled={filteredUnions.length === 0}
+                  {...register("union_or_ward")}
+                >
+                  <option value="">ইউনিয়ন নির্বাচন করুন</option>
+                  {filteredUnions.map((u) => (
+                    <option key={u.id} value={u.bn_name}>
+                      {u.bn_name}
+                    </option>
+                  ))}
+                </select>
+                {errors.union_or_ward && (
+                  <p className="text-xs text-red-500">
+                    {errors.union_or_ward.message}
+                  </p>
                 )}
               </div>
 
-              {/* Village + Road */}
+              {/* গ্রাম + রাস্তা */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-sm text-gray-700">
@@ -329,7 +353,7 @@ export default function ProfileCompletePage() {
                 </div>
               </div>
 
-              {/* Postal Code */}
+              {/* পোস্টাল কোড */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">
                   পোস্টাল কোড <span className="text-gray-400">(ঐচ্ছিক)</span>
