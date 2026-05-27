@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -44,7 +43,6 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export default function ProfileCompletePage() {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [filteredDistricts, setFilteredDistricts] = useState<District[]>([]);
   const [filteredUpazilas, setFilteredUpazilas] = useState<Upazila[]>([]);
@@ -91,7 +89,7 @@ export default function ProfileCompletePage() {
   async function handleLogout() {
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.push("/login");
+    window.location.href = "/login";
   }
 
   async function onSubmit(data: FormData) {
@@ -103,7 +101,7 @@ export default function ProfileCompletePage() {
     } = await supabase.auth.getUser();
 
     if (!user) {
-      router.push("/login");
+      window.location.href = "/login";
       return;
     }
 
@@ -120,6 +118,7 @@ export default function ProfileCompletePage() {
         village_or_area: data.village_or_area || null,
         road_or_house: data.road_or_house || null,
         postal_code: data.postal_code || null,
+        is_profile_complete: true,
       })
       .eq("id", user.id);
 
@@ -130,7 +129,7 @@ export default function ProfileCompletePage() {
     }
 
     toast.success("প্রোফাইল সম্পন্ন হয়েছে!");
-    router.push("/dashboard");
+    window.location.href = "/dashboard";
   }
 
   return (
@@ -237,7 +236,6 @@ export default function ProfileCompletePage() {
               <h2 className="font-semibold text-gray-800">স্থায়ী ঠিকানা</h2>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* বিভাগ */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">বিভাগ</Label>
                 <select
@@ -258,7 +256,6 @@ export default function ProfileCompletePage() {
                 )}
               </div>
 
-              {/* জেলা */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">জেলা</Label>
                 <select
@@ -280,7 +277,6 @@ export default function ProfileCompletePage() {
                 )}
               </div>
 
-              {/* উপজেলা */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">উপজেলা</Label>
                 <select
@@ -302,7 +298,6 @@ export default function ProfileCompletePage() {
                 )}
               </div>
 
-              {/* ইউনিয়ন */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">
                   ইউনিয়ন / ওয়ার্ড
@@ -326,7 +321,6 @@ export default function ProfileCompletePage() {
                 )}
               </div>
 
-              {/* গ্রাম + রাস্তা */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-sm text-gray-700">
@@ -353,7 +347,6 @@ export default function ProfileCompletePage() {
                 </div>
               </div>
 
-              {/* পোস্টাল কোড */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">
                   পোস্টাল কোড <span className="text-gray-400">(ঐচ্ছিক)</span>
