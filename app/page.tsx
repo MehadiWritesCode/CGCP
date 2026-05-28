@@ -14,7 +14,15 @@ export default function HomePage() {
             CGCP
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
+          <Link href="/chatbot">
+            <Button
+              variant="ghost"
+              className="text-sm text-gray-600 gap-1.5 hidden sm:flex"
+            >
+              🤖 AI সহায়তা
+            </Button>
+          </Link>
           <Link href="/login">
             <Button variant="ghost" className="text-sm text-gray-600">
               প্রবেশ করুন
@@ -50,6 +58,14 @@ export default function HomePage() {
               এখনই শুরু করুন
             </Button>
           </Link>
+          <Link href="/chatbot">
+            <Button
+              variant="outline"
+              className="h-12 px-8 text-sm font-medium text-green-600 border-green-300 hover:bg-green-50 gap-2"
+            >
+              🤖 AI সহায়তা নিন
+            </Button>
+          </Link>
           <Link href="/public-stats">
             <Button
               variant="outline"
@@ -59,6 +75,31 @@ export default function HomePage() {
             </Button>
           </Link>
         </div>
+      </section>
+
+      {/* AI Chatbot Banner */}
+      <section className="max-w-6xl mx-auto px-6 pb-10">
+        <Link href="/chatbot">
+          <div className="bg-gradient-to-r from-green-600 to-green-500 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 hover:shadow-lg transition-shadow cursor-pointer">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
+                <span className="text-3xl">🤖</span>
+              </div>
+              <div className="text-white">
+                <h3 className="font-bold text-lg">CGCP AI সহায়ক</h3>
+                <p className="text-green-100 text-sm mt-0.5">
+                  আইন, স্বাস্থ্য, কৃষি ও শিক্ষা বিষয়ে যেকোনো প্রশ্ন করুন —
+                  বিনামূল্যে, লগইন ছাড়াই
+                </p>
+              </div>
+            </div>
+            <div className="shrink-0">
+              <div className="bg-white text-green-600 font-semibold text-sm px-5 py-2.5 rounded-xl hover:bg-green-50 transition-colors">
+                এখনই জিজ্ঞেস করুন →
+              </div>
+            </div>
+          </div>
+        </Link>
       </section>
 
       {/* Stats Bar */}
@@ -135,11 +176,21 @@ export default function HomePage() {
           <p className="text-gray-500 text-sm mb-6">
             লক্ষ লক্ষ নাগরিকের সাথে একটি উন্নত বাংলাদেশ গড়ুন
           </p>
-          <Link href="/register">
-            <Button className="h-12 px-10 bg-green-600 hover:bg-green-700 text-white text-sm font-medium">
-              বিনামূল্যে নিবন্ধন করুন
-            </Button>
-          </Link>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link href="/register">
+              <Button className="h-12 px-10 bg-green-600 hover:bg-green-700 text-white text-sm font-medium">
+                বিনামূল্যে নিবন্ধন করুন
+              </Button>
+            </Link>
+            <Link href="/chatbot">
+              <Button
+                variant="outline"
+                className="h-12 px-10 text-sm font-medium text-green-600 border-green-300 hover:bg-green-50"
+              >
+                🤖 AI সহায়তা
+              </Button>
+            </Link>
+          </div>
         </div>
       </section>
 

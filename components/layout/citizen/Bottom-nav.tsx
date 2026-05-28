@@ -9,64 +9,96 @@ import {
   FileText,
   MessageSquare,
   Bell,
+  Hospital,
+  Phone,
+  FileWarning,
 } from "lucide-react";
 
 const items = [
   { label: "হোম", href: "/dashboard", icon: LayoutDashboard },
   { label: "রিপোর্ট", href: "/report/history", icon: FileText },
-  { label: "নতুন", href: "/report/new", icon: FilePlus, primary: true },
+  { label: "নতুন", href: "/report/new", icon: FilePlus },
   { label: "চ্যাট", href: "/chatbot", icon: MessageSquare },
   { label: "বিজ্ঞপ্তি", href: "/notifications", icon: Bell },
+  { label: "হাসপাতাল", href: "/services/hospitals", icon: Hospital },
+  { label: "জরুরি", href: "/services/emergency", icon: Phone },
+  { label: "অভিযোগ", href: "/services/complaints", icon: FileWarning },
 ];
+
+function NavItem({
+  item,
+  active,
+}: {
+  item: (typeof items)[0];
+  active: boolean;
+}) {
+  return (
+    <Link
+      href={item.href}
+      className="flex flex-col items-center gap-1 py-1 relative"
+      style={{ minWidth: 60 }}
+    >
+      <span
+        className={cn(
+          "absolute top-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-green-600 transition-opacity duration-200",
+          active ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <item.icon
+        className={cn(
+          "w-5 h-5 transition-colors duration-200",
+          active ? "text-green-700" : "text-gray-400",
+        )}
+      />
+      <span
+        className={cn(
+          "text-xs transition-colors duration-200 whitespace-nowrap",
+          active ? "text-green-700 font-semibold" : "text-gray-400",
+        )}
+      >
+        {item.label}
+      </span>
+    </Link>
+  );
+}
 
 export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-100 px-2 pb-safe">
-      <div className="flex items-center justify-around py-2">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-100 pb-safe">
+      {/* Scroll container — full width, scrollable */}
+      <div
+        className="flex items-center py-2 overflow-x-auto"
+        style={{
+          msOverflowStyle: "none",
+          scrollbarWidth: "none",
+          WebkitOverflowScrolling: "touch",
+        }}
+      >
         {items.map((item) => {
-          const active = pathname === item.href;
-          if (item.primary) {
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="flex flex-col items-center -mt-5"
-              >
-                <div className="w-12 h-12 rounded-full bg-green-600 flex items-center justify-center shadow-lg shadow-green-200">
-                  <item.icon className="w-5 h-5 text-white" />
-                </div>
-                <span className="text-xs text-green-600 font-medium mt-1">
-                  {item.label}
-                </span>
-              </Link>
-            );
-          }
+          const active =
+            pathname === item.href || pathname.startsWith(item.href + "/");
           return (
-            <Link
+            // Each item takes equal share of screen width for first 5, rest scroll
+            <div
               key={item.href}
-              href={item.href}
-              className="flex flex-col items-center gap-1 px-3 py-1"
+              style={{ flex: "0 0 20%", maxWidth: "20%" }}
+              className="flex justify-center"
             >
-              <item.icon
-                className={cn(
-                  "w-5 h-5",
-                  active ? "text-green-600" : "text-gray-400",
-                )}
-              />
-              <span
-                className={cn(
-                  "text-xs",
-                  active ? "text-green-600 font-medium" : "text-gray-400",
-                )}
-              >
-                {item.label}
-              </span>
-            </Link>
+              <NavItem item={item} active={active} />
+            </div>
           );
         })}
       </div>
+
+      {/* Fade hint on right edge — shows more content is scrollable */}
+      <div
+        className="pointer-events-none absolute right-0 top-0 bottom-0 w-10"
+        style={{
+          background: "linear-gradient(to left, white 30%, transparent)",
+        }}
+      />
     </nav>
   );
 }
