@@ -252,7 +252,7 @@ export default function ChatbotPage() {
         className="flex flex-col bg-gray-50"
         style={{
           // full viewport minus bottom nav (56px on mobile) + browser chrome
-          height: "calc(100dvh - 56px)",
+          height: "calc(100dvh)",
         }}
       >
         {/* Header */}

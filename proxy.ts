@@ -38,6 +38,7 @@ export async function proxy(request: NextRequest) {
     "/reset-password",
     "/public-stats",
     "/auth",
+    "/chatbot",
   ];
 
   const isPublic = publicPaths.some(
