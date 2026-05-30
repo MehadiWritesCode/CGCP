@@ -628,7 +628,6 @@ export type Database = {
           assigned_at: string | null;
           assigned_by: string | null;
           assigned_dept_id: string | null;
-          category: Database["public"]["Enums"]["report_category"];
           citizen_id: string;
           created_at: string;
           description: string;
@@ -644,8 +643,10 @@ export type Database = {
           resolved_at: string | null;
           resolved_by: string | null;
           status: Database["public"]["Enums"]["report_status"];
+          sub_category: string | null;
           thana: string | null;
           title: string;
+          union_or_ward: string | null;
           upazila: string | null;
           updated_at: string;
           upvote_count: number;
@@ -660,7 +661,6 @@ export type Database = {
           assigned_at?: string | null;
           assigned_by?: string | null;
           assigned_dept_id?: string | null;
-          category: Database["public"]["Enums"]["report_category"];
           citizen_id: string;
           created_at?: string;
           description: string;
@@ -676,8 +676,10 @@ export type Database = {
           resolved_at?: string | null;
           resolved_by?: string | null;
           status?: Database["public"]["Enums"]["report_status"];
+          sub_category?: string | null;
           thana?: string | null;
           title: string;
+          union_or_ward?: string | null;
           upazila?: string | null;
           updated_at?: string;
           upvote_count?: number;
@@ -692,7 +694,6 @@ export type Database = {
           assigned_at?: string | null;
           assigned_by?: string | null;
           assigned_dept_id?: string | null;
-          category?: Database["public"]["Enums"]["report_category"];
           citizen_id?: string;
           created_at?: string;
           description?: string;
@@ -708,8 +709,10 @@ export type Database = {
           resolved_at?: string | null;
           resolved_by?: string | null;
           status?: Database["public"]["Enums"]["report_status"];
+          sub_category?: string | null;
           thana?: string | null;
           title?: string;
+          union_or_ward?: string | null;
           upazila?: string | null;
           updated_at?: string;
           upvote_count?: number;
@@ -1892,17 +1895,45 @@ export type Database = {
         | "complaint_update"
         | "system";
       report_category:
+        | "murder"
+        | "robbery"
+        | "theft"
+        | "rape"
+        | "assault"
+        | "threat"
+        | "kidnapping"
+        | "fraud"
+        | "drug"
+        | "vandalism"
+        | "crime_other"
         | "road_damage"
-        | "power_outage"
-        | "water_supply"
-        | "crime"
-        | "emergency"
-        | "garbage"
-        | "drainage"
+        | "traffic_light"
         | "street_light"
+        | "footpath"
+        | "bridge_damage"
+        | "drainage"
+        | "garbage"
         | "public_property"
+        | "water_supply"
+        | "gas_supply"
+        | "urban_other"
         | "fire"
+        | "flood"
+        | "accident"
+        | "building_collapse"
+        | "gas_leak"
+        | "emergency_other"
         | "health_hazard"
+        | "epidemic"
+        | "hospital_issue"
+        | "health_other"
+        | "air_pollution"
+        | "water_pollution"
+        | "noise_pollution"
+        | "tree_cutting"
+        | "environment_other"
+        | "power_outage"
+        | "power_other"
         | "other";
       report_status:
         | "pending"
@@ -2081,17 +2112,45 @@ export const Constants = {
         "system",
       ],
       report_category: [
+        "murder",
+        "robbery",
+        "theft",
+        "rape",
+        "assault",
+        "threat",
+        "kidnapping",
+        "fraud",
+        "drug",
+        "vandalism",
+        "crime_other",
         "road_damage",
-        "power_outage",
-        "water_supply",
-        "crime",
-        "emergency",
-        "garbage",
-        "drainage",
+        "traffic_light",
         "street_light",
+        "footpath",
+        "bridge_damage",
+        "drainage",
+        "garbage",
         "public_property",
+        "water_supply",
+        "gas_supply",
+        "urban_other",
         "fire",
+        "flood",
+        "accident",
+        "building_collapse",
+        "gas_leak",
+        "emergency_other",
         "health_hazard",
+        "epidemic",
+        "hospital_issue",
+        "health_other",
+        "air_pollution",
+        "water_pollution",
+        "noise_pollution",
+        "tree_cutting",
+        "environment_other",
+        "power_outage",
+        "power_other",
         "other",
       ],
       report_status: [

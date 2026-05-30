@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Resolver, useForm } from "react-hook-form";
+import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -21,21 +21,18 @@ import {
   Loader2,
 } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
-
-const categories = [
-  { value: "road_damage", label: "রাস্তার ক্ষতি", emoji: "🛣️" },
-  { value: "power_outage", label: "বিদ্যুৎ বিভ্রাট", emoji: "⚡" },
-  { value: "water_supply", label: "পানি সরবরাহ", emoji: "💧" },
-  { value: "crime", label: "অপরাধ", emoji: "🚨" },
-  { value: "emergency", label: "জরুরি অবস্থা", emoji: "🆘" },
-  { value: "garbage", label: "ময়লা আবর্জনা", emoji: "🗑️" },
-  { value: "drainage", label: "ড্রেনেজ সমস্যা", emoji: "🌊" },
-  { value: "street_light", label: "রাস্তার আলো", emoji: "💡" },
-  { value: "public_property", label: "সরকারি সম্পদ", emoji: "🏛️" },
-  { value: "fire", label: "আগুন", emoji: "🔥" },
-  { value: "health_hazard", label: "স্বাস্থ্য ঝুঁকি", emoji: "⚕️" },
-  { value: "other", label: "অন্যান্য", emoji: "📋" },
-];
+import { categories, colorMap } from "@/lib/constants/categories";
+import {
+  divisions,
+  districts,
+  upazilas,
+  unions,
+  type District,
+  type Upazila,
+  type Union,
+} from "@/data/location";
+import Image from "next/image";
+import type { TablesInsert } from "@/types/database.types";
 
 const schema = z.object({
   title: z
@@ -43,8 +40,13 @@ const schema = z.object({
     .min(5, "শিরোনাম কমপক্ষে ৫ অক্ষরের হতে হবে")
     .max(150, "শিরোনাম ১৫০ অক্ষরের বেশি হবে না"),
   description: z.string().min(20, "বিবরণ কমপক্ষে ২০ অক্ষরের হতে হবে"),
-  category: z.string().min(1, "বিভাগ নির্বাচন করুন"),
-  address: z.string().min(1, "ঠিকানা দিন"),
+  parent_category: z.string().min(1, "প্রধান বিভাগ নির্বাচন করুন"),
+  category: z.string().min(1, "উপ-বিভাগ নির্বাচন করুন"),
+  division: z.string().min(1, "বিভাগ নির্বাচন করুন"),
+  district: z.string().min(1, "জেলা নির্বাচন করুন"),
+  upazila: z.string().min(1, "উপজেলা নির্বাচন করুন"),
+  union_or_ward: z.string().min(1, "ইউনিয়ন নির্বাচন করুন"),
+  address: z.string().min(1, "বিস্তারিত ঠিকানা দিন"),
   is_anonymous: z.boolean().default(false),
   is_emergency: z.boolean().default(false),
 });
@@ -57,6 +59,13 @@ interface MediaFile {
   type: "image" | "video";
 }
 
+interface ProfileLocation {
+  division: string | null;
+  district: string | null;
+  upazila: string | null;
+  union_or_ward: string | null;
+}
+
 export default function NewReportPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -67,6 +76,11 @@ export default function NewReportPage() {
     lat: number;
     lng: number;
   } | null>(null);
+  const [filteredDistricts, setFilteredDistricts] = useState<District[]>([]);
+  const [filteredUpazilas, setFilteredUpazilas] = useState<Upazila[]>([]);
+  const [filteredUnions, setFilteredUnions] = useState<Union[]>([]);
+  const [profileLocation, setProfileLocation] =
+    useState<ProfileLocation | null>(null);
 
   const {
     register,
@@ -75,16 +89,100 @@ export default function NewReportPage() {
     setValue,
     formState: { errors },
   } = useForm<FormData>({
-    resolver: zodResolver(schema) as Resolver<FormData>,
-    defaultValues: {
-      is_anonymous: false,
-      is_emergency: false,
-    },
+    resolver: zodResolver(schema),
+    defaultValues: { is_anonymous: false, is_emergency: false },
   });
 
   const isAnonymous = watch("is_anonymous");
   const isEmergency = watch("is_emergency");
+  const selectedParent = watch("parent_category");
   const selectedCategory = watch("category");
+  const selectedDivision = watch("division");
+  const selectedDistrict = watch("district");
+  const selectedUpazila = watch("upazila");
+
+  const activeParent = categories.find((c) => c.value === selectedParent);
+
+  // Load profile location
+  useEffect(() => {
+    async function load() {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase
+        .from("profiles")
+        .select("division, district, upazila, union_or_ward")
+        .eq("id", user.id)
+        .single();
+      if (data) setProfileLocation(data as ProfileLocation);
+    }
+    load();
+  }, []);
+
+  // Division → District
+  useEffect(() => {
+    if (!selectedDivision) return;
+    const div = divisions.find((d) => d.bn_name === selectedDivision);
+    if (div) {
+      setFilteredDistricts(districts.filter((d) => d.division_id === div.id));
+      setFilteredUpazilas([]);
+      setFilteredUnions([]);
+    }
+  }, [selectedDivision]);
+
+  // District → Upazila
+  useEffect(() => {
+    if (!selectedDistrict) return;
+    const dist = districts.find((d) => d.bn_name === selectedDistrict);
+    if (dist) {
+      setFilteredUpazilas(upazilas.filter((u) => u.district_id === dist.id));
+      setFilteredUnions([]);
+    }
+  }, [selectedDistrict]);
+
+  // Upazila → Union
+  useEffect(() => {
+    if (!selectedUpazila) return;
+    const upaz = upazilas.find((u) => u.bn_name === selectedUpazila);
+    if (upaz) {
+      setFilteredUnions(unions.filter((u) => u.upazilla_id === upaz.id));
+    }
+  }, [selectedUpazila]);
+
+  // Reset sub-category when parent changes
+  useEffect(() => {
+    setValue("category", "");
+  }, [selectedParent, setValue]);
+
+  function applyProfileLocation() {
+    if (!profileLocation) return;
+    setValue("division", profileLocation.division ?? "");
+    setValue("district", profileLocation.district ?? "");
+    setValue("upazila", profileLocation.upazila ?? "");
+    setValue("union_or_ward", profileLocation.union_or_ward ?? "");
+
+    const div = divisions.find((d) => d.bn_name === profileLocation.division);
+    if (div) {
+      const dists = districts.filter((d) => d.division_id === div.id);
+      setFilteredDistricts(dists);
+      const dist = dists.find((d) => d.bn_name === profileLocation.district);
+      if (dist) {
+        const upaz = upazilas.filter((u) => u.district_id === dist.id);
+        setFilteredUpazilas(upaz);
+        const upazItem = upaz.find(
+          (u) => u.bn_name === profileLocation.upazila,
+        );
+        if (upazItem) {
+          setFilteredUnions(
+            unions.filter((u) => u.upazilla_id === upazItem.id),
+          );
+        }
+      }
+    }
+    toast.success("প্রোফাইলের ঠিকানা যোগ হয়েছে");
+  }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
@@ -92,13 +190,11 @@ export default function NewReportPage() {
       toast.error("সর্বোচ্চ ৫টি ফাইল আপলোড করা যাবে");
       return;
     }
-
     const newFiles: MediaFile[] = files.map((file) => ({
       file,
       preview: URL.createObjectURL(file),
       type: file.type.startsWith("video/") ? "video" : "image",
     }));
-
     setMediaFiles((prev) => [...prev, ...newFiles]);
   }
 
@@ -113,10 +209,7 @@ export default function NewReportPage() {
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setLocation({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
+        setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         toast.success("অবস্থান পাওয়া গেছে!");
         setLocating(false);
       },
@@ -135,17 +228,13 @@ export default function NewReportPage() {
     for (const media of mediaFiles) {
       const ext = media.file.name.split(".").pop();
       const path = `${userId}/${reportId}/${uuidv4()}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
+      const { error } = await supabase.storage
         .from("report-media")
         .upload(path, media.file);
-
-      if (uploadError) continue;
-
+      if (error) continue;
       const { data: urlData } = supabase.storage
         .from("report-media")
         .getPublicUrl(path);
-
       await supabase.from("report_media").insert({
         report_id: reportId,
         uploaded_by: userId,
@@ -158,42 +247,36 @@ export default function NewReportPage() {
     }
   }
 
-  async function onSubmit(data: FormData) {
+  const onSubmit: SubmitHandler<FormData> = async (data) => {
     setLoading(true);
     const supabase = createClient();
-
     const {
       data: { user },
     } = await supabase.auth.getUser();
-
     if (!user) {
       router.push("/login");
       return;
     }
 
-    // Get profile for location data
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("division, district, upazila")
-      .eq("id", user.id)
-      .single();
+    const insertData: TablesInsert<"reports"> = {
+      citizen_id: user.id,
+      title: data.title,
+      description: data.description,
+      sub_category: data.category,
+      address: data.address,
+      latitude: location?.lat ?? null,
+      longitude: location?.lng ?? null,
+      division: data.division,
+      district: data.district,
+      upazila: data.upazila,
+      union_or_ward: data.union_or_ward,
+      is_anonymous: data.is_anonymous,
+      is_emergency: data.is_emergency,
+    };
 
     const { data: report, error } = await supabase
       .from("reports")
-      .insert({
-        citizen_id: user.id,
-        title: data.title,
-        description: data.description,
-        category: data.category as never,
-        address: data.address,
-        latitude: location?.lat ?? null,
-        longitude: location?.lng ?? null,
-        division: profile?.division ?? null,
-        district: profile?.district ?? null,
-        upazila: profile?.upazila ?? null,
-        is_anonymous: data.is_anonymous,
-        is_emergency: data.is_emergency,
-      })
+      .insert(insertData)
       .select()
       .single();
 
@@ -205,14 +288,13 @@ export default function NewReportPage() {
       return;
     }
 
-    // Upload media
     if (mediaFiles.length > 0) {
       await uploadMedia(supabase, report.id, user.id);
     }
 
     toast.success("রিপোর্ট সফলভাবে জমা হয়েছে!");
     router.push(`/report/${report.id}`);
-  }
+  };
 
   return (
     <div className="flex flex-col min-h-screen pb-20 md:pb-0">
@@ -244,51 +326,101 @@ export default function NewReportPage() {
               </p>
             </div>
             <div
-              className={`w-11 h-6 rounded-full transition-colors ${isEmergency ? "bg-red-500" : "bg-gray-200"}`}
+              className={`w-11 h-6 rounded-full transition-colors ${
+                isEmergency ? "bg-red-500" : "bg-gray-200"
+              }`}
             >
               <div
-                className={`w-5 h-5 bg-white rounded-full shadow mt-0.5 transition-transform ${isEmergency ? "translate-x-5" : "translate-x-0.5"}`}
+                className={`w-5 h-5 bg-white rounded-full shadow mt-0.5 transition-transform ${
+                  isEmergency ? "translate-x-5" : "translate-x-0.5"
+                }`}
               />
             </div>
           </button>
 
-          {/* Category */}
+          {/* Parent Category */}
           <Card className="border border-gray-200 shadow-sm">
             <CardHeader className="pb-3">
               <h2 className="font-semibold text-gray-800 text-sm">
                 সমস্যার ধরন <span className="text-red-500">*</span>
               </h2>
             </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                {categories.map((cat) => (
-                  <button
-                    key={cat.value}
-                    type="button"
-                    onClick={() => setValue("category", cat.value)}
-                    className={`flex flex-col items-center gap-1.5 p-2.5 rounded-lg border transition-all text-center ${
-                      selectedCategory === cat.value
-                        ? "border-green-500 bg-green-50"
-                        : "border-gray-100 hover:border-gray-200 bg-white"
-                    }`}
-                  >
-                    <span className="text-xl">{cat.emoji}</span>
-                    <span
-                      className={`text-xs leading-tight ${
-                        selectedCategory === cat.value
-                          ? "text-green-700 font-medium"
-                          : "text-gray-600"
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {categories.map((cat) => {
+                  const colors = colorMap[cat.color];
+                  const isSelected = selectedParent === cat.value;
+                  return (
+                    <button
+                      key={cat.value}
+                      type="button"
+                      onClick={() => setValue("parent_category", cat.value)}
+                      className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all ${
+                        isSelected
+                          ? colors.selected
+                          : `${colors.bg} ${colors.border} hover:opacity-80`
                       }`}
                     >
-                      {cat.label}
-                    </span>
-                  </button>
-                ))}
+                      <span className="text-xl">{cat.emoji}</span>
+                      <span
+                        className={`text-xs font-medium leading-tight text-center ${
+                          isSelected ? "text-white" : colors.text
+                        }`}
+                      >
+                        {cat.label}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              {errors.category && (
-                <p className="text-xs text-red-500 mt-2">
-                  {errors.category.message}
+              {errors.parent_category && (
+                <p className="text-xs text-red-500">
+                  {errors.parent_category.message}
                 </p>
+              )}
+              <input type="hidden" {...register("parent_category")} />
+
+              {/* Sub Category */}
+              {activeParent && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-gray-600">
+                    {activeParent.label} এর উপ-বিভাগ:
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {activeParent.subCategories.map((sub) => {
+                      const colors = colorMap[activeParent.color];
+                      const isSelected = selectedCategory === sub.value;
+                      return (
+                        <button
+                          key={sub.value}
+                          type="button"
+                          onClick={() => setValue("category", sub.value)}
+                          className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border-2 transition-all text-left ${
+                            isSelected
+                              ? colors.selected
+                              : `bg-white ${colors.border} hover:${colors.bg}`
+                          }`}
+                        >
+                          <span className="text-base shrink-0">
+                            {sub.emoji}
+                          </span>
+                          <span
+                            className={`text-xs font-medium ${
+                              isSelected ? "text-white" : colors.text
+                            }`}
+                          >
+                            {sub.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {errors.category && (
+                    <p className="text-xs text-red-500">
+                      {errors.category.message}
+                    </p>
+                  )}
+                </div>
               )}
               <input type="hidden" {...register("category")} />
             </CardContent>
@@ -337,9 +469,21 @@ export default function NewReportPage() {
           {/* Location */}
           <Card className="border border-gray-200 shadow-sm">
             <CardHeader className="pb-3">
-              <h2 className="font-semibold text-gray-800 text-sm">অবস্থান</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-gray-800 text-sm">অবস্থান</h2>
+                {profileLocation && (
+                  <button
+                    type="button"
+                    onClick={applyProfileLocation}
+                    className="text-xs text-green-600 hover:text-green-700 font-medium"
+                  >
+                    প্রোফাইলের ঠিকানা ব্যবহার করুন →
+                  </button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
+              {/* GPS */}
               <Button
                 type="button"
                 variant="outline"
@@ -361,12 +505,108 @@ export default function NewReportPage() {
                   : "GPS অবস্থান নিন"}
               </Button>
 
+              {/* Division */}
               <div className="space-y-1.5">
                 <Label className="text-sm text-gray-700">
-                  ঠিকানা <span className="text-red-500">*</span>
+                  বিভাগ <span className="text-red-500">*</span>
+                </Label>
+                <select
+                  className="w-full h-11 rounded-md border border-gray-200 px-3 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
+                  {...register("division")}
+                >
+                  <option value="">বিভাগ নির্বাচন করুন</option>
+                  {divisions.map((d) => (
+                    <option key={d.id} value={d.bn_name}>
+                      {d.bn_name}
+                    </option>
+                  ))}
+                </select>
+                {errors.division && (
+                  <p className="text-xs text-red-500">
+                    {errors.division.message}
+                  </p>
+                )}
+              </div>
+
+              {/* District */}
+              <div className="space-y-1.5">
+                <Label className="text-sm text-gray-700">
+                  জেলা <span className="text-red-500">*</span>
+                </Label>
+                <select
+                  className="w-full h-11 rounded-md border border-gray-200 px-3 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
+                  disabled={filteredDistricts.length === 0}
+                  {...register("district")}
+                >
+                  <option value="">জেলা নির্বাচন করুন</option>
+                  {filteredDistricts.map((d) => (
+                    <option key={d.id} value={d.bn_name}>
+                      {d.bn_name}
+                    </option>
+                  ))}
+                </select>
+                {errors.district && (
+                  <p className="text-xs text-red-500">
+                    {errors.district.message}
+                  </p>
+                )}
+              </div>
+
+              {/* Upazila */}
+              <div className="space-y-1.5">
+                <Label className="text-sm text-gray-700">
+                  উপজেলা <span className="text-red-500">*</span>
+                </Label>
+                <select
+                  className="w-full h-11 rounded-md border border-gray-200 px-3 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
+                  disabled={filteredUpazilas.length === 0}
+                  {...register("upazila")}
+                >
+                  <option value="">উপজেলা নির্বাচন করুন</option>
+                  {filteredUpazilas.map((u) => (
+                    <option key={u.id} value={u.bn_name}>
+                      {u.bn_name}
+                    </option>
+                  ))}
+                </select>
+                {errors.upazila && (
+                  <p className="text-xs text-red-500">
+                    {errors.upazila.message}
+                  </p>
+                )}
+              </div>
+
+              {/* Union */}
+              <div className="space-y-1.5">
+                <Label className="text-sm text-gray-700">
+                  ইউনিয়ন / ওয়ার্ড <span className="text-red-500">*</span>
+                </Label>
+                <select
+                  className="w-full h-11 rounded-md border border-gray-200 px-3 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
+                  disabled={filteredUnions.length === 0}
+                  {...register("union_or_ward")}
+                >
+                  <option value="">ইউনিয়ন নির্বাচন করুন</option>
+                  {filteredUnions.map((u) => (
+                    <option key={u.id} value={u.bn_name}>
+                      {u.bn_name}
+                    </option>
+                  ))}
+                </select>
+                {errors.union_or_ward && (
+                  <p className="text-xs text-red-500">
+                    {errors.union_or_ward.message}
+                  </p>
+                )}
+              </div>
+
+              {/* Address */}
+              <div className="space-y-1.5">
+                <Label className="text-sm text-gray-700">
+                  বিস্তারিত ঠিকানা <span className="text-red-500">*</span>
                 </Label>
                 <Input
-                  placeholder="রাস্তা, এলাকা, উপজেলা"
+                  placeholder="রাস্তা, বাড়ি নম্বর বা নিকটবর্তী স্থান"
                   className="h-11"
                   {...register("address")}
                 />
@@ -393,7 +633,6 @@ export default function NewReportPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              {/* Preview */}
               {mediaFiles.length > 0 && (
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {mediaFiles.map((media, i) => (
@@ -402,10 +641,12 @@ export default function NewReportPage() {
                       className="relative aspect-square rounded-lg overflow-hidden border border-gray-200"
                     >
                       {media.type === "image" ? (
-                        <img
+                        <Image
                           src={media.preview}
-                          alt=""
-                          className="w-full h-full object-cover"
+                          alt="preview"
+                          fill
+                          className="object-cover"
+                          unoptimized
                         />
                       ) : (
                         <video
@@ -433,9 +674,7 @@ export default function NewReportPage() {
                 >
                   <Upload className="w-6 h-6 text-gray-400" />
                   <p className="text-sm text-gray-500">ছবি বা ভিডিও যোগ করুন</p>
-                  <p className="text-xs text-gray-400">
-                    সর্বোচ্চ ৫টি ফাইল, প্রতিটি ১০MB পর্যন্ত
-                  </p>
+                  <p className="text-xs text-gray-400">সর্বোচ্চ ৫টি ফাইল</p>
                 </button>
               )}
 
@@ -465,7 +704,9 @@ export default function NewReportPage() {
             />
             <div className="text-left flex-1">
               <p
-                className={`font-medium text-sm ${isAnonymous ? "text-purple-700" : "text-gray-700"}`}
+                className={`font-medium text-sm ${
+                  isAnonymous ? "text-purple-700" : "text-gray-700"
+                }`}
               >
                 পরিচয় গোপন রাখুন
               </p>
@@ -474,10 +715,14 @@ export default function NewReportPage() {
               </p>
             </div>
             <div
-              className={`w-11 h-6 rounded-full transition-colors ${isAnonymous ? "bg-purple-500" : "bg-gray-200"}`}
+              className={`w-11 h-6 rounded-full transition-colors ${
+                isAnonymous ? "bg-purple-500" : "bg-gray-200"
+              }`}
             >
               <div
-                className={`w-5 h-5 bg-white rounded-full shadow mt-0.5 transition-transform ${isAnonymous ? "translate-x-5" : "translate-x-0.5"}`}
+                className={`w-5 h-5 bg-white rounded-full shadow mt-0.5 transition-transform ${
+                  isAnonymous ? "translate-x-5" : "translate-x-0.5"
+                }`}
               />
             </div>
           </button>
