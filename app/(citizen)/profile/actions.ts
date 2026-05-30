@@ -1,0 +1,103 @@
+"use server";
+
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+
+const updateProfileSchema = z.object({
+  full_name: z.string().min(2, "নাম কমপক্ষে ২ অক্ষরের হতে হবে"),
+  phone: z
+    .string()
+    .regex(/^(\+880|880|0)?1[3-9]\d{8}$/, "সঠিক বাংলাদেশি নম্বর দিন")
+    .optional()
+    .or(z.literal("")),
+  date_of_birth: z.string().optional(),
+  gender: z.enum(["male", "female", "other"]).optional().or(z.literal("")),
+  division: z.string().optional(),
+  district: z.string().optional(),
+  upazila: z.string().optional(),
+  union_or_ward: z.string().optional(),
+  village_or_area: z.string().optional(),
+  road_or_house: z.string().optional(),
+  postal_code: z
+    .string()
+    .regex(/^\d{4}$/, "পোস্টাল কোড ৪ সংখ্যার হতে হবে")
+    .optional()
+    .or(z.literal("")),
+});
+
+export type UpdateProfileState = {
+  success: boolean;
+  message: string;
+  errors?: Partial<Record<keyof z.infer<typeof updateProfileSchema>, string>>;
+};
+
+export async function updateProfileAction(
+  _prev: UpdateProfileState,
+  formData: FormData,
+): Promise<UpdateProfileState> {
+  // 1. Auth — always verify server-side
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { success: false, message: "অননুমোদিত অ্যাক্সেস" };
+  }
+
+  // 2. Parse & validate
+  const raw = {
+    full_name: formData.get("full_name"),
+    phone: formData.get("phone"),
+    date_of_birth: formData.get("date_of_birth"),
+    gender: formData.get("gender"),
+    division: formData.get("division"),
+    district: formData.get("district"),
+    upazila: formData.get("upazila"),
+    union_or_ward: formData.get("union_or_ward"),
+    village_or_area: formData.get("village_or_area"),
+    road_or_house: formData.get("road_or_house"),
+    postal_code: formData.get("postal_code"),
+  };
+
+  const parsed = updateProfileSchema.safeParse(raw);
+
+  if (!parsed.success) {
+    const errors: UpdateProfileState["errors"] = {};
+    for (const [key, issues] of Object.entries(
+      parsed.error.flatten().fieldErrors,
+    )) {
+      errors[key as keyof typeof errors] = issues?.[0];
+    }
+    return { success: false, message: "ফর্ম যাচাই ব্যর্থ হয়েছে", errors };
+  }
+
+  const data = parsed.data;
+
+  // 3. DB update — id always from server auth, never from client
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      full_name: data.full_name,
+      phone: data.phone || null,
+      date_of_birth: data.date_of_birth || null,
+      gender: (data.gender as "male" | "female" | "other") || null,
+      division: data.division || null,
+      district: data.district || null,
+      upazila: data.upazila || null,
+      union_or_ward: data.union_or_ward || null,
+      village_or_area: data.village_or_area || null,
+      road_or_house: data.road_or_house || null,
+      postal_code: data.postal_code || null,
+    })
+    .eq("id", user.id); // ← server auth থেকে, client input না
+
+  if (error) {
+    return { success: false, message: error.message };
+  }
+
+  revalidatePath("/profile");
+  return { success: true, message: "প্রোফাইল আপডেট হয়েছে!" };
+}

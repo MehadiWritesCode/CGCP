@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { Topbar } from "@/components/layout/citizen/Topbar";
+import { Topbar } from "@/components/citizen/Topbar";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";

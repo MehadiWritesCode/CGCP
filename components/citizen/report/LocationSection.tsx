@@ -1,0 +1,210 @@
+"use client";
+
+import { useState } from "react";
+import { useFormContext } from "react-hook-form";
+import { toast } from "sonner";
+import { MapPin, Loader2, CheckCircle2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { divisions } from "@/data/location";
+import { useLocationDropdowns } from "@/components/citizen/hooks/useLocationDropdown";
+import { Section } from "./ui/Section";
+import { Field } from "./ui/Field";
+import { Select } from "./ui/Select";
+import type { ProfileData } from "@/lib/queries/citizen/profile";
+import type { ReportFormData } from "@/lib/schemas/citizen/reportSchema";
+
+interface LocationSectionProps {
+  profileLocation: ProfileData | null;
+  gpsLocation: { lat: number; lng: number } | null;
+  onGpsLocation: (loc: { lat: number; lng: number }) => void;
+}
+
+export function LocationSection({
+  profileLocation,
+  gpsLocation,
+  onGpsLocation,
+}: LocationSectionProps) {
+  const [locating, setLocating] = useState(false);
+  const {
+    register,
+    setValue,
+    formState: { errors },
+  } = useFormContext<ReportFormData>();
+
+  const {
+    filteredDistricts,
+    filteredUpazilas,
+    filteredUnions,
+    hydrateFromLocation,
+  } = useLocationDropdowns();
+
+  function applyProfileLocation() {
+    if (!profileLocation) return;
+    setValue("division", profileLocation.division ?? "");
+    setValue("district", profileLocation.district ?? "");
+    setValue("upazila", profileLocation.upazila ?? "");
+    setValue("union_or_ward", profileLocation.union_or_ward ?? "");
+    hydrateFromLocation({
+      division: profileLocation.division,
+      district: profileLocation.district,
+      upazila: profileLocation.upazila,
+    });
+    toast.success("প্রোফাইলের ঠিকানা যোগ করা হয়েছে");
+  }
+
+  function getGpsLocation() {
+    if (!navigator.geolocation) {
+      toast.error("আপনার ডিভাইসে GPS সাপোর্ট নেই");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        onGpsLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        toast.success("GPS অবস্থান পাওয়া গেছে");
+        setLocating(false);
+      },
+      (err) => {
+        const msg =
+          err.code === 1
+            ? "অবস্থানের অনুমতি দেননি"
+            : err.code === 2
+              ? "অবস্থান নির্ণয় করা যায়নি"
+              : "অবস্থান নিতে অনেক সময় লাগছে";
+        toast.error(msg);
+        setLocating(false);
+      },
+      { timeout: 10000 },
+    );
+  }
+
+  return (
+    <Section
+      title="অবস্থান"
+      action={
+        profileLocation ? (
+          <button
+            type="button"
+            onClick={applyProfileLocation}
+            className="text-[12px] text-green-600 hover:text-green-700 font-semibold flex items-center gap-1"
+          >
+            প্রোফাইলের ঠিকানা ব্যবহার করুন
+          </button>
+        ) : undefined
+      }
+    >
+      {/* GPS button */}
+      <button
+        type="button"
+        onClick={getGpsLocation}
+        disabled={locating}
+        className={`w-full h-11 rounded-xl border-2 text-sm font-medium flex items-center justify-center gap-2 transition-all
+          ${
+            gpsLocation
+              ? "border-green-400 bg-green-50 text-green-700"
+              : "border-gray-200 bg-white text-gray-600 hover:border-green-300 hover:bg-green-50"
+          }
+          disabled:opacity-60 disabled:cursor-not-allowed
+        `}
+      >
+        {locating ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : gpsLocation ? (
+          <CheckCircle2 className="w-4 h-4 text-green-500" />
+        ) : (
+          <MapPin className="w-4 h-4" />
+        )}
+        {locating
+          ? "অবস্থান খোঁজা হচ্ছে..."
+          : gpsLocation
+            ? `${gpsLocation.lat.toFixed(5)}, ${gpsLocation.lng.toFixed(5)}`
+            : "GPS অবস্থান নিন (ঐচ্ছিক)"}
+      </button>
+
+      <Field label="বিভাগ" required error={errors.division?.message}>
+        <Select
+          placeholder="বিভাগ নির্বাচন করুন"
+          error={!!errors.division}
+          {...register("division")}
+        >
+          {divisions.map((d) => (
+            <option key={d.id} value={d.bn_name}>
+              {d.bn_name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Field label="জেলা" required error={errors.district?.message}>
+        <Select
+          placeholder={
+            filteredDistricts.length === 0
+              ? "আগে বিভাগ নির্বাচন করুন"
+              : "জেলা নির্বাচন করুন"
+          }
+          disabled={filteredDistricts.length === 0}
+          error={!!errors.district}
+          {...register("district")}
+        >
+          {filteredDistricts.map((d) => (
+            <option key={d.id} value={d.bn_name}>
+              {d.bn_name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Field label="উপজেলা" required error={errors.upazila?.message}>
+        <Select
+          placeholder={
+            filteredUpazilas.length === 0
+              ? "আগে জেলা নির্বাচন করুন"
+              : "উপজেলা নির্বাচন করুন"
+          }
+          disabled={filteredUpazilas.length === 0}
+          error={!!errors.upazila}
+          {...register("upazila")}
+        >
+          {filteredUpazilas.map((u) => (
+            <option key={u.id} value={u.bn_name}>
+              {u.bn_name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Field
+        label="ইউনিয়ন / ওয়ার্ড"
+        required
+        error={errors.union_or_ward?.message}
+      >
+        <Select
+          placeholder={
+            filteredUnions.length === 0
+              ? "আগে উপজেলা নির্বাচন করুন"
+              : "ইউনিয়ন / ওয়ার্ড নির্বাচন করুন"
+          }
+          disabled={filteredUnions.length === 0}
+          error={!!errors.union_or_ward}
+          {...register("union_or_ward")}
+        >
+          {filteredUnions.map((u) => (
+            <option key={u.id} value={u.bn_name}>
+              {u.bn_name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Field label="বিস্তারিত ঠিকানা" required error={errors.address?.message}>
+        <Input
+          placeholder="রাস্তা, বাড়ি নম্বর বা নিকটবর্তী স্থানের নাম"
+          className={`h-11 rounded-xl border transition-all focus-visible:ring-green-500
+            ${errors.address ? "border-red-300 bg-red-50" : "border-gray-200"}
+          `}
+          {...register("address")}
+        />
+      </Field>
+    </Section>
+  );
+}

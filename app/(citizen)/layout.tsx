@@ -1,5 +1,5 @@
-import { Sidebar } from "@/components/layout/citizen/Sidebar";
-import { BottomNav } from "@/components/layout/citizen/Bottom-nav";
+import { Sidebar } from "@/components/citizen/Sidebar";
+import { BottomNav } from "@/components/citizen/Bottom-nav";
 
 export default function CitizenLayout({
   children,

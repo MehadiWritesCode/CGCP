@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { Topbar } from "@/components/layout/citizen/Topbar";
+import { Topbar } from "@/components/citizen/Topbar";
 import { redirect } from "next/navigation";
 import { BellOff, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";

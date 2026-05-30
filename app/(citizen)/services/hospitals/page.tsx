@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Topbar } from "@/components/layout/citizen/Topbar";
+import { Topbar } from "@/components/citizen/Topbar";
 import { createClient } from "@/lib/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
