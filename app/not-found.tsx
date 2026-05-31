@@ -1,0 +1,40 @@
+// app/not-found.tsx
+import Link from "next/link";
+import { FileSearch, Home, ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export default function NotFound() {
+  return (
+    <div className="flex flex-col min-h-screen bg-gray-50 items-center justify-center px-6 text-center">
+      {/* Icon */}
+      <div className="w-20 h-20 rounded-2xl bg-blue-50 flex items-center justify-center mb-6">
+        <FileSearch className="w-10 h-10 text-blue-400" />
+      </div>
+
+      {/* Text */}
+      <h1 className="text-2xl font-bold text-gray-900 mb-2">পাওয়া যায়নি</h1>
+      <p className="text-gray-500 text-sm leading-relaxed max-w-xs mb-8">
+        আপনি যে পেজটি খুঁজছেন সেটি সরিয়ে ফেলা হয়েছে, অথবা এই লিঙ্কটি সঠিক নয়।
+      </p>
+
+      {/* Actions */}
+      <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-xs">
+        <Link href="/" className="w-full">
+          <Button className="w-full gap-2 bg-blue-600 hover:bg-blue-700">
+            <Home className="w-4 h-4" />
+            হোমে যান
+          </Button>
+        </Link>
+        <Link href="/report/history" className="w-full">
+          <Button variant="outline" className="w-full gap-2">
+            <ArrowLeft className="w-4 h-4" />
+            রিপোর্ট তালিকা
+          </Button>
+        </Link>
+      </div>
+
+      {/* Error code */}
+      <p className="mt-10 text-xs text-gray-300 font-mono">404 — NOT FOUND</p>
+    </div>
+  );
+}

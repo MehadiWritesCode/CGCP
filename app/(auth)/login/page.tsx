@@ -9,23 +9,17 @@ export const metadata = {
 
 export default function LoginPage() {
   return (
-    <Card className="w-full shadow-sm border border-gray-200">
-      <CardHeader className="space-y-1 pb-4">
-        <div className="flex items-center gap-2 mb-2">
-          <div className="w-8 h-8 rounded-md bg-green-600 flex items-center justify-center">
-            <span className="text-white text-sm font-bold">স</span>
-          </div>
-          <span className="text-sm font-semibold text-gray-700 tracking-wide">
-            CGCP
-          </span>
-        </div>
-        <h1 className="text-2xl font-semibold text-gray-900">স্বাগতম</h1>
-        <p className="text-sm text-gray-500">আপনার অ্যাকাউন্টে প্রবেশ করুন</p>
-      </CardHeader>
+    <div className="w-full max-w-md">
+      <Card className="w-full shadow-none border-0 sm:border sm:border-gray-200 sm:shadow-sm rounded-none sm:rounded-xl">
+        <CardHeader className="space-y-1 pb-4 pt-3 px-5 sm:px-6">
+          <h1 className="text-2xl font-semibold text-gray-900">স্বাগতম</h1>
+          <p className="text-sm text-gray-500">আপনার অ্যাকাউন্টে প্রবেশ করুন</p>
+        </CardHeader>
 
-      <CardContent>
-        <LoginForm />
-      </CardContent>
-    </Card>
+        <CardContent className="px-5 sm:px-6 pb-6">
+          <LoginForm />
+        </CardContent>
+      </Card>
+    </div>
   );
 }

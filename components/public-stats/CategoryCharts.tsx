@@ -1,12 +1,8 @@
-/**
- * components/public-stats/ui/CategoryCharts.tsx
- */
+// components/public-stats/CategoryCharts.tsx
 
 import { BarChart3 } from "lucide-react";
 import type { PublicStats } from "@/lib/schemas/public-stats";
 import { CATEGORY_LABELS, PARENT_LABELS, toBanglaNum, pct } from "./config";
-
-// ── Parent category grid ──────────────────────────────────────────────────────
 
 interface ParentProps {
   parentCounts: PublicStats["parentCounts"];
@@ -15,24 +11,27 @@ interface ParentProps {
 
 export function ParentCategoryBreakdown({ parentCounts, total }: ParentProps) {
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-      <div className="flex items-center gap-2 mb-5">
-        <BarChart3 className="w-4 h-4 text-green-600" />
-        <h2 className="font-semibold text-gray-800">প্রধান বিভাগ অনুযায়ী</h2>
+    <div className="bg-white border-y md:border border-gray-200 md:rounded-xl overflow-hidden">
+      <div className="px-4 md:px-5 py-3 border-b border-gray-100">
+        <h3 className="text-sm font-semibold text-gray-700">
+          প্রধান বিভাগ অনুযায়ী
+        </h3>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 divide-x divide-y divide-gray-100">
         {Object.entries(PARENT_LABELS).map(([key, val]) => {
           const count = parentCounts[key] ?? 0;
           return (
-            <div key={key} className="text-center space-y-2">
-              <div className="text-2xl">{val.emoji}</div>
-              <div className="text-lg font-bold text-gray-900">
+            <div key={key} className="p-3 md:p-4 text-center">
+              <p className="text-lg mb-1">{val.emoji}</p>
+              <p className="text-base font-bold text-gray-900">
                 {toBanglaNum(count)}
-              </div>
-              <div className="text-xs text-gray-500">{val.label}</div>
-              <div className="text-xs font-medium text-green-600">
+              </p>
+              <p className="text-[10px] text-gray-400 mt-0.5 leading-tight">
+                {val.label}
+              </p>
+              <p className="text-[10px] font-medium text-gray-500 mt-1">
                 {pct(count, total)}
-              </div>
+              </p>
             </div>
           );
         })}
@@ -40,8 +39,6 @@ export function ParentCategoryBreakdown({ parentCounts, total }: ParentProps) {
     </div>
   );
 }
-
-// ── Top 10 sub-categories bar chart ──────────────────────────────────────────
 
 interface TopCatProps {
   topCategories: PublicStats["topCategories"];
@@ -52,37 +49,44 @@ export function TopCategoriesChart({ topCategories, total }: TopCatProps) {
   const maxCount = Math.max(...topCategories.map((c) => c.count), 1);
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-      <div className="flex items-center gap-2 mb-5">
-        <BarChart3 className="w-4 h-4 text-blue-600" />
-        <h2 className="font-semibold text-gray-800">শীর্ষ ১০ সমস্যার ধরন</h2>
+    <div className="bg-white border-y md:border border-gray-200 md:rounded-xl overflow-hidden">
+      <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center gap-2">
+        <BarChart3 className="w-3.5 h-3.5 text-gray-400" />
+        <h3 className="text-sm font-semibold text-gray-700">
+          শীর্ষ ১০ সমস্যার ধরন
+        </h3>
       </div>
+
       {topCategories.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">
           এখনো কোনো রিপোর্ট নেই
         </p>
       ) : (
-        <div className="space-y-3">
+        <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-gray-100">
           {topCategories.map(({ key, count }, i) => (
-            <div key={key} className="flex items-center gap-3">
-              <span className="text-xs text-gray-400 w-4 shrink-0">
-                {toBanglaNum(i + 1)}
-              </span>
-              <span className="text-sm text-gray-700 w-32 shrink-0 truncate">
-                {CATEGORY_LABELS[key] ?? key}
-              </span>
-              <div className="flex-1 bg-gray-100 rounded-full h-2.5">
+            <div key={key} className="px-4 md:px-5 py-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[11px] text-gray-300 w-4 shrink-0">
+                    {toBanglaNum(i + 1)}.
+                  </span>
+                  <span className="text-xs text-gray-700 truncate">
+                    {CATEGORY_LABELS[key] ?? key}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 text-[11px] text-gray-400">
+                  <span className="font-medium text-gray-700">
+                    {toBanglaNum(count)}
+                  </span>
+                  <span>{pct(count, total)}</span>
+                </div>
+              </div>
+              <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
                 <div
-                  className="bg-green-500 h-2.5 rounded-full transition-all"
+                  className="h-full bg-gray-600 rounded-full"
                   style={{ width: `${(count / maxCount) * 100}%` }}
                 />
               </div>
-              <span className="text-xs font-medium text-gray-700 w-8 text-right shrink-0">
-                {toBanglaNum(count)}
-              </span>
-              <span className="text-xs text-gray-400 w-10 text-right shrink-0">
-                {pct(count, total)}
-              </span>
             </div>
           ))}
         </div>

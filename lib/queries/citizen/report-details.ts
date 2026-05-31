@@ -71,7 +71,7 @@ export async function getReportDetail(
       `,
     )
     .eq("id", reportId)
-    .eq("citizen_id", user.id) // ← ownership guard
+    .eq("citizen_id", user.id)
     .order("created_at", {
       referencedTable: "report_updates",
       ascending: false,

@@ -1,6 +1,5 @@
 "use client";
 
-import { Topbar } from "@/components/citizen/Topbar";
 import {
   Phone,
   AlertTriangle,
@@ -231,8 +230,6 @@ export default function EmergencyPage() {
       className="flex flex-col min-h-screen bg-gray-50"
       style={{ paddingBottom: "calc(56px + 1.25rem)" }}
     >
-      <Topbar title="জরুরি সেবা" />
-
       <main className="flex-1 py-4 max-w-4xl w-full mx-auto space-y-3 px-4 md:px-6">
         {/* 999 Banner */}
         <div className="bg-red-600 md:rounded-2xl -mx-4 md:mx-0 p-5 text-white">

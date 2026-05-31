@@ -1,4 +1,4 @@
-//  components/public-stats/ui/CoreStatsGrid.tsx
+// components/public-stats/CoreStatsGrid.tsx
 
 import { FileText, CheckCircle, Clock, Users } from "lucide-react";
 import type { PublicStats } from "@/lib/schemas/public-stats";
@@ -23,57 +23,42 @@ export function CoreStatsGrid({ stats }: Props) {
       label: "মোট রিপোর্ট",
       value: toBanglaNum(stats.total),
       icon: FileText,
-      color: "text-blue-600",
-      bg: "bg-blue-50",
-      sub: `এই মাসে ${toBanglaNum(stats.thisMonthTotal)}টি`,
+      sub: `এই মাসে ${toBanglaNum(stats.thisMonthTotal)}টি নতুন`,
     },
     {
       label: "সমাধানের হার",
       value: `${toBanglaNum(stats.resolutionRate)}%`,
       icon: CheckCircle,
-      color: "text-green-600",
-      bg: "bg-green-50",
       sub: `${toBanglaNum(stats.resolved)}টি সমাধান হয়েছে`,
     },
     {
       label: "গড় সমাধান সময়",
-      value: `${toBanglaNum(stats.avgResolutionHours)}ঘণ্টা`,
+      value: `${toBanglaNum(stats.avgResolutionHours)} ঘণ্টা`,
       icon: Clock,
-      color: "text-orange-600",
-      bg: "bg-orange-50",
       sub: `${toBanglaNum(stats.pending)}টি অপেক্ষমান`,
     },
     {
       label: "নিবন্ধিত নাগরিক",
       value: toBanglaNum(stats.totalUsers),
       icon: Users,
-      color: "text-purple-600",
-      bg: "bg-purple-50",
       sub: "মোট ব্যবহারকারী",
     },
   ] as const;
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-gray-200 border-y md:border border-gray-200 md:rounded-xl overflow-hidden bg-white -mx-0 md:mx-0">
       {items.map((stat) => (
-        <div
-          key={stat.label}
-          className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-3"
-        >
-          <div
-            className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center`}
-          >
-            <stat.icon className={`w-5 h-5 ${stat.color}`} />
-          </div>
-          <div>
-            <p className="text-2xl md:text-3xl font-bold text-gray-900">
-              {stat.value}
-            </p>
-            <p className="text-sm font-medium text-gray-700 mt-0.5">
+        <div key={stat.label} className="p-4 md:p-5">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">
               {stat.label}
-            </p>
-            <p className="text-xs text-gray-400 mt-0.5">{stat.sub}</p>
+            </span>
+            <stat.icon className="w-3.5 h-3.5 text-gray-300" />
           </div>
+          <p className="text-2xl md:text-3xl font-bold text-gray-900 leading-none mb-1">
+            {stat.value}
+          </p>
+          <p className="text-[11px] text-gray-400">{stat.sub}</p>
         </div>
       ))}
     </div>
