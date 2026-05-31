@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { reportSchema } from "@/lib/schemas/citizen/reportSchema";
 import type { TablesInsert } from "@/types/database.types";
 import { v4 as uuidv4 } from "uuid";
+import { verifyReportAction } from "./verifyReport";
 
 export async function createReportAction(formData: FormData) {
   const supabase = await createClient();
@@ -13,7 +14,6 @@ export async function createReportAction(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  // Parse & validate
   const raw = {
     title: formData.get("title"),
     description: formData.get("description"),
@@ -70,7 +70,16 @@ export async function createReportAction(formData: FormData) {
     };
   }
 
-  // Handle media uploads
+  // AI verify — server action directly call
+  await verifyReportAction({
+    reportId: report.id,
+    title: data.title,
+    description: data.description,
+    category: data.category,
+    district: data.district,
+  });
+
+  // Media uploads
   const mediaFiles = formData.getAll("media") as File[];
   for (const file of mediaFiles) {
     if (!file.size) continue;

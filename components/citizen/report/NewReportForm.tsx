@@ -11,7 +11,7 @@ import {
   reportSchema,
   type ReportFormData,
 } from "@/lib/schemas/citizen/reportSchema";
-import { createReportAction } from "@/app/(citizen)/report/new/actions";
+import { createReportAction } from "@/app/(citizen)/report/new/actions/createReport";
 import type { ProfileData } from "@/lib/queries/citizen/profile";
 import { CategorySection } from "./CategorySection";
 import { DescriptionSection } from "./DescriptionSection";
