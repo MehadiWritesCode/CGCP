@@ -37,7 +37,6 @@ export async function getReportDetail(
       title,
       description,
       status,
-      category,
       sub_category,
       is_emergency,
       is_anonymous,

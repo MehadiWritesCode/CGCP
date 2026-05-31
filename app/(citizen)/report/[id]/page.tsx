@@ -1,4 +1,3 @@
-// app/(citizen)/report/[id]/page.tsx
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -20,12 +19,13 @@ import {
 } from "@/components/citizen/report/report-details";
 
 interface Props {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export default async function ReportDetailPage({ params }: Props) {
-  // ── Data fetch (auth + ownership enforced inside) ──────────────────────
-  const result = await getReportDetail(params.id);
+  const { id } = await params;
+
+  const result = await getReportDetail(id);
 
   if (result.error === "UNAUTHORIZED") redirect("/login");
   if (result.error === "NOT_FOUND" || result.error === "PARSE_ERROR")
@@ -48,10 +48,8 @@ export default async function ReportDetailPage({ params }: Props) {
           সব রিপোর্ট
         </Link>
 
-        {/* ── Header ──────────────────────────────────────────────────── */}
         <ReportHeader report={report} />
 
-        {/* ── Action Bar (upvote + share) ──────────────────────────────── */}
         <div className="flex items-center gap-2 flex-wrap">
           {report.status !== "ai_rejected" && report.status !== "closed" && (
             <UpvoteButton
@@ -63,7 +61,6 @@ export default async function ReportDetailPage({ params }: Props) {
           <ShareButton reportId={report.id} title={report.title} />
         </div>
 
-        {/* ── Description ─────────────────────────────────────────────── */}
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
           <h2 className="font-semibold text-gray-800 text-sm mb-3">বিবরণ</h2>
           <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
@@ -71,13 +68,10 @@ export default async function ReportDetailPage({ params }: Props) {
           </p>
         </div>
 
-        {/* ── Media ───────────────────────────────────────────────────── */}
         <MediaGallery media={report.report_media} />
 
-        {/* ── AI Verdict ──────────────────────────────────────────────── */}
         <AIVerdict report={report} />
 
-        {/* ── Assigned Department ──────────────────────────────────────── */}
         {report.departments && (
           <AssignedDepartment
             department={report.departments}
@@ -85,7 +79,6 @@ export default async function ReportDetailPage({ params }: Props) {
           />
         )}
 
-        {/* ── Resolution Note ──────────────────────────────────────────── */}
         {report.resolution_note && (
           <ResolutionNote
             note={report.resolution_note}
@@ -93,13 +86,10 @@ export default async function ReportDetailPage({ params }: Props) {
           />
         )}
 
-        {/* ── Progress Timeline ────────────────────────────────────────── */}
         <ReportTimeline report={report} />
 
-        {/* ── Update History ───────────────────────────────────────────── */}
         <UpdateHistory updates={report.report_updates} />
 
-        {/* ── Reopen Banner ────────────────────────────────────────────── */}
         {report.status === "resolved" && (
           <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 flex items-center justify-between gap-3 flex-wrap">
             <div>
