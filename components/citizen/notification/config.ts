@@ -1,0 +1,29 @@
+// components/citizen/notifications/config.ts
+
+import type { NotificationType } from "@/lib/schemas/citizen/notification";
+
+export const NOTIF_CONFIG: Record<
+  NotificationType,
+  { emoji: string; color: string }
+> = {
+  report_submitted: { emoji: "📝", color: "bg-blue-50" },
+  report_verified: { emoji: "✅", color: "bg-green-50" },
+  report_assigned: { emoji: "📋", color: "bg-purple-50" },
+  report_updated: { emoji: "🔄", color: "bg-orange-50" },
+  report_resolved: { emoji: "🎉", color: "bg-green-50" },
+  report_reopened: { emoji: "🔁", color: "bg-red-50" },
+  complaint_update: { emoji: "📣", color: "bg-yellow-50" },
+  system: { emoji: "⚙️", color: "bg-gray-50" },
+};
+
+export const FALLBACK_NOTIF_CONFIG = { emoji: "🔔", color: "bg-gray-50" };
+
+export function formatNotifDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("bn-BD", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}

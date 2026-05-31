@@ -19,7 +19,7 @@ import { LocationSection } from "./LocationSection";
 import { MediaSection } from "./MediaSection";
 import { ToggleRow } from "./ToggleRow";
 import type { MediaFile } from "./MediaSection";
-import { Topbar } from "../Topbar";
+import { Topbar } from "../../Topbar";
 
 interface NewReportFormProps {
   profileLocation: ProfileData | null;

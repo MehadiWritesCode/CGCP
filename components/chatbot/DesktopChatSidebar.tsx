@@ -1,0 +1,68 @@
+"use client";
+
+import { Plus, Trash2, MessageSquare, Bot } from "lucide-react";
+import type { ChatSession } from "./ChatInterface";
+
+interface Props {
+  sessions: ChatSession[];
+  activeId: string;
+  onSelect: (id: string) => void;
+  onDelete: (id: string) => void;
+  onNewChat: () => void;
+}
+
+export default function DesktopSidebar({
+  sessions,
+  activeId,
+  onSelect,
+  onDelete,
+  onNewChat,
+}: Props) {
+  return (
+    <aside className="hidden md:flex flex-col w-64 bg-white border-r border-gray-100 shrink-0">
+      {/* Top */}
+      <div className="flex items-center justify-between px-4 py-4 border-b border-gray-100">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center">
+            <Bot className="w-4 h-4 text-green-600" />
+          </div>
+          <span className="text-sm font-semibold text-gray-800">CGCP AI</span>
+        </div>
+        <button
+          onClick={onNewChat}
+          className="flex items-center gap-1 text-xs font-medium text-green-600 bg-green-50 hover:bg-green-100 px-2.5 py-1.5 rounded-lg transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          নতুন
+        </button>
+      </div>
+
+      {/* Session list */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-hide">
+        {sessions.map((s) => (
+          <div
+            key={s.id}
+            onClick={() => onSelect(s.id)}
+            className={`group flex items-center gap-2.5 px-3 py-3 rounded-xl cursor-pointer transition-colors ${
+              activeId === s.id
+                ? "bg-green-50 text-green-700"
+                : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+            }`}
+          >
+            <MessageSquare className="w-4 h-4 shrink-0 opacity-60" />
+            <span className="text-sm flex-1 truncate">{s.title}</span>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(s.id);
+              }}
+              className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg flex items-center justify-center hover:bg-red-100 transition-all shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-red-400" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </aside>
+  );
+}

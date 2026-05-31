@@ -1,3 +1,5 @@
+// @/types/database.types.ts
+
 export type Json =
   | string
   | number
@@ -1195,6 +1197,10 @@ export type Database = {
       };
       geomfromewkt: { Args: { "": string }; Returns: unknown };
       gettransactionid: { Args: never; Returns: unknown };
+      increment_report_view: {
+        Args: { report_id: string };
+        Returns: undefined;
+      };
       longtransactionsenabled: { Args: never; Returns: boolean };
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }

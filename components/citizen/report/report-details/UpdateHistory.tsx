@@ -1,0 +1,75 @@
+// components/citizen/report-details/UpdateHistory.tsx
+import { STATUS_CONFIG } from "./constants";
+import type { ReportUpdate } from "@/lib/schemas/citizen/report-details";
+
+interface UpdateHistoryProps {
+  updates: ReportUpdate[];
+}
+
+export function UpdateHistory({ updates }: UpdateHistoryProps) {
+  const publicUpdates = updates.filter((u) => u.is_public);
+  if (publicUpdates.length === 0) return null;
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+      <h2 className="font-semibold text-gray-800 text-sm mb-4">
+        আপডেট ইতিহাস{" "}
+        <span className="font-normal text-gray-400">
+          ({publicUpdates.length}টি)
+        </span>
+      </h2>
+
+      <div className="space-y-4">
+        {publicUpdates.map((update, i) => {
+          const statusCfg = STATUS_CONFIG[update.new_status];
+          return (
+            <div
+              key={update.id}
+              className={`flex gap-3 pb-4 ${
+                i < publicUpdates.length - 1 ? "border-b border-gray-50" : ""
+              }`}
+            >
+              {/* Avatar */}
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center shrink-0 text-sm">
+                {update.updated_by?.role === "admin" ? "🛡️" : "👤"}
+              </div>
+
+              {/* Content */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-medium text-gray-700">
+                    {update.updated_by?.full_name ?? "কর্তৃপক্ষ"}
+                  </span>
+
+                  {statusCfg && (
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusCfg.bg} ${statusCfg.color}`}
+                    >
+                      {statusCfg.label}
+                    </span>
+                  )}
+                </div>
+
+                {update.note && (
+                  <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                    {update.note}
+                  </p>
+                )}
+
+                <p className="text-[11px] text-gray-400 mt-1">
+                  {new Date(update.created_at).toLocaleString("bn-BD", {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

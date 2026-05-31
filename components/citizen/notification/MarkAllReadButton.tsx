@@ -1,0 +1,36 @@
+// components/citizen/notifications/ui/MarkAllReadButton.tsx
+
+"use client";
+
+import { CheckCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { markAllNotificationsRead } from "@/app/(citizen)/notifications/actions";
+import { useTransition } from "react";
+
+interface Props {
+  userId: string;
+  unreadCount: number;
+}
+
+export function MarkAllReadButton({ userId, unreadCount }: Props) {
+  const [isPending, startTransition] = useTransition();
+
+  if (unreadCount === 0) return null;
+  function handleClick() {
+    startTransition(async () => {
+      await markAllNotificationsRead(userId);
+    });
+  }
+
+  return (
+    <Button
+      variant="outline"
+      className="text-xs h-8 gap-1.5 text-green-600 border-green-200"
+      onClick={handleClick}
+      disabled={isPending}
+    >
+      <CheckCheck className="w-3.5 h-3.5" />
+      {isPending ? "আপডেট হচ্ছে..." : "সব পড়া হয়েছে"}
+    </Button>
+  );
+}
