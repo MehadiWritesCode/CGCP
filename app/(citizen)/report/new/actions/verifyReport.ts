@@ -75,6 +75,7 @@ interface VerifyParams {
 }
 
 export async function verifyReportAction(params: VerifyParams) {
+  console.log("🔍 AI verify started for:", params.reportId);
   const { reportId, title, description, category, district } = params;
 
   try {
@@ -105,7 +106,7 @@ export async function verifyReportAction(params: VerifyParams) {
     });
 
     const text = response.choices[0]?.message?.content ?? "";
-
+    console.log("🤖 Groq response:", text);
     let aiResult = {
       is_genuine: true,
       confidence_score: 70,
@@ -126,6 +127,7 @@ export async function verifyReportAction(params: VerifyParams) {
 
     // Department find
     const deptType = categoryToDept[category] ?? "urban_local";
+    console.log("✅ AI result:", aiResult);
     const { data: dept } = await supabase
       .from("departments")
       .select("id")
@@ -141,6 +143,7 @@ export async function verifyReportAction(params: VerifyParams) {
       .eq("is_active", true)
       .limit(1)
       .maybeSingle();
+    console.log("🏢 Department:", dept);
 
     // Report update
     const updateData: ReportUpdateData = {
@@ -158,8 +161,11 @@ export async function verifyReportAction(params: VerifyParams) {
       updateData.status = "assigned";
     }
 
-    await supabase.from("reports").update(updateData).eq("id", reportId);
-
+    const { error: updateError } = await supabase
+      .from("reports")
+      .update(updateData)
+      .eq("id", reportId);
+    console.log("💾 Update error:", updateError);
     // Citizen  notification
     const { data: report } = await supabase
       .from("reports")
