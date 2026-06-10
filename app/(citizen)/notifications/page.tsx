@@ -9,7 +9,7 @@ import {
   fetchUserNotifications,
   fetchProfileName,
 } from "@/lib/queries/citizen/notification";
-import { MarkAllReadButton } from "@/components/citizen/notification/MarkAllreadButton";
+import { MarkAllReadButton } from "@/components/citizen/notification/MarkAllReadBtn";
 
 export const revalidate = 0; // always fresh — notifications are user-specific
 

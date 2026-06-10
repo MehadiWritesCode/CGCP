@@ -1,8 +1,9 @@
 "use client";
 
-import { Bell, Menu } from "lucide-react";
+import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import Image from "next/image";
 
 interface TopbarProps {
   title?: string;
@@ -15,8 +16,14 @@ export function Topbar({ title = "ড্যাশবোর্ড", userName }: T
       <div className="flex items-center gap-3">
         {/* Mobile logo */}
         <div className="md:hidden flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md bg-green-600 flex items-center justify-center">
-            <span className="text-white text-xs font-bold">স</span>
+          <div className="w-7 h-7 rounded-md overflow-hidden">
+            <Image
+              src="/logo.png"
+              alt="CGCP Logo"
+              width={28}
+              height={28}
+              className="w-full h-full object-cover"
+            />
           </div>
         </div>
         <h1 className="font-semibold text-gray-900 text-base">{title}</h1>

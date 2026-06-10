@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
+import Image from "next/image";
 import { ProfileCompleteForm } from "@/components/citizen/profile/ProfileCompleteForm";
 import { getMyProfile } from "@/lib/queries/citizen/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -15,7 +16,6 @@ export default async function ProfileCompletePage() {
   const profile = await getMyProfile();
 
   if (!profile) redirect("/login");
-  // Already completed → skip
   if (profile.is_profile_complete) redirect("/dashboard");
 
   return (
@@ -24,8 +24,14 @@ export default async function ProfileCompletePage() {
       <nav className="bg-white border-b border-gray-100 px-4 md:px-6 py-4 sticky top-0 z-10">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-md bg-green-600 flex items-center justify-center">
-              <span className="text-white text-sm font-bold">স</span>
+            <div className="w-8 h-8 rounded-md overflow-hidden shrink-0">
+              <Image
+                src="/logo.png"
+                alt="CGCP Logo"
+                width={32}
+                height={32}
+                className="w-full h-full object-cover"
+              />
             </div>
             <span className="font-semibold text-gray-800">CGCP</span>
           </div>

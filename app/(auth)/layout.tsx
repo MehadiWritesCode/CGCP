@@ -1,5 +1,6 @@
 // app/(auth)/layout.tsx
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 
 export default function AuthLayout({
@@ -13,8 +14,14 @@ export default function AuthLayout({
       <nav className="bg-white border-b border-gray-100 px-4 sm:px-6 py-4 sticky top-0 z-50">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-md bg-green-600 flex items-center justify-center">
-              <span className="text-white text-sm font-bold">স</span>
+            <div className="w-8 h-8 rounded-md overflow-hidden">
+              <Image
+                src="/logo.png"
+                alt="CGCP Logo"
+                width={32}
+                height={32}
+                className="w-full h-full object-cover"
+              />
             </div>
             <span className="font-semibold text-gray-800 tracking-wide">
               CGCP

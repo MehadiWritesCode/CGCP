@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
@@ -19,46 +20,14 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
 const navItems = [
-  {
-    label: "ড্যাশবোর্ড",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    label: "রিপোর্ট করুন",
-    href: "/report/new",
-    icon: FilePlus,
-  },
-  {
-    label: "আমার রিপোর্ট",
-    href: "/report/history",
-    icon: FileText,
-  },
-  {
-    label: "AI চ্যাটবট",
-    href: "/chatbot",
-    icon: MessageSquare,
-  },
-  {
-    label: "বিজ্ঞপ্তি",
-    href: "/notifications",
-    icon: Bell,
-  },
-  {
-    label: "হাসপাতাল",
-    href: "/services/hospitals",
-    icon: Hospital,
-  },
-  {
-    label: "জরুরি সেবা",
-    href: "/services/emergency",
-    icon: Phone,
-  },
-  {
-    label: "অভিযোগ",
-    href: "/services/complaints",
-    icon: FileWarning,
-  },
+  { label: "ড্যাশবোর্ড", href: "/dashboard", icon: LayoutDashboard },
+  { label: "রিপোর্ট করুন", href: "/report/new", icon: FilePlus },
+  { label: "আমার রিপোর্ট", href: "/report/history", icon: FileText },
+  { label: "AI চ্যাটবট", href: "/chatbot", icon: MessageSquare },
+  { label: "বিজ্ঞপ্তি", href: "/notifications", icon: Bell },
+  { label: "হাসপাতাল", href: "/services/hospitals", icon: Hospital },
+  { label: "জরুরি সেবা", href: "/services/emergency", icon: Phone },
+  { label: "অভিযোগ", href: "/services/complaints", icon: FileWarning },
 ];
 
 export function Sidebar() {
@@ -76,8 +45,14 @@ export function Sidebar() {
       {/* Logo */}
       <div className="px-6 py-5 border-b border-gray-100">
         <Link href="/dashboard" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-md bg-green-600 flex items-center justify-center">
-            <span className="text-white text-sm font-bold">স</span>
+          <div className="w-8 h-8 rounded-md overflow-hidden shrink-0">
+            <Image
+              src="/logo.png"
+              alt="CGCP Logo"
+              width={32}
+              height={32}
+              className="w-full h-full object-cover"
+            />
           </div>
           <div>
             <p className="font-semibold text-gray-900 text-sm leading-none">
