@@ -23,7 +23,7 @@ function getDefaultDashboard(role: string | undefined | null): string {
   return "/citizen/dashboard";
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -112,9 +112,11 @@ export async function middleware(request: NextRequest) {
     const isProfileComplete = profile?.is_profile_complete;
 
     // If profile not complete → redirect to profile completion
+    // BUT: skip this check for public routes (like home page)
     if (
       !isProfileComplete &&
-      !pathname.startsWith("/citizen/profile/complete")
+      !pathname.startsWith("/citizen/profile/complete") &&
+      !isPublic // ← NEW: Don't redirect on public routes
     ) {
       const url = request.nextUrl.clone();
       url.pathname = "/citizen/profile/complete";
