@@ -5,6 +5,7 @@ import StatsSection from "@/components/layout/StatsSection";
 import FeaturesSection from "@/components/layout/FeaturesSection";
 import CTASection from "@/components/layout/CTASection";
 import Footer from "@/components/layout/Footer";
+import CGCPMap from "@/components/layout/CgcpMap";
 
 export default function HomePage() {
   return (
@@ -14,6 +15,7 @@ export default function HomePage() {
       <HeroSection />
       <QuickAccess />
       <StatsSection />
+      <CGCPMap />
       <FeaturesSection />
       <CTASection />
       <Footer />

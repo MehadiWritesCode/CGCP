@@ -1,3 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+
+/* leaflet map */
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+}
+.leaflet-container img {
+  max-width: none !important;
+}
