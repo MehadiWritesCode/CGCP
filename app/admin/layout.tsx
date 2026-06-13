@@ -16,6 +16,7 @@ import {
   X,
   Settings,
 } from "lucide-react";
+import Image from "next/image";
 
 export default function AdminLayout({
   children,
@@ -101,8 +102,14 @@ export default function AdminLayout({
         {/* Logo */}
         <div className="p-6 border-b border-green-200">
           <Link href="/admin/dashboard" className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-green-600 rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold">A</span>
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center overflow-hidden">
+              <Image
+                src="/logo.png"
+                alt="CGCP Logo"
+                width={40}
+                height={40}
+                className="object-cover"
+              />
             </div>
             <div>
               <div className="font-bold text-gray-900">CGCP</div>

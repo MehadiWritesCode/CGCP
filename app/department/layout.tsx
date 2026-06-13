@@ -17,6 +17,7 @@ import {
   BarChart3,
   Clock,
 } from "lucide-react";
+import Image from "next/image";
 
 export default function DepartmentLayout({
   children,
@@ -80,8 +81,14 @@ export default function DepartmentLayout({
             href="/department/dashboard"
             className="flex items-center gap-2"
           >
-            <div className="w-8 h-8 bg-green-600 rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold text-sm">C</span>
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden">
+              <Image
+                src="/logo.png"
+                alt="CGCP Logo"
+                width={32}
+                height={32}
+                className="object-cover"
+              />
             </div>
             <span className="font-semibold text-gray-900">CGCP</span>
           </Link>

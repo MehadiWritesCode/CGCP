@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { use, useState, useEffect } from "react";
 import {
   getUserDetail,
   updateUserRole,
@@ -89,7 +89,13 @@ const statusLabels: Record<string, string> = {
   ai_rejected: "বাতিল",
 };
 
-export default function UserDetailPage({ params }: { params: { id: string } }) {
+export default function UserDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+
   const [user, setUser] = useState<UserDetail | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
@@ -109,15 +115,15 @@ export default function UserDetailPage({ params }: { params: { id: string } }) {
 
   useEffect(() => {
     loadData();
-  }, [params.id]);
+  }, [id]);
 
   async function loadData() {
     setLoading(true);
     const [userData, deptData] = await Promise.all([
-      getUserDetail(params.id),
+      getUserDetail(id),
       getAllDepartmentsForSelect(),
     ]);
-    setUser(userData);
+    setUser(userData as UserDetail | null);
     setDepartments(deptData);
     if (userData) {
       setSelectedRole(userData.role);
@@ -129,7 +135,7 @@ export default function UserDetailPage({ params }: { params: { id: string } }) {
   async function handleSaveRole() {
     setSaving(true);
     const result = await updateUserRole(
-      params.id,
+      id,
       selectedRole,
       isDepartmentRole(selectedRole) ? selectedDept || undefined : undefined,
     );
@@ -146,7 +152,7 @@ export default function UserDetailPage({ params }: { params: { id: string } }) {
   async function handleToggleActive() {
     if (!user) return;
     setToggling(true);
-    const result = await toggleUserActive(params.id, !user.is_active);
+    const result = await toggleUserActive(id, !user.is_active);
     setToggling(false);
     if (result.success) {
       setMessage({ type: "success", text: result.message });
@@ -278,12 +284,12 @@ export default function UserDetailPage({ params }: { params: { id: string } }) {
               {user.phone && (
                 <div className="flex items-center gap-2 text-gray-700">
                   <Phone className="w-4 h-4 text-gray-400" />
-                  <a
+                  <Link
                     href={`tel:${user.phone}`}
                     className="text-green-600 hover:text-green-700"
                   >
                     {user.phone}
-                  </a>
+                  </Link>
                 </div>
               )}
               {(user.division || user.district) && (
@@ -408,37 +414,26 @@ export default function UserDetailPage({ params }: { params: { id: string } }) {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {user.reports?.map(
-                    (report: {
-                      id: string;
-                      title: string;
-                      status: string;
-                      created_at: string;
-                    }) => (
-                      <div
-                        key={report.id}
-                        className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-gray-900 truncate">
-                            {report.title}
-                          </p>
-                          <p className="text-xs text-gray-500 mt-1">
-                            {format(
-                              new Date(report.created_at),
-                              "dd MMM yyyy",
-                              {
-                                locale: bn,
-                              },
-                            )}
-                          </p>
-                        </div>
-                        <Badge className={statusColors[report.status]}>
-                          {statusLabels[report.status]}
-                        </Badge>
+                  {user.reports?.map((report) => (
+                    <div
+                      key={report.id}
+                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-gray-900 truncate">
+                          {report.title}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          {format(new Date(report.created_at), "dd MMM yyyy", {
+                            locale: bn,
+                          })}
+                        </p>
                       </div>
-                    ),
-                  )}
+                      <Badge className={statusColors[report.status]}>
+                        {statusLabels[report.status]}
+                      </Badge>
+                    </div>
+                  ))}
                 </div>
               )}
             </CardContent>

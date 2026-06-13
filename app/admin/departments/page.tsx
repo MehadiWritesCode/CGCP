@@ -9,7 +9,18 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Building2, Plus, Trash2, Users, Eye, AlertCircle } from "lucide-react";
+import type { Database } from "@/types/database.types";
+import {
+  Building2,
+  Plus,
+  Trash2,
+  Users,
+  Eye,
+  Search,
+  ChevronDown,
+  ChevronRight,
+  MapPin,
+} from "lucide-react";
 import Link from "next/link";
 
 const typeLabels: Record<string, string> = {
@@ -45,6 +56,9 @@ export default function DepartmentsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [expandedType, setExpandedType] = useState<string | null>(null);
+  const [expandedDistrict, setExpandedDistrict] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const [message, setMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -68,7 +82,7 @@ export default function DepartmentsPage() {
   async function loadDepartments() {
     setLoading(true);
     const data = await getAllDepartments();
-    setDepartments(data || []);
+    setDepartments((data as Department[]) || []);
     setLoading(false);
   }
 
@@ -77,7 +91,7 @@ export default function DepartmentsPage() {
     setCreating(true);
     const result = await createDepartment(
       formData.name,
-      formData.type as any,
+      formData.type as Database["public"]["Enums"]["department_type"],
       formData.division || undefined,
       formData.district || undefined,
       formData.address || undefined,
@@ -118,6 +132,28 @@ export default function DepartmentsPage() {
       setMessage({ type: "error", text: result.message });
     }
     setTimeout(() => setMessage(null), 3000);
+  }
+
+  // Group departments by type, then by district
+  const groupedByType = departments.reduce(
+    (acc, d) => {
+      if (!acc[d.type]) acc[d.type] = [];
+      acc[d.type].push(d);
+      return acc;
+    },
+    {} as Record<string, Department[]>,
+  );
+
+  function groupByDistrict(deptList: Department[]) {
+    return deptList.reduce(
+      (acc, d) => {
+        const key = d.district || "অজানা জেলা";
+        if (!acc[key]) acc[key] = [];
+        acc[key].push(d);
+        return acc;
+      },
+      {} as Record<string, Department[]>,
+    );
   }
 
   if (loading) {
@@ -323,84 +359,209 @@ export default function DepartmentsPage() {
         </Card>
       )}
 
-      {/* Departments Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {departments.length === 0 ? (
-          <div className="col-span-3 text-center py-12 bg-gray-50 rounded-lg border border-gray-200">
-            <Building2 className="w-12 h-12 mx-auto text-gray-300 mb-4" />
-            <p className="text-gray-600">কোনো বিভাগ নেই</p>
-            <button
-              onClick={() => setShowCreateForm(true)}
-              className="mt-4 text-green-600 hover:text-green-700 font-medium"
-            >
-              + নতুন বিভাগ তৈরি করুন
-            </button>
-          </div>
-        ) : (
-          departments.map((dept) => (
-            <Card
-              key={dept.id}
-              className="hover:shadow-md transition-shadow border-l-4 border-l-green-600"
-            >
-              <CardContent className="p-5">
-                {/* Header */}
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 truncate">
-                      {dept.name}
-                    </h3>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Badge className={typeColors[dept.type]}>
-                        {typeLabels[dept.type]}
-                      </Badge>
-                      {!dept.is_active && (
-                        <Badge className="bg-red-100 text-red-800">
-                          নিষ্ক্রিয়
-                        </Badge>
-                      )}
-                    </div>
+      {/* Type Groups */}
+      {departments.length === 0 ? (
+        <div className="text-center py-12 bg-gray-50 rounded-lg border border-gray-200">
+          <Building2 className="w-12 h-12 mx-auto text-gray-300 mb-4" />
+          <p className="text-gray-600">কোনো বিভাগ নেই</p>
+          <button
+            onClick={() => setShowCreateForm(true)}
+            className="mt-4 text-green-600 hover:text-green-700 font-medium"
+          >
+            + নতুন বিভাগ তৈরি করুন
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {Object.entries(typeLabels).map(([type, label]) => {
+            const deptList = groupedByType[type] || [];
+            const isTypeExpanded = expandedType === type;
+            const districtGroups = groupByDistrict(deptList);
+
+            return (
+              <div
+                key={type}
+                className="bg-white rounded-xl border border-gray-200 overflow-hidden"
+              >
+                {/* Type Group Header */}
+                <button
+                  onClick={() => {
+                    setExpandedType(isTypeExpanded ? null : type);
+                    setExpandedDistrict(null);
+                    setSearch("");
+                  }}
+                  className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <Building2 className="w-5 h-5 text-gray-500" />
+                    <span className="font-semibold text-gray-900">{label}</span>
+                    <Badge className={typeColors[type]}>
+                      {deptList.length}টি বিভাগ
+                    </Badge>
                   </div>
-                </div>
+                  {isTypeExpanded ? (
+                    <ChevronDown className="w-5 h-5 text-gray-400" />
+                  ) : (
+                    <ChevronRight className="w-5 h-5 text-gray-400" />
+                  )}
+                </button>
 
-                {/* Info */}
-                <div className="space-y-1 text-sm text-gray-600 mb-4">
-                  {dept.division && <p>বিভাগ (অঞ্চল): {dept.division}</p>}
-                  {dept.district && <p>জেলা: {dept.district}</p>}
-                  {dept.head_name && <p>প্রধান: {dept.head_name}</p>}
-                </div>
+                {/* Districts inside Type */}
+                {isTypeExpanded && (
+                  <div className="border-t border-gray-100 p-4 space-y-3">
+                    {/* Search within this type */}
+                    <div className="relative">
+                      <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+                      <input
+                        type="text"
+                        placeholder="জেলা বা বিভাগের নাম দিয়ে খুঁজুন..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                      />
+                    </div>
 
-                {/* Staff Count */}
-                <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
-                  <Users className="w-4 h-4" />
-                  <span>{dept.staff_count}জন কর্মী</span>
-                </div>
+                    {Object.entries(districtGroups)
+                      .filter(([district, list]) => {
+                        if (!search) return true;
+                        const s = search.toLowerCase();
+                        return (
+                          district.toLowerCase().includes(s) ||
+                          list.some((d) => d.name.toLowerCase().includes(s))
+                        );
+                      })
+                      .map(([district, list]) => {
+                        const districtKey = `${type}-${district}`;
+                        const isDistrictExpanded =
+                          expandedDistrict === districtKey || !!search;
 
-                {/* Actions */}
-                <div className="flex gap-2">
-                  <Link
-                    href={`/admin/departments/${dept.id}`}
-                    className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition-colors text-sm font-medium"
-                  >
-                    <Eye className="w-4 h-4" />
-                    বিস্তারিত
-                  </Link>
-                  <button
-                    onClick={() => handleDelete(dept.id)}
-                    disabled={deleting === dept.id}
-                    className="px-3 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors disabled:opacity-50"
-                  >
-                    {deleting === dept.id ? (
-                      <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
-                    ) : (
-                      <Trash2 className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
+                        const visibleList = search
+                          ? list.filter(
+                              (d) =>
+                                d.name
+                                  .toLowerCase()
+                                  .includes(search.toLowerCase()) ||
+                                district
+                                  .toLowerCase()
+                                  .includes(search.toLowerCase()),
+                            )
+                          : list;
+
+                        return (
+                          <div
+                            key={districtKey}
+                            className="bg-gray-50 rounded-lg border border-gray-200 overflow-hidden"
+                          >
+                            {/* District Header */}
+                            <button
+                              onClick={() =>
+                                setExpandedDistrict(
+                                  isDistrictExpanded ? null : districtKey,
+                                )
+                              }
+                              className="w-full flex items-center justify-between p-3 hover:bg-gray-100 transition-colors"
+                            >
+                              <div className="flex items-center gap-2">
+                                <MapPin className="w-4 h-4 text-gray-500" />
+                                <span className="font-medium text-gray-900 text-sm">
+                                  {district}
+                                </span>
+                                <Badge className="bg-gray-200 text-gray-700">
+                                  {list.length}টি
+                                </Badge>
+                              </div>
+                              {isDistrictExpanded ? (
+                                <ChevronDown className="w-4 h-4 text-gray-400" />
+                              ) : (
+                                <ChevronRight className="w-4 h-4 text-gray-400" />
+                              )}
+                            </button>
+
+                            {/* Cards Grid */}
+                            {isDistrictExpanded && (
+                              <div className="border-t border-gray-200 p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {visibleList.map((dept) => (
+                                  <Card
+                                    key={dept.id}
+                                    className="hover:shadow-md transition-shadow border-l-4 border-l-green-600 bg-white"
+                                  >
+                                    <CardContent className="p-5">
+                                      {/* Header */}
+                                      <div className="flex items-start justify-between mb-3">
+                                        <div className="flex-1 min-w-0">
+                                          <h3 className="font-semibold text-gray-900 truncate">
+                                            {dept.name}
+                                          </h3>
+                                          <div className="flex items-center gap-2 mt-1">
+                                            <Badge
+                                              className={typeColors[dept.type]}
+                                            >
+                                              {typeLabels[dept.type]}
+                                            </Badge>
+                                            {!dept.is_active && (
+                                              <Badge className="bg-red-100 text-red-800">
+                                                নিষ্ক্রিয়
+                                              </Badge>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+
+                                      {/* Info */}
+                                      <div className="space-y-1 text-sm text-gray-600 mb-4">
+                                        {dept.division && (
+                                          <p>বিভাগ (অঞ্চল): {dept.division}</p>
+                                        )}
+                                        {dept.district && (
+                                          <p>জেলা: {dept.district}</p>
+                                        )}
+                                        {dept.head_name && (
+                                          <p>প্রধান: {dept.head_name}</p>
+                                        )}
+                                      </div>
+
+                                      {/* Staff Count */}
+                                      <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
+                                        <Users className="w-4 h-4" />
+                                        <span>{dept.staff_count}জন কর্মী</span>
+                                      </div>
+
+                                      {/* Actions */}
+                                      <div className="flex gap-2">
+                                        <Link
+                                          href={`/admin/departments/${dept.id}`}
+                                          className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition-colors text-sm font-medium"
+                                        >
+                                          <Eye className="w-4 h-4" />
+                                          বিস্তারিত
+                                        </Link>
+                                        <button
+                                          onClick={() => handleDelete(dept.id)}
+                                          disabled={deleting === dept.id}
+                                          className="px-3 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors disabled:opacity-50"
+                                        >
+                                          {deleting === dept.id ? (
+                                            <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
+                                          ) : (
+                                            <Trash2 className="w-4 h-4" />
+                                          )}
+                                        </button>
+                                      </div>
+                                    </CardContent>
+                                  </Card>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { use, useState, useEffect } from "react";
 import {
   getDepartmentDetail,
   updateDepartment,
@@ -72,8 +72,10 @@ interface Citizen {
 export default function DepartmentDetailPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id } = use(params);
+
   const [dept, setDept] = useState<DeptDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -103,11 +105,11 @@ export default function DepartmentDetailPage({
 
   useEffect(() => {
     loadDept();
-  }, [params.id]);
+  }, [id]);
 
   async function loadDept() {
     setLoading(true);
-    const data = await getDepartmentDetail(params.id);
+    const data = await getDepartmentDetail(id);
     setDept(data as DeptDetail | null);
     if (data) {
       setEditData({
@@ -125,7 +127,7 @@ export default function DepartmentDetailPage({
 
   async function handleSave() {
     setSaving(true);
-    const result = await updateDepartment(params.id, editData);
+    const result = await updateDepartment(id, editData);
     setSaving(false);
     if (result.success) {
       setMessage({ type: "success", text: result.message });
@@ -157,7 +159,7 @@ export default function DepartmentDetailPage({
     const deptType = dept?.type || "police";
     const result = await bulkAssignUsersToDepartment(
       selectedUsers,
-      params.id,
+      id,
       deptType,
     );
     setAssigning(false);
