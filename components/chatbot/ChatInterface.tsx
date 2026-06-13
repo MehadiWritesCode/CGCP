@@ -37,16 +37,46 @@ function newSession(topic: ChatTopic = "general"): ChatSession {
   };
 }
 
+const STORAGE_KEY = "cgcp-chat-sessions";
+
+function loadSessions(): ChatSession[] {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return [newSession()];
+    const parsed = JSON.parse(saved);
+    return parsed.map((s: ChatSession) => ({
+      ...s,
+      createdAt: new Date(s.createdAt),
+    }));
+  } catch {
+    return [newSession()];
+  }
+}
+
 export default function ChatInterface() {
   const [sessions, setSessions] = useState<ChatSession[]>([newSession()]);
-  const [activeId, setActiveId] = useState(sessions[0].id);
+  const [activeId, setActiveId] = useState<string>("");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
-  const activeSession = sessions.find((s) => s.id === activeId)!;
+  useEffect(() => {
+    const loaded = loadSessions();
+    setSessions(loaded);
+    setActiveId(loaded[0].id);
+    setHydrated(true);
+  }, []);
+
+  // sessions বদলালে save
+  useEffect(() => {
+    if (!hydrated) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+  }, [sessions, hydrated]);
+
+  const activeSession = sessions.find((s) => s.id === activeId);
 
   useEffect(() => {
     document.body.style.overflow = drawerOpen ? "hidden" : "";
@@ -82,7 +112,7 @@ export default function ChatInterface() {
   }
 
   async function sendMessage() {
-    if (!input.trim() || loading) return;
+    if (!input.trim() || loading || !activeSession) return;
     const userText = input.trim();
     setInput("");
     setLoading(true);
@@ -123,11 +153,12 @@ export default function ChatInterface() {
     inputRef.current?.focus();
   }
 
+  if (!hydrated) return null;
+
   return (
     <>
       <style>{`.scrollbar-hide{-ms-overflow-style:none;scrollbar-width:none}.scrollbar-hide::-webkit-scrollbar{display:none}`}</style>
 
-      {/* Mobile drawer */}
       <ChatDrawer
         open={drawerOpen}
         sessions={sessions}
@@ -142,7 +173,6 @@ export default function ChatInterface() {
       />
 
       <div className="flex" style={{ height: "100dvh" }}>
-        {/* ── Desktop sidebar (md+) ── */}
         <DesktopSidebar
           sessions={sessions}
           activeId={activeId}
@@ -151,11 +181,8 @@ export default function ChatInterface() {
           onNewChat={handleNewChat}
         />
 
-        {/* ── Main chat area ── */}
         <div className="flex flex-col flex-1 bg-gray-50 min-w-0">
-          {/* Header */}
           <div className="bg-white px-3 pt-3 pb-2 flex items-center justify-between shrink-0">
-            {/* Mobile: history button */}
             <button
               onClick={() => setDrawerOpen(true)}
               className={`md:hidden w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
@@ -167,7 +194,6 @@ export default function ChatInterface() {
               />
             </button>
 
-            {/* Title — centered on mobile, left on desktop */}
             <div className="flex items-center gap-2 mx-auto md:mx-0">
               <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center md:hidden">
                 <Bot className="w-4 h-4 text-green-600" />
@@ -177,7 +203,6 @@ export default function ChatInterface() {
               </span>
             </div>
 
-            {/* Back button */}
             <button
               onClick={() => router.back()}
               className="w-9 h-9 rounded-xl hover:bg-gray-100 flex items-center justify-center transition-colors"
@@ -186,10 +211,9 @@ export default function ChatInterface() {
             </button>
           </div>
 
-          {/* Topic pills */}
           <div className="bg-white px-3 pb-2 shrink-0">
             <TopicPills
-              active={activeSession?.topic}
+              active={activeSession?.topic ?? "general"}
               onChange={(topic) => update(activeId, { topic })}
             />
           </div>

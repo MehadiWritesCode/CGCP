@@ -1,7 +1,24 @@
 "use client";
 
-import { Send, Loader2 } from "lucide-react";
+import { Send, Loader2, Mic, Square } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { useRef, useState, useEffect } from "react";
+
+interface SpeechRecognitionEvent extends Event {
+  results: SpeechRecognitionResultList;
+}
+
+interface SpeechRecognitionInstance extends EventTarget {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  continuous: boolean;
+  start(): void;
+  stop(): void;
+  onresult: ((e: SpeechRecognitionEvent) => void) | null;
+  onerror: ((e: Event) => void) | null;
+  onend: (() => void) | null;
+}
 
 interface Props {
   value: string;
@@ -18,9 +35,76 @@ export default function InputBar({
   onSend,
   onFocusRef,
 }: Props) {
+  const [recording, setRecording] = useState(false);
+  const [supported, setSupported] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+
+  useEffect(() => {
+    setSupported(
+      "SpeechRecognition" in window || "webkitSpeechRecognition" in window,
+    );
+  }, []);
+
+  function startRecording() {
+    const w = window as Window & {
+      SpeechRecognition?: new () => SpeechRecognitionInstance;
+      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
+    };
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SR) return;
+
+    const recognition = new SR();
+    recognition.lang = "bn-BD";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.continuous = false;
+
+    recognition.onresult = (e: SpeechRecognitionEvent) => {
+      const transcript = e.results[0][0].transcript;
+      onChange(transcript);
+    };
+
+    recognition.onerror = () => {
+      setRecording(false);
+    };
+
+    recognition.onend = () => {
+      setRecording(false);
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
+    onChange("");
+    setRecording(true);
+  }
+
+  function stopRecording() {
+    recognitionRef.current?.stop();
+    setRecording(false);
+  }
+
   return (
     <div className="bg-white border-t border-gray-100 px-3 py-2.5 shrink-0">
       <div className="flex items-center gap-2 max-w-3xl mx-auto">
+        {supported && (
+          <button
+            type="button"
+            onClick={recording ? stopRecording : startRecording}
+            disabled={loading}
+            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+              recording
+                ? "bg-red-500 hover:bg-red-600 animate-pulse"
+                : "bg-gray-100 hover:bg-gray-200 disabled:opacity-50"
+            }`}
+          >
+            {recording ? (
+              <Square className="w-4 h-4 text-white fill-white" />
+            ) : (
+              <Mic className="w-4 h-4 text-gray-500" />
+            )}
+          </button>
+        )}
+
         <Input
           ref={onFocusRef}
           value={value}
@@ -31,13 +115,18 @@ export default function InputBar({
               onSend();
             }
           }}
-          placeholder="আপনার প্রশ্ন লিখুন..."
+          placeholder={
+            recording
+              ? "বলুন... (থামাতে ক্লিক করুন)"
+              : "আপনার প্রশ্ন লিখুন বা বলুন..."
+          }
           className="flex-1 h-11 rounded-xl border-gray-200 text-sm bg-gray-50 focus:bg-white"
-          disabled={loading}
+          disabled={loading || recording}
         />
+
         <button
           onClick={onSend}
-          disabled={loading || !value.trim()}
+          disabled={loading || !value.trim() || recording}
           className="w-11 h-11 rounded-xl bg-green-600 hover:bg-green-700 disabled:bg-gray-200 flex items-center justify-center shrink-0 transition-colors"
         >
           {loading ? (

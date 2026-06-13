@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Bot, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bot, User, Volume2, VolumeX } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 import type { Message } from "./ChatInterface";
 
 const suggestions = [
@@ -10,6 +11,48 @@ const suggestions = [
   "ধানের রোগ হলে কী করবো?",
   "SSC পরীক্ষার তারিখ কবে?",
 ];
+
+const currentAudios: HTMLAudioElement[] = [];
+
+let stopRequested = false;
+
+function speak(text: string) {
+  stopRequested = false;
+  currentAudios.forEach((a) => {
+    a.pause();
+    a.src = "";
+  });
+  currentAudios.length = 0;
+
+  const maxLen = 200;
+  const chunks: string[] = [];
+  for (let i = 0; i < text.length; i += maxLen) {
+    chunks.push(text.slice(i, i + maxLen));
+  }
+
+  let idx = 0;
+  function playNext() {
+    if (idx >= chunks.length || stopRequested) return;
+    const url = `/api/tts?text=${encodeURIComponent(chunks[idx])}`;
+    idx++;
+    const audio = new Audio(url);
+    currentAudios.push(audio);
+    audio.onended = () => playNext();
+    audio.onerror = () => playNext();
+    audio.play().catch(() => playNext());
+  }
+
+  playNext();
+}
+
+function stopSpeaking() {
+  stopRequested = true;
+  currentAudios.forEach((a) => {
+    a.pause();
+    a.src = "";
+  });
+  currentAudios.length = 0;
+}
 
 interface Props {
   messages: Message[];
@@ -23,13 +66,63 @@ export default function MessageList({
   onSuggestion,
 }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
+  const unlockedRef = useRef(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const voiceEnabledRef = useRef(true);
+
+  // autoplay unlock
+  useEffect(() => {
+    const firstUser = messages.find((m) => m.role === "user");
+    if (firstUser && !unlockedRef.current) {
+      unlockedRef.current = true;
+      const silent = new Audio("/api/tts?text=.");
+      silent.volume = 0;
+      silent.play().catch(() => {});
+    }
+  }, [messages]);
 
   useEffect(() => {
+    voiceEnabledRef.current = voiceEnabled;
+    if (!voiceEnabled) stopSpeaking();
+  }, [voiceEnabled]);
+
+  // auto speak
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+    const last = messages[messages.length - 1];
+    if (last?.role === "assistant" && voiceEnabledRef.current) {
+      setTimeout(() => speak(last.content), 300);
+    }
+  }, [messages]);
+
+  function toggleVoice() {
+    setVoiceEnabled((v) => !v);
+  }
 
   return (
     <div className="flex-1 overflow-y-auto px-3 md:px-6 py-4 space-y-4 overscroll-contain scrollbar-hide">
+      {/* Voice toggle button */}
+      <div className="flex justify-end sticky top-0 z-10 pb-1">
+        <button
+          onClick={toggleVoice}
+          className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-all ${
+            voiceEnabled
+              ? "bg-green-50 border-green-200 text-green-600"
+              : "bg-gray-100 border-gray-200 text-gray-400"
+          }`}
+        >
+          {voiceEnabled ? (
+            <>
+              <Volume2 className="w-3.5 h-3.5" /> ভয়েস চালু
+            </>
+          ) : (
+            <>
+              <VolumeX className="w-3.5 h-3.5" /> ভয়েস বন্ধ
+            </>
+          )}
+        </button>
+      </div>
+
       {messages.length === 0 && (
         <div className="flex flex-col items-center justify-center h-full text-center space-y-5 py-8">
           <div className="w-14 h-14 rounded-2xl bg-green-100 flex items-center justify-center">
@@ -72,9 +165,24 @@ export default function MessageList({
                 : "bg-white border border-gray-100 text-gray-800 rounded-tl-sm shadow-sm"
             }`}
           >
-            <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-              {msg.content}
-            </p>
+            <ReactMarkdown>{msg.content}</ReactMarkdown>
+
+            {msg.role === "assistant" && (
+              <div className="flex gap-2 mt-1.5">
+                <button
+                  onClick={() => speak(msg.content)}
+                  className="flex items-center gap-1 text-[10px] text-gray-400 hover:text-green-600 transition-colors"
+                >
+                  <Volume2 className="w-3 h-3" /> আবার শুনুন
+                </button>
+                <button
+                  onClick={stopSpeaking}
+                  className="flex items-center gap-1 text-[10px] text-gray-400 hover:text-red-500 transition-colors"
+                >
+                  <VolumeX className="w-3 h-3" /> থামাও
+                </button>
+              </div>
+            )}
           </div>
           {msg.role === "user" && (
             <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center shrink-0 mt-0.5">
