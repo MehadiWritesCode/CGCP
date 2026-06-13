@@ -1,5 +1,3 @@
-// @/types/database.types.ts
-
 export type Json =
   | string
   | number
@@ -296,6 +294,33 @@ export type Database = {
           phone?: string | null;
           type?: string | null;
           upazila?: string | null;
+        };
+        Relationships: [];
+      };
+      law_documents: {
+        Row: {
+          content: string | null;
+          embedding: string | null;
+          id: number;
+          source_file: string | null;
+          source_url: string | null;
+          title: string | null;
+        };
+        Insert: {
+          content?: string | null;
+          embedding?: string | null;
+          id?: number;
+          source_file?: string | null;
+          source_url?: string | null;
+          title?: string | null;
+        };
+        Update: {
+          content?: string | null;
+          embedding?: string | null;
+          id?: number;
+          source_file?: string | null;
+          source_url?: string | null;
+          title?: string | null;
         };
         Relationships: [];
       };
@@ -1202,6 +1227,20 @@ export type Database = {
         Returns: undefined;
       };
       longtransactionsenabled: { Args: never; Returns: boolean };
+      match_laws: {
+        Args: {
+          match_count: number;
+          match_threshold: number;
+          query_embedding: string;
+        };
+        Returns: {
+          content: string;
+          id: number;
+          similarity: number;
+          source_file: string;
+          title: string;
+        }[];
+      };
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
         | { Args: { use_typmod?: boolean }; Returns: string };
