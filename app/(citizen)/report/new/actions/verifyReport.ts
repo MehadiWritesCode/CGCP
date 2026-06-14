@@ -1,29 +1,27 @@
 "use server";
 
 import Groq from "groq-sdk";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createClient } from "@/lib/supabase/server";
+import type { TablesUpdate } from "@/types/database.types";
 
-interface ReportUpdateData {
+type ReportUpdateData = TablesUpdate<"reports"> & {
+  status: NonNullable<TablesUpdate<"reports">["status"]>;
   ai_verified: boolean;
   ai_confidence_score: number;
   ai_verdict: string;
   ai_checked_at: string;
-  status:
-    | "pending"
-    | "ai_rejected"
-    | "ai_verified"
-    | "assigned"
-    | "in_progress"
-    | "resolved"
-    | "closed"
-    | "reopened";
-  assigned_dept_id?: string;
-  assigned_at?: string;
-}
+};
+
+type MediaUpdateData = TablesUpdate<"report_media">;
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY! });
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
-const categoryToDept: Record<string, string> = {
+const categoryToDept: Record<
+  string,
+  NonNullable<TablesUpdate<"departments">["type"]>
+> = {
   murder: "police",
   robbery: "police",
   theft: "police",
@@ -74,29 +72,103 @@ interface VerifyParams {
   district: string | null;
 }
 
+interface ImageVerifyResult {
+  isReal: boolean;
+  isRelevant: boolean;
+  isAppropriate: boolean;
+  confidence: number;
+  reason: string;
+  flags: string[];
+}
+
+async function verifyImageWithGemini(
+  imageUrl: string,
+  category: string,
+): Promise<ImageVerifyResult> {
+  const defaultPass: ImageVerifyResult = {
+    isReal: true,
+    isRelevant: true,
+    isAppropriate: true,
+    confidence: 60,
+    reason: "Image verification unavailable, default pass",
+    flags: [],
+  };
+
+  try {
+    const res = await fetch(imageUrl);
+    if (!res.ok) throw new Error(`Image fetch failed: ${res.status}`);
+
+    const buffer = await res.arrayBuffer();
+    const base64 = Buffer.from(buffer).toString("base64");
+    const mimeType = (res.headers.get("content-type") ?? "image/jpeg") as
+      | "image/jpeg"
+      | "image/png"
+      | "image/webp"
+      | "image/gif";
+
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+
+    const result = await model.generateContent([
+      { inlineData: { mimeType, data: base64 } },
+      {
+        text: `You are an AI image verifier. This image is part of a citizen issue report from Bangladesh.
+
+Report category: ${category}
+
+Verify the following:
+1. Is the image real or AI-generated/digitally manipulated/fake?
+2. Is the image relevant to the "${category}" issue?
+3. Does the image contain any inappropriate or objectionable content?
+4. If any issues are found, mention them in flags (e.g. "ai_generated", "irrelevant", "inappropriate")
+
+Respond in JSON format only, nothing else:
+{"isReal": true, "isRelevant": true, "isAppropriate": true, "confidence": 85, "reason": "brief reason", "flags": []}`,
+      },
+    ]);
+
+    const text = result.response
+      .text()
+      .replace(/```json|```/g, "")
+      .trim();
+    const parsed = JSON.parse(text);
+
+    return {
+      isReal: Boolean(parsed.isReal),
+      isRelevant: Boolean(parsed.isRelevant),
+      isAppropriate: Boolean(parsed.isAppropriate),
+      confidence: Number(parsed.confidence) || 70,
+      reason: String(parsed.reason) || "Verification complete",
+      flags: Array.isArray(parsed.flags) ? (parsed.flags as string[]) : [],
+    };
+  } catch (e) {
+    console.error("Gemini image verify error:", e);
+    return defaultPass;
+  }
+}
+
 export async function verifyReportAction(params: VerifyParams) {
-  console.log("🔍 AI verify started for:", params.reportId);
+  console.log("AI verify started for:", params.reportId);
   const { reportId, title, description, category, district } = params;
 
   try {
     const supabase = await createClient();
 
-    // Groq AI verify
-    const prompt = `তুমি একটি সরকারি নাগরিক সমস্যা রিপোর্ট যাচাই করছ।
+    // Step 1: Text verification via Groq
+    const prompt = `You are verifying a government citizen issue report.
 
-রিপোর্টের তথ্য:
-- শিরোনাম: ${title}
-- বিবরণ: ${description}
-- বিভাগ: ${category}
-- জেলা: ${district ?? "অজানা"}
+Report details:
+- Title: ${title}
+- Description: ${description}
+- Category: ${category}
+- District: ${district ?? "Unknown"}
 
-তোমার কাজ:
-১. রিপোর্টটি genuine/real কিনা নির্ধারণ করো
-২. Spam, fake, বা অর্থহীন রিপোর্ট reject করো
-৩. ০-১০০ এর মধ্যে confidence score দাও
+Your tasks:
+1. Determine if the report is genuine/real
+2. Reject spam, fake, or meaningless reports
+3. Give a confidence score between 0-100
 
-শুধু এই JSON format এ উত্তর দাও, অন্য কিছু না:
-{"is_genuine": true, "confidence_score": 85, "verdict": "রিপোর্টটি বাস্তব মনে হচ্ছে"}`;
+Respond in this JSON format only, nothing else:
+{"is_genuine": true, "confidence_score": 85, "verdict": "Report appears to be genuine"}`;
 
     const response = await groq.chat.completions.create({
       model: "llama-3.3-70b-versatile",
@@ -106,11 +178,12 @@ export async function verifyReportAction(params: VerifyParams) {
     });
 
     const text = response.choices[0]?.message?.content ?? "";
-    console.log("🤖 Groq response:", text);
+    console.log("Groq response:", text);
+
     let aiResult = {
       is_genuine: true,
       confidence_score: 70,
-      verdict: "AI যাচাই সম্পন্ন হয়েছে",
+      verdict: "AI verification complete",
     };
 
     try {
@@ -119,33 +192,83 @@ export async function verifyReportAction(params: VerifyParams) {
       aiResult = {
         is_genuine: Boolean(parsed.is_genuine),
         confidence_score: Number(parsed.confidence_score) || 70,
-        verdict: String(parsed.verdict) || "যাচাই সম্পন্ন",
+        verdict: String(parsed.verdict) || "Verification complete",
       };
     } catch {
-      // Parse fail default use
+      // Use defaults on parse failure
     }
 
-    // Department find
+    console.log("Groq text result:", aiResult);
+
+    // Step 2: Image verification via Gemini (only if text passed)
+    if (aiResult.is_genuine) {
+      const { data: mediaFiles } = await supabase
+        .from("report_media")
+        .select("id, public_url, media_type")
+        .eq("report_id", reportId)
+        .eq("media_type", "image");
+
+      if (mediaFiles && mediaFiles.length > 0) {
+        console.log(`Verifying ${mediaFiles.length} image(s) with Gemini...`);
+
+        const failedReasons: string[] = [];
+
+        for (const media of mediaFiles) {
+          const imgResult = await verifyImageWithGemini(
+            media.public_url,
+            category,
+          );
+          console.log("Image result:", imgResult);
+
+          const passed =
+            imgResult.isReal && imgResult.isRelevant && imgResult.isAppropriate;
+
+          const mediaUpdate: MediaUpdateData = {
+            ai_verified: passed,
+            ai_confidence: imgResult.confidence,
+            ai_flags: imgResult.flags.length > 0 ? imgResult.flags : null,
+          };
+
+          await supabase
+            .from("report_media")
+            .update(mediaUpdate)
+            .eq("id", media.id);
+
+          if (!passed) {
+            failedReasons.push(imgResult.reason);
+            aiResult.confidence_score = Math.min(
+              aiResult.confidence_score,
+              imgResult.confidence,
+            );
+          }
+        }
+
+        if (failedReasons.length > 0) {
+          aiResult.is_genuine = false;
+          aiResult.verdict = `Image verification failed: ${failedReasons.join(" | ")}`;
+          console.log("Image verification failed:", aiResult.verdict);
+        } else {
+          console.log("All images verified successfully");
+        }
+      } else {
+        console.log("No images found for this report");
+      }
+    }
+
+    // Step 3: Find department
     const deptType = categoryToDept[category] ?? "urban_local";
-    console.log("✅ AI result:", aiResult);
+
     const { data: dept } = await supabase
       .from("departments")
       .select("id")
-      .eq(
-        "type",
-        deptType as
-          | "police"
-          | "urban_local"
-          | "fire_service"
-          | "health"
-          | "education",
-      )
+      .eq("type", deptType)
       .eq("is_active", true)
       .limit(1)
       .maybeSingle();
-    console.log("🏢 Department:", dept);
 
-    // Report update
+    console.log("Department:", dept);
+
+    // Step 4: Update report
     const updateData: ReportUpdateData = {
       ai_verified: aiResult.is_genuine,
       ai_confidence_score: aiResult.confidence_score,
@@ -154,7 +277,6 @@ export async function verifyReportAction(params: VerifyParams) {
       status: aiResult.is_genuine ? "ai_verified" : "ai_rejected",
     };
 
-    // Auto assign if verified
     if (aiResult.is_genuine && dept) {
       updateData.assigned_dept_id = dept.id;
       updateData.assigned_at = new Date().toISOString();
@@ -165,8 +287,10 @@ export async function verifyReportAction(params: VerifyParams) {
       .from("reports")
       .update(updateData)
       .eq("id", reportId);
-    console.log("💾 Update error:", updateError);
-    // Citizen  notification
+
+    console.log("Update error:", updateError);
+
+    // Step 5: Send citizen notification
     const { data: report } = await supabase
       .from("reports")
       .select("citizen_id")
@@ -178,8 +302,8 @@ export async function verifyReportAction(params: VerifyParams) {
         user_id: report.citizen_id,
         type: aiResult.is_genuine ? "report_verified" : "report_updated",
         title: aiResult.is_genuine
-          ? "রিপোর্ট যাচাই হয়েছে ✅"
-          : "রিপোর্ট প্রত্যাখ্যাত হয়েছে ❌",
+          ? "Report Verified ✅"
+          : "Report Rejected ❌",
         body: aiResult.verdict,
         report_id: reportId,
       });
