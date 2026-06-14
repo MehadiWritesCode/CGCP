@@ -29,15 +29,6 @@ const publicServices = [
     border: "hover:border-red-200",
   },
   {
-    icon: ClipboardList,
-    label: "পরীক্ষার ফলাফল",
-    sub: "SSC, HSC ও অন্যান্য",
-    href: "/services/exam-results",
-    color: "text-blue-600",
-    bg: "bg-blue-50",
-    border: "hover:border-blue-200",
-  },
-  {
     icon: Map,
     label: "লাইভ ম্যাপ",
     sub: "রিপোর্ট, হাসপাতাল, থানা",
