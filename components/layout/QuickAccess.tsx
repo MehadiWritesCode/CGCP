@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import {
   Hospital,
   Phone,
@@ -8,6 +7,7 @@ import {
   ChevronRight,
   ArrowRight,
 } from "lucide-react";
+import { Map } from "lucide-react";
 
 const publicServices = [
   {
@@ -36,6 +36,15 @@ const publicServices = [
     color: "text-blue-600",
     bg: "bg-blue-50",
     border: "hover:border-blue-200",
+  },
+  {
+    icon: Map,
+    label: "লাইভ ম্যাপ",
+    sub: "রিপোর্ট, হাসপাতাল, থানা",
+    href: "/map",
+    color: "text-purple-600",
+    bg: "bg-purple-50",
+    border: "hover:border-purple-200",
   },
 ];
 

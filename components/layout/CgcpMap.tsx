@@ -3,7 +3,18 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import dynamic from "next/dynamic";
 import type { Map as LeafletMap, LatLngExpression } from "leaflet";
+import { useMap, useMapEvents } from "react-leaflet";
+import {
+  Search,
+  Navigation,
+  Flame,
+  X,
+  MapPin,
+  ChevronDown,
+} from "lucide-react";
 import "leaflet/dist/leaflet.css";
+import "leaflet.markercluster/dist/MarkerCluster.css";
+import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 
 const MapContainer = dynamic(
   () => import("react-leaflet").then((m) => m.MapContainer),
@@ -27,8 +38,24 @@ const ZoomControl = dynamic(
   () => import("react-leaflet").then((m) => m.ZoomControl),
   { ssr: false },
 );
+const MarkerClusterGroup = dynamic(() => import("react-leaflet-cluster"), {
+  ssr: false,
+});
 
 const DHAKA_CENTER = [23.8103, 90.4125];
+const CRIME_CATEGORIES = [
+  "murder",
+  "robbery",
+  "theft",
+  "rape",
+  "assault",
+  "threat",
+  "kidnapping",
+  "fraud",
+  "drug",
+  "vandalism",
+  "crime_other",
+];
 
 type NominatimResult = {
   place_id: number;
@@ -36,7 +63,6 @@ type NominatimResult = {
   lat: string;
   lon: string;
 };
-
 type CGCPReport = {
   id: string;
   title: string;
@@ -46,8 +72,15 @@ type CGCPReport = {
   latitude: number;
   longitude: number;
   address: string | null;
+  upvote_count?: number;
 };
-
+type POI = {
+  id: number;
+  lat: number;
+  lng: number;
+  name: string;
+  type: "hospital" | "police" | "fire";
+};
 type Point = { lat: number; lng: number; label: string };
 
 function getMarkerColor(report: CGCPReport) {
@@ -57,7 +90,292 @@ function getMarkerColor(report: CGCPReport) {
   return "#378ADD";
 }
 
-export default function CGCPMap() {
+function getStatusBadge(status: string, isEmergency: boolean) {
+  if (isEmergency) return { label: "জরুরি", color: "bg-red-100 text-red-700" };
+  if (status === "resolved")
+    return { label: "সমাধান", color: "bg-green-100 text-green-700" };
+  if (status === "in_progress")
+    return { label: "প্রক্রিয়াধীন", color: "bg-blue-100 text-blue-700" };
+  if (status === "assigned")
+    return { label: "নির্ধারিত", color: "bg-purple-100 text-purple-700" };
+  return { label: "অপেক্ষমান", color: "bg-gray-100 text-gray-600" };
+}
+
+// POI SVG icons
+const POI_DEFS = {
+  hospital: { bg: "#E24B4A", emoji: "🏥" },
+  police: { bg: "#1a3c8f", emoji: "🚔" },
+  fire: { bg: "#f97316", emoji: "🚒" },
+};
+
+function createPOIIcon(
+  L: typeof import("leaflet"),
+  type: "hospital" | "police" | "fire",
+) {
+  const { bg, emoji } = POI_DEFS[type];
+  return new L.DivIcon({
+    className: "",
+    html: `<div style="
+      background:${bg};
+      width:38px;height:38px;border-radius:50%;
+      border:3px solid white;
+      box-shadow:0 4px 12px rgba(0,0,0,0.25);
+      display:flex;align-items:center;justify-content:center;
+      font-size:18px;
+    ">${emoji}</div>`,
+    iconSize: [38, 38],
+    iconAnchor: [19, 19],
+    popupAnchor: [0, -22],
+  });
+}
+
+function createReportIcon(
+  L: typeof import("leaflet"),
+  color: string,
+  isEmergency: boolean,
+) {
+  const size = isEmergency ? 18 : 14;
+  const pulse = isEmergency
+    ? `
+    <div style="position:absolute;width:${size + 10}px;height:${size + 10}px;border-radius:50%;
+    background:${color}22;animation:pulse 1.5s infinite;top:50%;left:50%;transform:translate(-50%,-50%)"></div>`
+    : "";
+  return new L.DivIcon({
+    className: "",
+    html: `<div style="position:relative;width:${size}px;height:${size}px;">
+      ${pulse}
+      <div style="position:relative;background:${color};width:${size}px;height:${size}px;
+      border-radius:50%;border:2.5px solid white;
+      box-shadow:0 2px 8px ${color}66;z-index:1;"></div>
+    </div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+}
+
+// Heatmap layer
+function HeatmapLayer({
+  reports,
+  L,
+}: {
+  reports: CGCPReport[];
+  L: typeof import("leaflet") | null;
+}) {
+  const map = useMap();
+  useEffect(() => {
+    if (!map || !L || !reports.length) return;
+    let heatLayer: unknown;
+    import("leaflet.heat").then(() => {
+      const points = reports
+        .filter(
+          (r) => r.sub_category && CRIME_CATEGORIES.includes(r.sub_category),
+        )
+        .map(
+          (r) =>
+            [r.latitude, r.longitude, r.is_emergency ? 1.0 : 0.5] as [
+              number,
+              number,
+              number,
+            ],
+        );
+      if (!points.length) return;
+      heatLayer = L.heatLayer(points, {
+        radius: 28,
+        blur: 22,
+        maxZoom: 17,
+        gradient: { 0.2: "#60a5fa", 0.5: "#f97316", 0.8: "#ef4444" },
+      }).addTo(map);
+    });
+    return () => {
+      if (heatLayer)
+        map.removeLayer(heatLayer as Parameters<typeof map.removeLayer>[0]);
+    };
+  }, [map, L, reports]);
+  return null;
+}
+
+// POI fetcher
+function POILayer({
+  activeLayers,
+  onPOIFetched,
+}: {
+  activeLayers: Record<string, boolean>;
+  onPOIFetched: (p: POI[]) => void;
+}) {
+  const map = useMap();
+  const fetchingRef = useRef(false);
+  const poiDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const fetchPOIs = useCallback(async () => {
+    if (!map || fetchingRef.current) return;
+    if (map.getZoom() < 12) {
+      onPOIFetched([]);
+      return;
+    }
+    if (poiDebounce.current) clearTimeout(poiDebounce.current);
+    poiDebounce.current = setTimeout(async () => {
+      const b = map.getBounds();
+      const [s, n, w, e] = [
+        b.getSouth(),
+        b.getNorth(),
+        b.getWest(),
+        b.getEast(),
+      ];
+      const q: string[] = [];
+      if (activeLayers.hospital)
+        q.push(
+          `node["amenity"="hospital"](${s},${w},${n},${e});way["amenity"="hospital"](${s},${w},${n},${e});`,
+        );
+      if (activeLayers.police)
+        q.push(
+          `node["amenity"="police"](${s},${w},${n},${e});way["amenity"="police"](${s},${w},${n},${e});`,
+        );
+      if (activeLayers.fire)
+        q.push(
+          `node["amenity"="fire_station"](${s},${w},${n},${e});way["amenity"="fire_station"](${s},${w},${n},${e});`,
+        );
+      if (!q.length) {
+        onPOIFetched([]);
+        return;
+      }
+
+      const query = `[out:json][timeout:10];(${q.join("")});out center;`;
+      fetchingRef.current = true;
+      try {
+        const res = await fetch(
+          `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`,
+        );
+        const text = await res.text();
+        if (!text.trim().startsWith("{")) return;
+        const data = JSON.parse(text);
+        const pois: POI[] = (
+          data.elements as Array<{
+            id: number;
+            lat?: number;
+            lon?: number;
+            center?: { lat: number; lon: number };
+            tags?: { name?: string; amenity?: string };
+          }>
+        )
+          .map((el) => {
+            const lat = el.lat ?? el.center?.lat ?? 0;
+            const lng = el.lon ?? el.center?.lon ?? 0;
+            const amenity = el.tags?.amenity ?? "";
+            const type: POI["type"] =
+              amenity === "hospital"
+                ? "hospital"
+                : amenity === "police"
+                  ? "police"
+                  : "fire";
+            return { id: el.id, lat, lng, name: el.tags?.name ?? type, type };
+          })
+          .filter((p) => p.lat && p.lng);
+        onPOIFetched(pois);
+      } catch {
+      } finally {
+        fetchingRef.current = false;
+      }
+    }, 800);
+  }, [map, activeLayers, onPOIFetched]);
+
+  useMapEvents({ moveend: fetchPOIs, zoomend: fetchPOIs });
+  useEffect(() => {
+    fetchPOIs();
+  }, [activeLayers, fetchPOIs]);
+  return null;
+}
+
+const LAYER_CONFIG = [
+  { key: "hospital", label: "হাসপাতাল", emoji: "🏥", color: "#E24B4A" },
+  { key: "police", label: "থানা", emoji: "🚔", color: "#1a3c8f" },
+  { key: "fire", label: "ফায়ার", emoji: "🚒", color: "#f97316" },
+];
+
+// Bottom sheet for selected report (mobile)
+function BottomSheet({
+  report,
+  onClose,
+}: {
+  report: CGCPReport | null;
+  onClose: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (report) setTimeout(() => setOpen(true), 10);
+    else setOpen(false);
+  }, [report]);
+
+  if (!report) return null;
+  const badge = getStatusBadge(report.status, report.is_emergency);
+
+  return (
+    <div
+      className={`absolute bottom-0 left-0 right-0 z-[2000] transition-transform duration-300 ease-out ${open ? "translate-y-0" : "translate-y-full"}`}
+      style={{
+        borderRadius: "20px 20px 0 0",
+        background: "white",
+        boxShadow: "0 -4px 24px rgba(0,0,0,0.12)",
+      }}
+    >
+      {/* Drag handle */}
+      <div className="flex justify-center pt-3 pb-1">
+        <div className="w-10 h-1 rounded-full bg-gray-200" />
+      </div>
+
+      <div className="px-5 pb-6 pt-2">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex-1 min-w-0">
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium mb-1.5 ${badge.color}`}
+            >
+              {badge.label}
+            </span>
+            <h3 className="font-semibold text-gray-900 text-base leading-snug">
+              {report.title}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setTimeout(onClose, 300);
+            }}
+            className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {report.address && (
+          <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-3">
+            <MapPin className="w-3.5 h-3.5 shrink-0" />
+            {report.address}
+          </div>
+        )}
+
+        <div className="flex items-center gap-3 text-xs text-gray-500">
+          {report.sub_category && (
+            <span className="px-2 py-1 bg-gray-100 rounded-full capitalize">
+              {report.sub_category.replace(/_/g, " ")}
+            </span>
+          )}
+          {report.upvote_count !== undefined && (
+            <span className="flex items-center gap-1">
+              ▲ {report.upvote_count}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function CGCPMap({
+  fullScreen = false,
+}: {
+  fullScreen?: boolean;
+}) {
   const [startQuery, setStartQuery] = useState("");
   const [destQuery, setDestQuery] = useState("");
   const [startSuggestions, setStartSuggestions] = useState<NominatimResult[]>(
@@ -68,9 +386,18 @@ export default function CGCPMap() {
   const [destPoint, setDestPoint] = useState<Point | null>(null);
   const [routeCoords, setRouteCoords] = useState<LatLngExpression[]>([]);
   const [reports, setReports] = useState<CGCPReport[]>([]);
+  const [pois, setPOIs] = useState<POI[]>([]);
   const [L, setL] = useState<typeof import("leaflet") | null>(null);
-  const [showLegend, setShowLegend] = useState(false);
+  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [mapInstance, setMapInstance] = useState<LeafletMap | null>(null);
+  const [activeLayers, setActiveLayers] = useState({
+    hospital: true,
+    police: true,
+    fire: true,
+  });
+  const [selectedReport, setSelectedReport] = useState<CGCPReport | null>(null);
+  const [showDest, setShowDest] = useState(false);
 
   const startDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const destDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,11 +405,8 @@ export default function CGCPMap() {
   useEffect(() => {
     import("leaflet").then((mod) => setL(mod));
   }, []);
-
   useEffect(() => {
-    if (mapInstance) {
-      setTimeout(() => mapInstance.invalidateSize(), 100);
-    }
+    if (mapInstance) setTimeout(() => mapInstance.invalidateSize(), 100);
   }, [mapInstance]);
 
   const fetchNearbyReports = useCallback(async (lat: number, lng: number) => {
@@ -100,16 +424,15 @@ export default function CGCPMap() {
       if (error) throw error;
       setReports((data as CGCPReport[]) || []);
     } catch (err) {
-      console.error("Error fetching nearby reports:", err);
+      console.error(err);
     }
   }, []);
 
   useEffect(() => {
-    if (mapInstance && startPoint && !destPoint) {
+    if (mapInstance && startPoint && !destPoint)
       mapInstance.flyTo([startPoint.lat, startPoint.lng], 15, {
         duration: 1.2,
       });
-    }
   }, [startPoint, destPoint, mapInstance]);
 
   useEffect(() => {
@@ -117,11 +440,11 @@ export default function CGCPMap() {
       setRouteCoords([]);
       return;
     }
-
-    const fetchRoute = async () => {
+    (async () => {
       try {
-        const url = `https://router.project-osrm.org/route/v1/driving/${startPoint.lng},${startPoint.lat};${destPoint.lng},${destPoint.lat}?overview=full&geometries=geojson`;
-        const res = await fetch(url);
+        const res = await fetch(
+          `https://router.project-osrm.org/route/v1/driving/${startPoint.lng},${startPoint.lat};${destPoint.lng},${destPoint.lat}?overview=full&geometries=geojson`,
+        );
         const data = await res.json();
         const coords = data?.routes?.[0]?.geometry?.coordinates as
           | [number, number][]
@@ -132,71 +455,53 @@ export default function CGCPMap() {
             lng,
           ]);
           setRouteCoords(latlngs);
-          if (mapInstance && L) {
-            const bounds = L.latLngBounds(latlngs);
-            mapInstance.fitBounds(bounds, { padding: [40, 40] });
-          }
+          if (mapInstance && L)
+            mapInstance.fitBounds(L.latLngBounds(latlngs), {
+              padding: [40, 40],
+            });
         }
-      } catch (err) {
-        console.error("Routing error:", err);
-      }
-    };
-
-    fetchRoute();
+      } catch {}
+    })();
   }, [startPoint, destPoint, mapInstance, L]);
 
-  const createIcon = (color: string) => {
-    if (!L) return undefined;
-    return new L.DivIcon({
-      className: "custom-marker",
-      html: `<div style="background:${color};width:16px;height:16px;border-radius:50%;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.4);"></div>`,
-      iconSize: [16, 16],
-      iconAnchor: [8, 8],
-    });
-  };
-
-  const searchPlaces = async (value: string): Promise<NominatimResult[]> => {
+  const searchPlaces = async (v: string): Promise<NominatimResult[]> => {
     const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(value)}&countrycodes=bd&limit=5`,
+      `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(v)}&countrycodes=bd&limit=5`,
     );
     return res.json();
   };
 
-  const handleStartInput = (value: string) => {
-    setStartQuery(value);
+  const handleStartInput = (v: string) => {
+    setStartQuery(v);
     if (startDebounce.current) clearTimeout(startDebounce.current);
-    if (value.trim().length < 3) {
+    if (v.trim().length < 3) {
       setStartSuggestions([]);
       return;
     }
     startDebounce.current = setTimeout(async () => {
       try {
-        setStartSuggestions(await searchPlaces(value));
-      } catch (err) {
-        console.error("Geocoding error:", err);
-      }
+        setStartSuggestions(await searchPlaces(v));
+      } catch {}
     }, 400);
   };
 
-  const handleDestInput = (value: string) => {
-    setDestQuery(value);
+  const handleDestInput = (v: string) => {
+    setDestQuery(v);
     if (destDebounce.current) clearTimeout(destDebounce.current);
-    if (value.trim().length < 3) {
+    if (v.trim().length < 3) {
       setDestSuggestions([]);
       return;
     }
     destDebounce.current = setTimeout(async () => {
       try {
-        setDestSuggestions(await searchPlaces(value));
-      } catch (err) {
-        console.error("Geocoding error:", err);
-      }
+        setDestSuggestions(await searchPlaces(v));
+      } catch {}
     }, 400);
   };
 
   const handleSelectStart = (place: NominatimResult) => {
-    const lat = parseFloat(place.lat);
-    const lng = parseFloat(place.lon);
+    const lat = parseFloat(place.lat),
+      lng = parseFloat(place.lon);
     setStartPoint({ lat, lng, label: place.display_name });
     setStartQuery(place.display_name);
     setStartSuggestions([]);
@@ -204,193 +509,345 @@ export default function CGCPMap() {
   };
 
   const handleSelectDest = (place: NominatimResult) => {
-    const lat = parseFloat(place.lat);
-    const lng = parseFloat(place.lon);
+    const lat = parseFloat(place.lat),
+      lng = parseFloat(place.lon);
     setDestPoint({ lat, lng, label: place.display_name });
     setDestQuery(place.display_name);
     setDestSuggestions([]);
   };
 
-  const useCurrentLocation = () => {
+  const handleLocateMe = () => {
     if (!navigator.geolocation) return;
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        setStartPoint({ lat, lng, label: "Your current location" });
-        setStartQuery("Your current location");
+        const { latitude: lat, longitude: lng } = pos.coords;
+        setStartPoint({ lat, lng, label: "আপনার অবস্থান" });
+        setStartQuery("আপনার অবস্থান");
         setStartSuggestions([]);
         fetchNearbyReports(lat, lng);
+        mapInstance?.flyTo([lat, lng], 15, { duration: 1.2 });
+        setLocating(false);
       },
-      (err) => console.error("Geolocation error:", err),
+      () => setLocating(false),
     );
   };
 
+  const toggleLayer = (key: string) =>
+    setActiveLayers((prev) => ({
+      ...prev,
+      [key]: !prev[key as keyof typeof prev],
+    }));
+  const handlePOIFetched = useCallback(
+    (fetched: POI[]) => setPOIs(fetched),
+    [],
+  );
+
   return (
-    <div className="w-full px-0 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-      <div className="relative w-full h-[70vh] sm:h-[400px] md:h-[560px] overflow-hidden border-0 sm:border sm:border-gray-200 rounded-none sm:rounded-lg">
-        <div className="absolute top-2 left-2 right-2 sm:left-auto sm:max-w-[280px] z-[1000] space-y-1.5">
-          <div className="relative">
-            <div className="flex items-center gap-1 bg-white rounded-full sm:rounded-md border border-gray-200 shadow-md pr-1">
-              <input
-                type="text"
-                value={startQuery}
-                onChange={(e) => handleStartInput(e.target.value)}
-                placeholder="Start location..."
-                className="w-full h-10 sm:h-9 px-4 sm:px-3 rounded-full sm:rounded-md text-sm outline-none focus:ring-2 focus:ring-blue-200 min-w-0"
-              />
+    <>
+      <style>{`
+        @keyframes pulse { 0%,100%{opacity:0.6;transform:translate(-50%,-50%) scale(1)} 50%{opacity:0;transform:translate(-50%,-50%) scale(2)} }
+        .leaflet-popup-content-wrapper { padding:0!important; border-radius:14px!important; box-shadow:0 8px 30px rgba(0,0,0,0.12)!important; overflow:hidden; }
+        .leaflet-popup-content { margin:0!important; }
+        .leaflet-popup-tip-container { display:none; }
+        .marker-cluster { background:white!important; border:2px solid #378ADD!important; box-shadow:0 2px 8px rgba(55,138,221,0.3)!important; }
+        .marker-cluster div { background:#378ADD!important; color:white!important; font-weight:700!important; font-size:12px!important; }
+      `}</style>
+
+      <div
+        className={
+          fullScreen
+            ? "w-full h-full"
+            : "w-full px-0 sm:px-6 lg:px-8 max-w-6xl mx-auto"
+        }
+      >
+        <div
+          className={
+            fullScreen
+              ? "relative w-full h-full overflow-hidden"
+              : "relative w-full h-[85vh] sm:h-[400px] md:h-[560px] overflow-hidden border-0 sm:border sm:border-gray-200 rounded-none sm:rounded-2xl"
+          }
+        >
+          {/* ── Search panel ── */}
+          <div className="absolute top-3 left-3 right-3 sm:left-auto sm:right-3 sm:max-w-[300px] z-[1000] space-y-2">
+            {/* Start */}
+            <div className="relative">
+              <div className="flex items-center gap-2 bg-white/95 backdrop-blur-sm rounded-2xl shadow-lg shadow-black/10 border border-white/50 px-3">
+                <Search className="w-4 h-4 text-gray-400 shrink-0" />
+                <input
+                  type="text"
+                  value={startQuery}
+                  onChange={(e) => handleStartInput(e.target.value)}
+                  placeholder="এলাকা বা ঠিকানা খুঁজুন..."
+                  className="w-full h-11 text-sm outline-none bg-transparent placeholder:text-gray-400 min-w-0"
+                />
+                <button
+                  type="button"
+                  onClick={handleLocateMe}
+                  className={`shrink-0 p-1.5 rounded-xl transition-colors ${locating ? "text-blue-600 animate-pulse" : "text-gray-400 hover:text-blue-600 hover:bg-blue-50"}`}
+                >
+                  <Navigation className="w-4 h-4" />
+                </button>
+              </div>
+              {startSuggestions.length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-1.5 bg-white rounded-2xl shadow-xl shadow-black/10 border border-gray-100 overflow-hidden z-[1001]">
+                  {startSuggestions.map((p, i) => (
+                    <div
+                      key={p.place_id}
+                      onClick={() => handleSelectStart(p)}
+                      className={`flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors ${i > 0 ? "border-t border-gray-50" : ""}`}
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                      <span className="text-sm text-gray-700 truncate">
+                        {p.display_name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Destination toggle */}
+            {!showDest ? (
               <button
                 type="button"
-                onClick={useCurrentLocation}
-                title="Use current location"
-                className="flex-shrink-0 text-[11px] sm:text-xs text-blue-600 font-medium px-2 whitespace-nowrap"
+                onClick={() => setShowDest(true)}
+                className="flex items-center gap-2 text-xs text-gray-500 hover:text-gray-800 transition-colors pl-1"
               >
-                My location
+                <ChevronDown className="w-3.5 h-3.5" />
+                গন্তব্য যোগ করুন
               </button>
+            ) : (
+              <div className="relative">
+                <div className="flex items-center gap-2 bg-white/95 backdrop-blur-sm rounded-2xl shadow-lg shadow-black/10 border border-white/50 px-3">
+                  <div className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
+                  <input
+                    type="text"
+                    value={destQuery}
+                    onChange={(e) => handleDestInput(e.target.value)}
+                    placeholder="গন্তব্য..."
+                    className="w-full h-11 text-sm outline-none bg-transparent placeholder:text-gray-400 min-w-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDest(false);
+                      setDestQuery("");
+                      setDestPoint(null);
+                      setDestSuggestions([]);
+                    }}
+                    className="shrink-0 p-1.5 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {destSuggestions.length > 0 && (
+                  <div className="absolute top-full left-0 right-0 mt-1.5 bg-white rounded-2xl shadow-xl shadow-black/10 border border-gray-100 overflow-hidden z-[1001]">
+                    {destSuggestions.map((p, i) => (
+                      <div
+                        key={p.place_id}
+                        onClick={() => handleSelectDest(p)}
+                        className={`flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors ${i > 0 ? "border-t border-gray-50" : ""}`}
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                        <span className="text-sm text-gray-700 truncate">
+                          {p.display_name}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* ── Layer toggles — bottom center ── */}
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[1000] flex gap-1.5">
+            <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur-sm rounded-full shadow-lg shadow-black/10 border border-white/60 px-2 py-1.5">
+              {LAYER_CONFIG.map(({ key, label, emoji, color }) => {
+                const active = activeLayers[key as keyof typeof activeLayers];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => toggleLayer(key)}
+                    style={
+                      active
+                        ? {
+                            background: color,
+                            color: "white",
+                            borderColor: color,
+                          }
+                        : {}
+                    }
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all ${active ? "border-transparent shadow-sm" : "border-gray-200 text-gray-500 hover:border-gray-300 hover:bg-gray-50"}`}
+                  >
+                    <span>{emoji}</span>
+                    <span className="hidden sm:inline">{label}</span>
+                  </button>
+                );
+              })}
             </div>
-            {startSuggestions.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-white rounded-md shadow-lg overflow-hidden z-[1001]">
-                {startSuggestions.map((place) => (
-                  <div
-                    key={place.place_id}
-                    onClick={() => handleSelectStart(place)}
-                    className="px-3 py-2 text-sm border-b border-gray-100 last:border-b-0 cursor-pointer hover:bg-gray-50"
-                  >
-                    {place.display_name}
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
-          <div className="relative">
-            <input
-              type="text"
-              value={destQuery}
-              onChange={(e) => handleDestInput(e.target.value)}
-              placeholder="Destination location..."
-              className="w-full h-10 sm:h-9 px-4 sm:px-3 rounded-full sm:rounded-md border border-gray-200 bg-white text-sm shadow-md outline-none focus:ring-2 focus:ring-blue-200"
-            />
-            {destSuggestions.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-white rounded-md shadow-lg overflow-hidden z-[1001]">
-                {destSuggestions.map((place) => (
-                  <div
-                    key={place.place_id}
-                    onClick={() => handleSelectDest(place)}
-                    className="px-3 py-2 text-sm border-b border-gray-100 last:border-b-0 cursor-pointer hover:bg-gray-50"
-                  >
-                    {place.display_name}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {showLegend ? (
-          <div className="absolute bottom-2 left-2 z-[1000] bg-white rounded-md border border-gray-200 shadow-md px-2 py-1.5 text-[10px] sm:text-xs space-y-1">
+          {/* ── Right controls ── */}
+          <div className="absolute bottom-16 right-3 z-[1000] flex flex-col gap-2">
             <button
               type="button"
-              onClick={() => setShowLegend(false)}
-              className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-white border border-gray-200 shadow-md flex items-center justify-center text-[10px]"
-              aria-label="Close legend"
+              onClick={() => setShowHeatmap((v) => !v)}
+              title="Crime heatmap"
+              className={`w-10 h-10 rounded-xl border shadow-lg shadow-black/10 flex items-center justify-center transition-all backdrop-blur-sm ${showHeatmap ? "bg-red-500 border-red-500 text-white shadow-red-200" : "bg-white/90 border-white/60 text-gray-600 hover:text-red-500"}`}
             >
-              &times;
+              <Flame className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#E24B4A] inline-block" />
-              <span className="text-gray-500">Emergency</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#378ADD] inline-block" />
-              <span className="text-gray-500">Active report</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#1D9E75] inline-block" />
-              <span className="text-gray-500">Resolved</span>
-            </div>
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowLegend(true)}
-            className="absolute bottom-2 left-2 z-[1000] bg-white rounded-full border border-gray-200 shadow-md w-8 h-8 flex items-center justify-center text-sm"
-            aria-label="Show legend"
-          >
-            i
-          </button>
-        )}
 
-        {L && (
-          <MapContainer
-            center={DHAKA_CENTER as [number, number]}
-            zoom={12}
-            scrollWheelZoom={true}
-            zoomControl={false}
-            style={{ width: "100%", height: "100%" }}
-            ref={setMapInstance}
-          >
-            <TileLayer
-              attribution="&copy; OpenStreetMap contributors"
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-
-            <ZoomControl position="bottomright" />
-
-            {startPoint && (
-              <Marker
-                position={[startPoint.lat, startPoint.lng]}
-                icon={createIcon("#1D9E75")}
-              >
-                <Popup>Start: {startPoint.label}</Popup>
-              </Marker>
-            )}
-
-            {destPoint && (
-              <Marker
-                position={[destPoint.lat, destPoint.lng]}
-                icon={createIcon("#9333ea")}
-              >
-                <Popup>Destination: {destPoint.label}</Popup>
-              </Marker>
-            )}
-
-            {routeCoords.length > 0 && (
-              <Polyline
-                positions={routeCoords}
-                pathOptions={{ color: "#378ADD", weight: 5, opacity: 0.8 }}
+          {/* ── Map ── */}
+          {L && (
+            <MapContainer
+              center={DHAKA_CENTER as [number, number]}
+              zoom={12}
+              scrollWheelZoom
+              zoomControl={false}
+              style={{ width: "100%", height: "100%" }}
+              ref={setMapInstance}
+            >
+              {/* CartoDB Voyager tiles — cleaner than OSM */}
+              <TileLayer
+                attribution='&copy; <a href="https://carto.com">CARTO</a> &copy; OpenStreetMap contributors'
+                url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
               />
-            )}
 
-            {reports.map((report) => (
-              <Marker
-                key={report.id}
-                position={[report.latitude, report.longitude]}
-                icon={createIcon(getMarkerColor(report))}
-              >
-                <Popup>
-                  <div className="min-w-[180px]">
-                    <p className="font-medium">{report.title}</p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      {report.sub_category} &middot; {report.status}
-                    </p>
-                    {report.is_emergency && (
-                      <p className="text-xs font-medium text-red-600 mt-1">
-                        Emergency
+              <ZoomControl position="bottomright" />
+
+              {showHeatmap && <HeatmapLayer reports={reports} L={L} />}
+              <POILayer
+                activeLayers={activeLayers}
+                onPOIFetched={handlePOIFetched}
+              />
+
+              {/* POI markers */}
+              {pois.map((poi) => (
+                <Marker
+                  key={`${poi.type}-${poi.id}`}
+                  position={[poi.lat, poi.lng]}
+                  icon={createPOIIcon(L, poi.type)}
+                >
+                  <Popup>
+                    <div className="p-3 min-w-[160px]">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-xl">
+                          {POI_DEFS[poi.type].emoji}
+                        </span>
+                        <p className="font-semibold text-gray-900 text-sm leading-tight">
+                          {poi.name}
+                        </p>
+                      </div>
+                      <p className="text-xs text-gray-500 capitalize pl-8">
+                        {poi.type.replace("_", " ")}
                       </p>
+                    </div>
+                  </Popup>
+                </Marker>
+              ))}
+
+              {startPoint && (
+                <Marker
+                  position={[startPoint.lat, startPoint.lng]}
+                  icon={createReportIcon(L, "#1D9E75", false)}
+                >
+                  <Popup>
+                    <div className="p-3 text-sm font-medium text-gray-800">
+                      📍 {startPoint.label}
+                    </div>
+                  </Popup>
+                </Marker>
+              )}
+              {destPoint && (
+                <Marker
+                  position={[destPoint.lat, destPoint.lng]}
+                  icon={createReportIcon(L, "#9333ea", false)}
+                >
+                  <Popup>
+                    <div className="p-3 text-sm font-medium text-gray-800">
+                      🏁 {destPoint.label}
+                    </div>
+                  </Popup>
+                </Marker>
+              )}
+              {routeCoords.length > 0 && (
+                <Polyline
+                  positions={routeCoords}
+                  pathOptions={{
+                    color: "#378ADD",
+                    weight: 5,
+                    opacity: 0.85,
+                    lineCap: "round",
+                    lineJoin: "round",
+                  }}
+                />
+              )}
+
+              <MarkerClusterGroup chunkedLoading maxClusterRadius={50}>
+                {reports.map((report) => (
+                  <Marker
+                    key={report.id}
+                    position={[report.latitude, report.longitude]}
+                    icon={createReportIcon(
+                      L,
+                      getMarkerColor(report),
+                      report.is_emergency,
                     )}
-                    {report.address && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        {report.address}
-                      </p>
-                    )}
-                  </div>
-                </Popup>
-              </Marker>
-            ))}
-          </MapContainer>
-        )}
+                    eventHandlers={{ click: () => setSelectedReport(report) }}
+                  >
+                    {/* Desktop popup */}
+                    <Popup>
+                      <div className="min-w-[220px]">
+                        <div className="p-4">
+                          <div className="flex items-start justify-between gap-2 mb-2">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusBadge(report.status, report.is_emergency).color}`}
+                            >
+                              {
+                                getStatusBadge(
+                                  report.status,
+                                  report.is_emergency,
+                                ).label
+                              }
+                            </span>
+                          </div>
+                          <p className="font-semibold text-gray-900 text-sm leading-snug mb-2">
+                            {report.title}
+                          </p>
+                          {report.address && (
+                            <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-2">
+                              <MapPin className="w-3 h-3 shrink-0" />
+                              {report.address}
+                            </div>
+                          )}
+                          {report.sub_category && (
+                            <span className="inline-block px-2 py-0.5 bg-gray-100 rounded-full text-xs text-gray-600 capitalize">
+                              {report.sub_category.replace(/_/g, " ")}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </Popup>
+                  </Marker>
+                ))}
+              </MarkerClusterGroup>
+            </MapContainer>
+          )}
+
+          {/* Mobile bottom sheet */}
+          <div className="sm:hidden">
+            <BottomSheet
+              report={selectedReport}
+              onClose={() => setSelectedReport(null)}
+            />
+          </div>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
