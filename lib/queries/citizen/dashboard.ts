@@ -51,12 +51,18 @@ export async function getDashboardReports(
   return data ?? [];
 }
 
-export function computeStats(
-  totalReports: number,
-  reports: DashboardReport[],
-): DashboardStats {
+export async function getDashboardStats(
+  userId: string,
+): Promise<DashboardStats> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("reports")
+    .select("status, is_emergency")
+    .eq("citizen_id", userId);
+
+  const reports = data ?? [];
   return {
-    total: totalReports,
+    total: reports.length,
     resolved: reports.filter((r) => r.status === "resolved").length,
     pending: reports.filter((r) =>
       ["pending", "ai_verified", "assigned", "in_progress"].includes(r.status),

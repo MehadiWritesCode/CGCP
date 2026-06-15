@@ -1,5 +1,9 @@
 # CGCP — Citizen-Government Connect Platform
 
+## License
+
+This project is licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+You must give credit, share changes under the same license, and may not use it commercially.
 A production-ready intelligent platform bridging citizens and government authorities in Bangladesh. Built with Next.js 15, Supabase, and AI-powered services.
 
 ---
@@ -235,13 +239,6 @@ Open [http://localhost:3000](http://localhost:3000)
 - No sensitive data exposed to client
 - Credential enumeration protection on auth endpoints
 - NID overwrite prevention
-
----
-
-## 📄 License
-
-This project is licensed under the [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.en.html).
-You are free to use, modify, and distribute this software under the terms of the GPLv3.
 
 ---
 

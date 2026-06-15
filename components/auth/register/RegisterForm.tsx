@@ -1,4 +1,3 @@
-// app/(auth)/register/RegisterForm.tsx
 "use client";
 
 import { useState } from "react";
@@ -36,6 +35,7 @@ type FormData = z.infer<typeof schema>;
 export function RegisterForm() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const {
     register,
@@ -62,6 +62,8 @@ export function RegisterForm() {
       });
     } else if (result?.error) {
       toast.error("নিবন্ধন ব্যর্থ হয়েছে", { description: result.error });
+    } else {
+      setSubmitted(true);
     }
 
     setLoading(false);
@@ -78,9 +80,23 @@ export function RegisterForm() {
     }
   };
 
+  if (submitted) {
+    return (
+      <div className="text-center space-y-3 py-4">
+        <div className="text-4xl">✅</div>
+        <h2 className="text-lg font-semibold text-gray-900">
+          নিবন্ধন সম্পন্ন হয়েছে
+        </h2>
+        <p className="text-sm text-gray-500">
+          আপনার ইমেইলে একটি যাচাইকরণ লিংক পাঠানো হয়েছে। লিংকে ক্লিক করে
+          অ্যাকাউন্ট সক্রিয় করুন।
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      {/* Google Button */}
       <Button
         type="button"
         variant="outline"
@@ -113,7 +129,6 @@ export function RegisterForm() {
         Google দিয়ে নিবন্ধন করুন
       </Button>
 
-      {/* Divider */}
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
           <span className="w-full border-t border-gray-200" />
@@ -123,7 +138,6 @@ export function RegisterForm() {
         </div>
       </div>
 
-      {/* Form */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {[
           {

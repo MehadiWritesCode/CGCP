@@ -77,7 +77,7 @@ export async function registerWithEmail(
     return { error: error.message };
   }
 
-  redirect("/register/verify-email");
+  return {};
 }
 
 export async function registerWithGoogle(): Promise<

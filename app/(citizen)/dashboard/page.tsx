@@ -1,11 +1,9 @@
-// (citizen)/dashboard/page.tsx
-
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import {
   getDashboardProfile,
   getDashboardReports,
-  computeStats,
+  getDashboardStats,
 } from "@/lib/queries/citizen/dashboard";
 import { Topbar } from "@/components/citizen/Topbar";
 import { DashboardContent } from "@/components/citizen/dashboard/DashboardContent";
@@ -23,8 +21,10 @@ export default async function DashboardPage() {
 
   if (!profile?.is_profile_complete) redirect("/profile/complete");
 
-  const reports = await getDashboardReports(user.id);
-  const stats = computeStats(profile.total_reports ?? 0, reports);
+  const [reports, stats] = await Promise.all([
+    getDashboardReports(user.id),
+    getDashboardStats(user.id),
+  ]);
 
   return (
     <div className="flex flex-col min-h-screen pb-14 md:pb-0">
