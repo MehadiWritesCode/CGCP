@@ -64,7 +64,7 @@ export async function loginWithEmail(
         email: fieldErrors.email?.[0],
         password: fieldErrors.password?.[0],
       },
-      remaining, // ← added
+      remaining,
     };
   }
 

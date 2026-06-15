@@ -52,7 +52,6 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
 
-  // Public routes (no login needed)
   const publicPaths = [
     "/",
     "/auth/login",
@@ -67,24 +66,28 @@ export async function proxy(request: NextRequest) {
     (p) => pathname === p || pathname.startsWith(p),
   );
 
-  // If no user and not public route → redirect to login
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
     return NextResponse.redirect(url);
   }
 
-  // If user is on login/register page → redirect based on role
-  if (user && (pathname === "/auth/login" || pathname === "/auth/register")) {
+  let role: string | null = null;
+  let isProfileComplete: boolean | null = null;
+
+  if (user) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("role, is_profile_complete")
       .eq("id", user.id)
       .single();
 
-    const role = profile?.role;
-    const isProfileComplete = profile?.is_profile_complete;
+    role = profile?.role ?? null;
+    isProfileComplete = profile?.is_profile_complete ?? null;
+  }
+  // ──────────────────────────────────────────────────────────────────
 
+  if (user && (pathname === "/auth/login" || pathname === "/auth/register")) {
     const url = request.nextUrl.clone();
 
     if (!isProfileComplete) {
@@ -100,30 +103,17 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // If user exists and visiting protected routes → check role-based access
   if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, is_profile_complete")
-      .eq("id", user.id)
-      .single();
-
-    const role = profile?.role;
-    const isProfileComplete = profile?.is_profile_complete;
-
-    // If profile not complete → redirect to profile completion
-    // BUT: skip this check for public routes (like home page)
     if (
       !isProfileComplete &&
       !pathname.startsWith("/citizen/profile/complete") &&
-      !isPublic // ← NEW: Don't redirect on public routes
+      !isPublic
     ) {
       const url = request.nextUrl.clone();
       url.pathname = "/citizen/profile/complete";
       return NextResponse.redirect(url);
     }
 
-    // Protect admin routes
     if (pathname.startsWith("/admin")) {
       if (role !== "admin") {
         const url = request.nextUrl.clone();
@@ -132,7 +122,6 @@ export async function proxy(request: NextRequest) {
       }
     }
 
-    // Protect department routes
     if (pathname.startsWith("/department")) {
       if (!isDepartmentRole(role)) {
         const url = request.nextUrl.clone();
@@ -141,7 +130,6 @@ export async function proxy(request: NextRequest) {
       }
     }
 
-    // Protect citizen routes
     if (
       pathname.startsWith("/citizen") ||
       pathname === "/dashboard" ||
