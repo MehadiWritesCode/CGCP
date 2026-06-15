@@ -30,15 +30,57 @@ export type LoginActionResult = {
   error?: string;
   fieldError?: { email?: string; password?: string };
   blocked?: boolean;
-  remaining?: number; // ← added
+  remaining?: number;
 };
 
-// ── Actions ───────────────────────────────────────────────────────────────────
+// ── Helper: Get User's Correct Dashboard ──────────────────────────────────────
+async function getUserDashboardPath(userId: string): Promise<string> {
+  const supabase = await createClient();
+
+  try {
+    const { data: profile, error } = await supabase
+      .from("profiles")
+      .select("role, is_profile_complete")
+      .eq("id", userId)
+      .single();
+
+    if (error || !profile) {
+      console.error("Profile fetch error:", error);
+      return "/citizen/profile/complete";
+    }
+
+    if (!profile.is_profile_complete) {
+      return "/citizen/profile/complete";
+    }
+
+    const role = profile.role;
+    const departmentRoles = [
+      "police",
+      "urban_local",
+      "fire_service",
+      "health",
+      "education",
+    ];
+
+    if (role === "admin") {
+      return "/admin/dashboard";
+    } else if (departmentRoles.includes(role)) {
+      return "/department/dashboard";
+    } else {
+      return "/citizen/dashboard";
+    }
+  } catch (err) {
+    console.error("Error getting user dashboard path:", err);
+    return "/citizen/profile/complete";
+  }
+}
+
+// ── Login Action ──────────────────────────────────────────────────────────────
 export async function loginWithEmail(
   formData: FormData,
 ): Promise<LoginActionResult | never> {
   const ip = await getClientIP();
-  const { success, remaining } = await ratelimit.limit(ip); // ← destructure remaining
+  const { success, remaining } = await ratelimit.limit(ip);
 
   if (!success) {
     return {
@@ -70,7 +112,7 @@ export async function loginWithEmail(
 
   const supabase = await createClient();
 
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
@@ -80,11 +122,16 @@ export async function loginWithEmail(
       fieldError: {
         password: "ইমেইল বা পাসওয়ার্ড সঠিক নয়",
       },
-      remaining, // ← added
+      remaining,
     };
   }
 
-  redirect("/dashboard");
+  if (data.user?.id) {
+    const dashboardPath = await getUserDashboardPath(data.user.id);
+    redirect(dashboardPath);
+  }
+
+  redirect("/citizen/dashboard");
 }
 
 export async function loginWithGoogle(): Promise<LoginActionResult | never> {
@@ -105,5 +152,5 @@ export async function loginWithGoogle(): Promise<LoginActionResult | never> {
 export async function logout(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/login");
+  redirect("/auth/login");
 }

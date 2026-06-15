@@ -76,33 +76,35 @@ export async function proxy(request: NextRequest) {
   let isProfileComplete: boolean | null = null;
 
   if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, is_profile_complete")
-      .eq("id", user.id)
-      .single();
+    try {
+      const { data: profile, error } = await supabase
+        .from("profiles")
+        .select("role, is_profile_complete")
+        .eq("id", user.id)
+        .single();
 
-    role = profile?.role ?? null;
-    isProfileComplete = profile?.is_profile_complete ?? null;
-  }
-  // ──────────────────────────────────────────────────────────────────
-
-  if (user && (pathname === "/auth/login" || pathname === "/auth/register")) {
-    const url = request.nextUrl.clone();
-
-    if (!isProfileComplete) {
-      url.pathname = "/citizen/profile/complete";
-    } else if (role === "admin") {
-      url.pathname = "/admin/dashboard";
-    } else if (isDepartmentRole(role)) {
-      url.pathname = "/department/dashboard";
-    } else {
-      url.pathname = "/citizen/dashboard";
+      // ✅ Error handling
+      if (error) {
+        console.error("Profile fetch error:", error);
+        // যদি profile load না হয়, তাহলে login page এ যাও
+        if (!isPublic && !pathname.startsWith("/citizen/profile/complete")) {
+          const url = request.nextUrl.clone();
+          url.pathname = "/auth/login";
+          return NextResponse.redirect(url);
+        }
+      } else {
+        role = profile?.role ?? null;
+        isProfileComplete = profile?.is_profile_complete ?? false;
+      }
+    } catch (err) {
+      console.error("Profile query error:", err);
+      const url = request.nextUrl.clone();
+      url.pathname = "/auth/login";
+      return NextResponse.redirect(url);
     }
-
-    return NextResponse.redirect(url);
   }
 
+  // ── Profile Complete Check (সবার আগে) ────────────────────────────
   if (user) {
     if (
       !isProfileComplete &&
@@ -113,40 +115,50 @@ export async function proxy(request: NextRequest) {
       url.pathname = "/citizen/profile/complete";
       return NextResponse.redirect(url);
     }
+  }
 
-    if (pathname.startsWith("/admin")) {
-      if (role !== "admin") {
-        const url = request.nextUrl.clone();
-        url.pathname = getDefaultDashboard(role);
-        return NextResponse.redirect(url);
-      }
+  // ── Auth Page Redirect (logged-in user আর login page এ যেতে পারবে না) ────────────────────────────
+  if (user && (pathname === "/auth/login" || pathname === "/auth/register")) {
+    const url = request.nextUrl.clone();
+    url.pathname = getDefaultDashboard(role);
+    return NextResponse.redirect(url);
+  }
+
+  // ── Admin-only Pages ────────────────────────────
+  if (user && pathname.startsWith("/admin")) {
+    if (role !== "admin") {
+      const url = request.nextUrl.clone();
+      url.pathname = getDefaultDashboard(role);
+      return NextResponse.redirect(url);
     }
+  }
 
-    if (pathname.startsWith("/department")) {
-      if (!isDepartmentRole(role)) {
-        const url = request.nextUrl.clone();
-        url.pathname = getDefaultDashboard(role);
-        return NextResponse.redirect(url);
-      }
+  // ── Department-only Pages ────────────────────────────
+  if (user && pathname.startsWith("/department")) {
+    if (!isDepartmentRole(role)) {
+      const url = request.nextUrl.clone();
+      url.pathname = getDefaultDashboard(role);
+      return NextResponse.redirect(url);
     }
+  }
 
-    if (
-      pathname.startsWith("/citizen") ||
-      pathname === "/dashboard" ||
+  // ── Citizen Pages (Admin/Department users কে redirect করো) ────────────────────────────
+  if (
+    user &&
+    (pathname.startsWith("/citizen") ||
       pathname.startsWith("/report") ||
-      pathname.startsWith("/profile")
-    ) {
-      if (role === "admin") {
-        const url = request.nextUrl.clone();
-        url.pathname = "/admin/dashboard";
-        return NextResponse.redirect(url);
-      }
+      pathname.startsWith("/profile"))
+  ) {
+    if (role === "admin") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin/dashboard";
+      return NextResponse.redirect(url);
+    }
 
-      if (isDepartmentRole(role)) {
-        const url = request.nextUrl.clone();
-        url.pathname = "/department/dashboard";
-        return NextResponse.redirect(url);
-      }
+    if (isDepartmentRole(role)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/department/dashboard";
+      return NextResponse.redirect(url);
     }
   }
 
