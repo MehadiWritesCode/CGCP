@@ -1,5 +1,6 @@
-//lib/constants/categories.ts
+// lib/constants/categories.ts
 
+import { type Enums } from "@/types/database.types";
 import {
   Siren,
   Building2,
@@ -42,7 +43,7 @@ import {
 } from "lucide-react";
 
 export interface SubCategory {
-  value: string;
+  value: Enums<"report_category">; // ← changed from string
   label: string;
   icon: LucideIcon;
 }

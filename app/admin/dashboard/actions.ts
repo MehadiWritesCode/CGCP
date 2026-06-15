@@ -1,8 +1,12 @@
 "use server";
 
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import { Database } from "@/types/database.types";
 
+type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+type DepartmentRow = Database["public"]["Tables"]["departments"]["Row"];
+
+// DashboardStats type
 interface DashboardStats {
   totalReports: number;
   totalUsers: number;
@@ -30,23 +34,7 @@ interface DashboardStats {
 }
 
 export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  const supabase = await createClient();
 
   try {
     // Get current user (verify admin)
@@ -54,9 +42,7 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (!user) {
-      return null;
-    }
+    if (!user) return null;
 
     // Verify user is admin
     const { data: profile } = await supabase
@@ -65,31 +51,26 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
       .eq("id", user.id)
       .single();
 
-    if (profile?.role !== "admin") {
-      return null;
-    }
+    if (profile?.role !== "admin") return null;
 
-    // Get all reports
-    const { data: allReports } = await supabase
-      .from("reports")
-      .select("id, status, created_at, resolved_at, assigned_dept_id");
-
-    // Get all users
-    const { data: allUsers } = await supabase
-      .from("profiles")
-      .select("id, role");
-
-    // Get all departments
-    const { data: allDepartments } = await supabase
-      .from("departments")
-      .select("id, name, type");
+    // Fetch all needed data
+    const [{ data: allReports }, { data: allUsers }, { data: allDepartments }] =
+      await Promise.all([
+        supabase
+          .from("reports")
+          .select("id, status, created_at, resolved_at, assigned_dept_id"),
+        supabase.from("profiles").select("id, role"),
+        supabase.from("departments").select("id, name, type"),
+      ]);
 
     // Calculate stats
     const totalReports = allReports?.length || 0;
     const totalUsers = allUsers?.length || 0;
     const totalDepartments = allDepartments?.length || 0;
     const totalCitizens =
-      allUsers?.filter((u) => u.role === "citizen").length || 0;
+      allUsers?.filter(
+        (u: Pick<ProfileRow, "id" | "role">) => u.role === "citizen",
+      ).length || 0;
 
     // Reports by status
     const reportsByStatus = {
@@ -103,12 +84,19 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
     };
 
     // Reports by department
-    const deptMap = new Map(allDepartments?.map((d) => [d.id, d.name]) || []);
+    const deptMap = new Map(
+      (allDepartments as Pick<DepartmentRow, "id" | "name" | "type">[])?.map(
+        (d) => [d.id, d.name],
+      ) || [],
+    );
+
     const reportsByDeptMap = new Map<string, number>();
     allReports?.forEach((r) => {
       if (r.assigned_dept_id) {
-        const count = reportsByDeptMap.get(r.assigned_dept_id) || 0;
-        reportsByDeptMap.set(r.assigned_dept_id, count + 1);
+        reportsByDeptMap.set(
+          r.assigned_dept_id,
+          (reportsByDeptMap.get(r.assigned_dept_id) || 0) + 1,
+        );
       }
     });
 
@@ -125,28 +113,30 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
         ? Math.round((reportsByStatus.resolved / totalReports) * 100)
         : 0;
 
-    // Average resolution time
+    // Average resolution time (in hours)
     let avgResolutionTime: number | null = null;
     const resolvedReports =
       allReports?.filter(
-        (r) => r.status === "resolved" && r.created_at && r.resolved_at,
+        (r): r is typeof r & { resolved_at: string } =>
+          r.status === "resolved" && !!r.created_at && !!r.resolved_at,
       ) || [];
+
     if (resolvedReports.length > 0) {
       const totalTime = resolvedReports.reduce((sum, r) => {
         const created = new Date(r.created_at).getTime();
-        const resolved = new Date(r.resolved_at!).getTime();
+        const resolved = new Date(r.resolved_at).getTime();
         return sum + (resolved - created);
       }, 0);
       avgResolutionTime = Math.round(
         totalTime / resolvedReports.length / (1000 * 60 * 60),
-      ); // hours
+      );
     }
 
-    // Recent activities (simplified - last reports)
+    // Recent activities (last 10 reports)
     const recentActivities = (allReports || []).slice(0, 10).map((r) => ({
       id: r.id,
       type: "report",
-      description: `Report created`,
+      description: "Report created",
       timestamp: r.created_at,
     }));
 

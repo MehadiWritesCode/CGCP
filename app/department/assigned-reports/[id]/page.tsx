@@ -1,4 +1,4 @@
-import { getReportDetail, updateReportStatus, addReportNote } from "./action";
+import { getReportDetail, updateReportStatus, addReportNote } from "./actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { notFound, redirect } from "next/navigation";
 import { Database } from "@/types/database.types";

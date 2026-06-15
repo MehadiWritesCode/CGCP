@@ -1,3 +1,4 @@
+// @/types/database.types.ts
 export type Json =
   | string
   | number
@@ -1226,6 +1227,7 @@ export type Database = {
         Args: { report_id: string };
         Returns: undefined;
       };
+      is_admin: { Args: never; Returns: boolean };
       longtransactionsenabled: { Args: never; Returns: boolean };
       match_laws: {
         Args: {
@@ -1240,6 +1242,48 @@ export type Database = {
           source_file: string;
           title: string;
         }[];
+      };
+      nearby_reports: {
+        Args: { lat: number; lng: number; radius_meters: number };
+        Returns: {
+          address: string | null;
+          ai_checked_at: string | null;
+          ai_confidence_score: number | null;
+          ai_verdict: string | null;
+          ai_verified: boolean | null;
+          assigned_at: string | null;
+          assigned_by: string | null;
+          assigned_dept_id: string | null;
+          citizen_id: string;
+          created_at: string;
+          description: string;
+          district: string | null;
+          division: string | null;
+          id: string;
+          is_anonymous: boolean;
+          is_emergency: boolean;
+          latitude: number | null;
+          location: unknown;
+          longitude: number | null;
+          resolution_note: string | null;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          status: Database["public"]["Enums"]["report_status"];
+          sub_category: string | null;
+          thana: string | null;
+          title: string;
+          union_or_ward: string | null;
+          upazila: string | null;
+          updated_at: string;
+          upvote_count: number;
+          view_count: number;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "reports";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
       };
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }

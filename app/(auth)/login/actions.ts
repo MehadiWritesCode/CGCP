@@ -30,6 +30,7 @@ export type LoginActionResult = {
   error?: string;
   fieldError?: { email?: string; password?: string };
   blocked?: boolean;
+  remaining?: number; // ← added
 };
 
 // ── Actions ───────────────────────────────────────────────────────────────────
@@ -37,7 +38,7 @@ export async function loginWithEmail(
   formData: FormData,
 ): Promise<LoginActionResult | never> {
   const ip = await getClientIP();
-  const { success } = await ratelimit.limit(ip);
+  const { success, remaining } = await ratelimit.limit(ip); // ← destructure remaining
 
   if (!success) {
     return {
@@ -63,6 +64,7 @@ export async function loginWithEmail(
         email: fieldErrors.email?.[0],
         password: fieldErrors.password?.[0],
       },
+      remaining, // ← added
     };
   }
 
@@ -74,11 +76,11 @@ export async function loginWithEmail(
   });
 
   if (error) {
-    // Generic message — credential enumeration
     return {
       fieldError: {
         password: "ইমেইল বা পাসওয়ার্ড সঠিক নয়",
       },
+      remaining, // ← added
     };
   }
 

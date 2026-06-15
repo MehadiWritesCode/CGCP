@@ -1,49 +1,43 @@
 "use server";
 
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
 import { Database } from "@/types/database.types";
 
+// Database Enum Types
 type DepartmentType = Database["public"]["Enums"]["department_type"];
+type UserRole = Database["public"]["Enums"]["user_role"];
 
-interface DepartmentDetail {
-  id: string;
-  name: string;
-  type: DepartmentType;
-  address: string | null;
-  division: string | null;
-  district: string | null;
-  head_name: string | null;
-  head_email: string | null;
-  head_phone: string | null;
+// Database Row Types
+type DepartmentRow = Database["public"]["Tables"]["departments"]["Row"];
+type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+
+// Staff / Citizen এর common shape
+type StaffMember = Pick<ProfileRow, "id" | "full_name" | "email" | "role">;
+
+// DepartmentDetail = DB Row + extra computed fields
+export type DepartmentDetail = DepartmentRow & {
   staff_count: number;
-  staff: Array<{
-    id: string;
-    full_name: string;
-    email: string;
-    role: string;
-  }>;
+  staff: StaffMember[];
+};
+
+// Assign modal এর জন্য available citizen
+export type AvailableCitizen = StaffMember;
+
+// Update type সরাসরি DB থেকে
+type UpdateDepartmentData =
+  Database["public"]["Tables"]["departments"]["Update"];
+
+// শুধু এটাই নতুন লেখা দরকার
+interface ApiResponse {
+  success: boolean;
+  message: string;
 }
 
+// ─────────────────────────────────────────────
 // Get all departments
+// ─────────────────────────────────────────────
 export async function getAllDepartments() {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  const supabase = await createClient();
 
   try {
     const { data: departments } = await supabase
@@ -51,7 +45,6 @@ export async function getAllDepartments() {
       .select("*")
       .order("created_at", { ascending: false });
 
-    // Get staff count for each department
     const { data: staffCounts } = await supabase
       .from("profiles")
       .select("department_id");
@@ -73,30 +66,15 @@ export async function getAllDepartments() {
   }
 }
 
+// ─────────────────────────────────────────────
 // Get department detail with staff
+// ─────────────────────────────────────────────
 export async function getDepartmentDetail(
   deptId: string,
 ): Promise<DepartmentDetail | null> {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  const supabase = await createClient();
 
   try {
-    // Get department
     const { data: department } = await supabase
       .from("departments")
       .select("*")
@@ -105,7 +83,6 @@ export async function getDepartmentDetail(
 
     if (!department) return null;
 
-    // Get staff
     const { data: staff } = await supabase
       .from("profiles")
       .select("id, full_name, email, role")
@@ -115,7 +92,7 @@ export async function getDepartmentDetail(
     return {
       ...department,
       staff_count: staff?.length || 0,
-      staff: staff || [],
+      staff: (staff as StaffMember[]) || [],
     };
   } catch (error) {
     console.error("Error fetching department detail:", error);
@@ -123,7 +100,9 @@ export async function getDepartmentDetail(
   }
 }
 
+// ─────────────────────────────────────────────
 // Create department
+// ─────────────────────────────────────────────
 export async function createDepartment(
   name: string,
   type: DepartmentType,
@@ -133,24 +112,8 @@ export async function createDepartment(
   head_name?: string,
   head_email?: string,
   head_phone?: string,
-) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+): Promise<ApiResponse> {
+  const supabase = await createClient();
 
   try {
     const { error } = await supabase.from("departments").insert({
@@ -173,37 +136,14 @@ export async function createDepartment(
   }
 }
 
+// ─────────────────────────────────────────────
 // Update department
+// ─────────────────────────────────────────────
 export async function updateDepartment(
   deptId: string,
-  data: {
-    name?: string;
-    address?: string;
-    division?: string;
-    district?: string;
-    head_name?: string;
-    head_email?: string;
-    head_phone?: string;
-    is_active?: boolean;
-  },
-) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  data: UpdateDepartmentData,
+): Promise<ApiResponse> {
+  const supabase = await createClient();
 
   try {
     const { error } = await supabase
@@ -222,25 +162,11 @@ export async function updateDepartment(
   }
 }
 
+// ─────────────────────────────────────────────
 // Delete department
-export async function deleteDepartment(deptId: string) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+// ─────────────────────────────────────────────
+export async function deleteDepartment(deptId: string): Promise<ApiResponse> {
+  const supabase = await createClient();
 
   try {
     const { error } = await supabase
@@ -256,37 +182,20 @@ export async function deleteDepartment(deptId: string) {
   }
 }
 
+// ─────────────────────────────────────────────
 // Assign user to department
+// ─────────────────────────────────────────────
 export async function assignUserToDepartment(
   userId: string,
   deptId: string,
-  role: string,
-) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  role: UserRole,
+): Promise<ApiResponse> {
+  const supabase = await createClient();
 
   try {
     const { error } = await supabase
       .from("profiles")
-      .update({
-        department_id: deptId,
-        role: role as any,
-      })
+      .update({ department_id: deptId, role })
       .eq("id", userId);
 
     if (error) throw error;
@@ -297,33 +206,18 @@ export async function assignUserToDepartment(
   }
 }
 
+// ─────────────────────────────────────────────
 // Remove user from department
-export async function removeUserFromDepartment(userId: string) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+// ─────────────────────────────────────────────
+export async function removeUserFromDepartment(
+  userId: string,
+): Promise<ApiResponse> {
+  const supabase = await createClient();
 
   try {
     const { error } = await supabase
       .from("profiles")
-      .update({
-        department_id: null,
-        role: "citizen",
-      })
+      .update({ department_id: null, role: "citizen" satisfies UserRole })
       .eq("id", userId);
 
     if (error) throw error;
@@ -334,37 +228,20 @@ export async function removeUserFromDepartment(userId: string) {
   }
 }
 
+// ─────────────────────────────────────────────
 // Bulk assign users to department
+// ─────────────────────────────────────────────
 export async function bulkAssignUsersToDepartment(
   userIds: string[],
   deptId: string,
-  role: string,
-) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  role: UserRole,
+): Promise<ApiResponse> {
+  const supabase = await createClient();
 
   try {
     const { error } = await supabase
       .from("profiles")
-      .update({
-        department_id: deptId,
-        role: role as any,
-      })
+      .update({ department_id: deptId, role })
       .in("id", userIds);
 
     if (error) throw error;
@@ -375,5 +252,26 @@ export async function bulkAssignUsersToDepartment(
   } catch (error) {
     console.error("Error bulk assigning users:", error);
     return { success: false, message: "বাল্ক বরাদ্দ ব্যর্থ" };
+  }
+}
+
+// ─────────────────────────────────────────────
+// Get citizens available for assignment
+// ─────────────────────────────────────────────
+export async function getAvailableCitizens(): Promise<AvailableCitizen[]> {
+  const supabase = await createClient();
+
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, full_name, email, role")
+      .eq("role", "citizen")
+      .order("full_name");
+
+    if (error) throw error;
+    return data || [];
+  } catch (error) {
+    console.error("Error fetching available citizens:", error);
+    return [];
   }
 }

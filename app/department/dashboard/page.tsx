@@ -1,4 +1,4 @@
-import { getDepartmentStats } from "./action";
+import { getDepartmentStats } from "./actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
