@@ -173,26 +173,19 @@ Open [http://localhost:3000](http://localhost:3000)
 
 ```json
 {
-  "next": "^15.0.0",
-  "typescript": "^5.0.0",
-  "@supabase/ssr": "latest",
-  "@supabase/supabase-js": "latest",
-  "react-hook-form": "latest",
-  "@hookform/resolvers": "latest",
-  "zod": "latest",
-  "leaflet": "latest",
-  "react-leaflet": "latest",
-  "groq-sdk": "latest",
-  "@google/generative-ai": "latest",
-  "@upstash/ratelimit": "latest",
-  "@upstash/redis": "latest",
-  "sonner": "latest",
-  "lucide-react": "latest",
-  "tailwindcss": "latest"
+  "dependencies": {
+    "next": "16.2.6",
+    "react": "19.2.4",
+    "supabase": "^2.106.1",
+    "groq-sdk": "^1.2.0",
+    "leaflet": "^1.9.4",
+    "zod": "3.25.76",
+    "shadcn": "^4.8.0"
+  }
 }
 ```
 
----
+[View the full `package.json` file in the repository](https://github.com/MehadiWritesCode/cgcp/blob/main/package.json)
 
 ## 👥 User Roles
 

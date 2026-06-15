@@ -54,7 +54,7 @@ export default function HeroSection() {
             <Link href="/public-stats" className="w-full sm:w-auto">
               <Button
                 variant="outline"
-                className="h-11 w-full sm:w-auto px-7 text-sm font-semibold border-gray-200 hover:bg-gray-50 gap-2"
+                className="h-11 w-full sm:w-auto px-7 text-sm text-green-600 border-green-200 hover:bg-green-50 gap-2"
               >
                 <BarChart2 className="w-4 h-4" />
                 পরিসংখ্যান দেখুন
