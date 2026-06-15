@@ -51,12 +51,14 @@ export default function HeroSection() {
             </Link>
 
             {/* Tertiary — visually de-emphasized */}
-            <Link
-              href="/public-stats"
-              className="w-full sm:w-auto flex items-center justify-center gap-1.5 text-sm text-gray-400 hover:text-gray-600 transition-colors px-2 sm:px-3 h-11"
-            >
-              <BarChart2 className="w-3.5 h-3.5" />
-              পরিসংখ্যান দেখুন
+            <Link href="/public-stats" className="w-full sm:w-auto">
+              <Button
+                variant="outline"
+                className="h-11 w-full sm:w-auto px-7 text-sm font-semibold border-gray-200 hover:bg-gray-50 gap-2"
+              >
+                <BarChart2 className="w-4 h-4" />
+                পরিসংখ্যান দেখুন
+              </Button>
             </Link>
           </div>
         </div>
