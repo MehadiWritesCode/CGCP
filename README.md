@@ -2,9 +2,8 @@
 
 ## License
 
-This project is licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
-You must give credit, share changes under the same license, and may not use it commercially.
-A production-ready intelligent platform bridging citizens and government authorities in Bangladesh. Built with Next.js 15, Supabase, and AI-powered services.
+Copyright © 2026 **Md. Mehadi Hasan**.
+This project is licensed under [CC BY-NC-SA 4.0](https://github.com/MehadiWritesCode/cgcp/blob/main/LICENSE).
 
 ---
 
