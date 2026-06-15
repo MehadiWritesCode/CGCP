@@ -101,7 +101,6 @@ function getStatusBadge(status: string, isEmergency: boolean) {
   return { label: "অপেক্ষমান", color: "bg-gray-100 text-gray-600" };
 }
 
-// POI SVG icons
 const POI_DEFS = {
   hospital: { bg: "#E24B4A", emoji: "🏥" },
   police: { bg: "#1a3c8f", emoji: "🚔" },
@@ -116,12 +115,9 @@ function createPOIIcon(
   return new L.DivIcon({
     className: "",
     html: `<div style="
-      background:${bg};
-      width:38px;height:38px;border-radius:50%;
-      border:3px solid white;
-      box-shadow:0 4px 12px rgba(0,0,0,0.25);
-      display:flex;align-items:center;justify-content:center;
-      font-size:18px;
+      background:${bg};width:38px;height:38px;border-radius:50%;
+      border:3px solid white;box-shadow:0 4px 12px rgba(0,0,0,0.25);
+      display:flex;align-items:center;justify-content:center;font-size:18px;
     ">${emoji}</div>`,
     iconSize: [38, 38],
     iconAnchor: [19, 19],
@@ -136,24 +132,22 @@ function createReportIcon(
 ) {
   const size = isEmergency ? 18 : 14;
   const pulse = isEmergency
-    ? `
-    <div style="position:absolute;width:${size + 10}px;height:${size + 10}px;border-radius:50%;
-    background:${color}22;animation:pulse 1.5s infinite;top:50%;left:50%;transform:translate(-50%,-50%)"></div>`
+    ? `<div style="position:absolute;width:${size + 10}px;height:${size + 10}px;border-radius:50%;
+       background:${color}22;animation:cgcp-pulse 1.5s infinite;top:50%;left:50%;transform:translate(-50%,-50%)"></div>`
     : "";
   return new L.DivIcon({
     className: "",
     html: `<div style="position:relative;width:${size}px;height:${size}px;">
       ${pulse}
       <div style="position:relative;background:${color};width:${size}px;height:${size}px;
-      border-radius:50%;border:2.5px solid white;
-      box-shadow:0 2px 8px ${color}66;z-index:1;"></div>
+      border-radius:50%;border:2.5px solid white;box-shadow:0 2px 8px ${color}66;z-index:1;"></div>
     </div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
 }
 
-// Heatmap layer
+// ── Heatmap layer ─────────────────────────────────────────────────────────────
 function HeatmapLayer({
   reports,
   L,
@@ -194,7 +188,7 @@ function HeatmapLayer({
   return null;
 }
 
-// POI fetcher
+// ── POI fetcher — FIX: lower zoom threshold + immediate fetch on mount ────────
 function POILayer({
   activeLayers,
   onPOIFetched,
@@ -208,10 +202,13 @@ function POILayer({
 
   const fetchPOIs = useCallback(async () => {
     if (!map || fetchingRef.current) return;
-    if (map.getZoom() < 12) {
+
+    // FIX: lowered threshold from 12 → 10 so POIs load earlier
+    if (map.getZoom() < 10) {
       onPOIFetched([]);
       return;
     }
+
     if (poiDebounce.current) clearTimeout(poiDebounce.current);
     poiDebounce.current = setTimeout(async () => {
       const b = map.getBounds();
@@ -234,12 +231,13 @@ function POILayer({
         q.push(
           `node["amenity"="fire_station"](${s},${w},${n},${e});way["amenity"="fire_station"](${s},${w},${n},${e});`,
         );
+
       if (!q.length) {
         onPOIFetched([]);
         return;
       }
 
-      const query = `[out:json][timeout:10];(${q.join("")});out center;`;
+      const query = `[out:json][timeout:15];(${q.join("")});out center;`;
       fetchingRef.current = true;
       try {
         const res = await fetch(
@@ -275,13 +273,25 @@ function POILayer({
       } finally {
         fetchingRef.current = false;
       }
-    }, 800);
+    }, 600); // FIX: reduced debounce 800 → 600ms
   }, [map, activeLayers, onPOIFetched]);
 
+  // FIX: also trigger on map load (idle event) so icons appear without panning
   useMapEvents({ moveend: fetchPOIs, zoomend: fetchPOIs });
+
   useEffect(() => {
     fetchPOIs();
   }, [activeLayers, fetchPOIs]);
+
+  // FIX: trigger once when map is ready
+  useEffect(() => {
+    if (!map) return;
+    const onLoad = () => fetchPOIs();
+    map.once("load", onLoad);
+    // also fire immediately in case map already loaded
+    if (map.getZoom()) fetchPOIs();
+  }, [map, fetchPOIs]);
+
   return null;
 }
 
@@ -291,7 +301,7 @@ const LAYER_CONFIG = [
   { key: "fire", label: "ফায়ার", emoji: "🚒", color: "#f97316" },
 ];
 
-// Bottom sheet for selected report (mobile)
+// ── Bottom sheet ──────────────────────────────────────────────────────────────
 function BottomSheet({
   report,
   onClose,
@@ -318,11 +328,9 @@ function BottomSheet({
         boxShadow: "0 -4px 24px rgba(0,0,0,0.12)",
       }}
     >
-      {/* Drag handle */}
       <div className="flex justify-center pt-3 pb-1">
         <div className="w-10 h-1 rounded-full bg-gray-200" />
       </div>
-
       <div className="px-5 pb-6 pt-2">
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex-1 min-w-0">
@@ -346,14 +354,12 @@ function BottomSheet({
             <X className="w-4 h-4" />
           </button>
         </div>
-
         {report.address && (
           <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-3">
             <MapPin className="w-3.5 h-3.5 shrink-0" />
             {report.address}
           </div>
         )}
-
         <div className="flex items-center gap-3 text-xs text-gray-500">
           {report.sub_category && (
             <span className="px-2 py-1 bg-gray-100 rounded-full capitalize">
@@ -371,6 +377,7 @@ function BottomSheet({
   );
 }
 
+// ── Main component ────────────────────────────────────────────────────────────
 export default function CGCPMap({
   fullScreen = false,
 }: {
@@ -543,15 +550,31 @@ export default function CGCPMap({
     [],
   );
 
+  // FIX: search panel safe area — 12px on each side, no overflow on small screens
+  const searchPanelClass =
+    "absolute top-3 left-3 right-3 sm:left-auto sm:right-3 sm:w-[300px] z-[1000] space-y-2";
+
+  // FIX: layer toggles moved up to avoid overlap with zoom controls and bottom sheet
+  // bottom-[72px] on mobile (above zoom), bottom-4 on sm+
+  const layerToggleClass =
+    "absolute bottom-[72px] sm:bottom-4 left-1/2 -translate-x-1/2 z-[1000]";
+
+  // FIX: heatmap button repositioned to avoid overlap with layer toggles
+  const rightControlsClass =
+    "absolute bottom-[120px] sm:bottom-[60px] right-3 z-[1000] flex flex-col gap-2";
+
   return (
     <>
       <style>{`
-        @keyframes pulse { 0%,100%{opacity:0.6;transform:translate(-50%,-50%) scale(1)} 50%{opacity:0;transform:translate(-50%,-50%) scale(2)} }
-        .leaflet-popup-content-wrapper { padding:0!important; border-radius:14px!important; box-shadow:0 8px 30px rgba(0,0,0,0.12)!important; overflow:hidden; }
-        .leaflet-popup-content { margin:0!important; }
-        .leaflet-popup-tip-container { display:none; }
-        .marker-cluster { background:white!important; border:2px solid #378ADD!important; box-shadow:0 2px 8px rgba(55,138,221,0.3)!important; }
-        .marker-cluster div { background:#378ADD!important; color:white!important; font-weight:700!important; font-size:12px!important; }
+        @keyframes cgcp-pulse {
+          0%,100%{opacity:0.6;transform:translate(-50%,-50%) scale(1)}
+          50%{opacity:0;transform:translate(-50%,-50%) scale(2)}
+        }
+        .leaflet-popup-content-wrapper{padding:0!important;border-radius:14px!important;box-shadow:0 8px 30px rgba(0,0,0,0.12)!important;overflow:hidden;}
+        .leaflet-popup-content{margin:0!important;}
+        .leaflet-popup-tip-container{display:none;}
+        .marker-cluster{background:white!important;border:2px solid #378ADD!important;box-shadow:0 2px 8px rgba(55,138,221,0.3)!important;}
+        .marker-cluster div{background:#378ADD!important;color:white!important;font-weight:700!important;font-size:12px!important;}
       `}</style>
 
       <div
@@ -561,15 +584,25 @@ export default function CGCPMap({
             : "w-full px-0 sm:px-6 lg:px-8 max-w-6xl mx-auto"
         }
       >
+        {/* FIX: sticky topbar in fullScreen mode */}
+        {fullScreen && (
+          <div className="sticky top-0 z-[3000] bg-white border-b border-gray-100 px-4 h-12 flex items-center">
+            <span className="font-semibold text-sm text-gray-800">
+              CGCP ম্যাপ
+            </span>
+          </div>
+        )}
+
         <div
           className={
             fullScreen
-              ? "relative w-full h-full overflow-hidden"
+              ? "relative w-full overflow-hidden"
               : "relative w-full h-[85vh] sm:h-[400px] md:h-[560px] overflow-hidden border-0 sm:border sm:border-gray-200 rounded-none sm:rounded-2xl"
           }
+          style={fullScreen ? { height: "calc(100dvh - 48px)" } : undefined}
         >
           {/* ── Search panel ── */}
-          <div className="absolute top-3 left-3 right-3 sm:left-auto sm:right-3 sm:max-w-[300px] z-[1000] space-y-2">
+          <div className={searchPanelClass}>
             {/* Start */}
             <div className="relative">
               <div className="flex items-center gap-2 bg-white/95 backdrop-blur-sm rounded-2xl shadow-lg shadow-black/10 border border-white/50 px-3">
@@ -661,8 +694,8 @@ export default function CGCPMap({
             )}
           </div>
 
-          {/* ── Layer toggles — bottom center ── */}
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[1000] flex gap-1.5">
+          {/* ── Layer toggles — FIX: repositioned to avoid overlap ── */}
+          <div className={layerToggleClass}>
             <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur-sm rounded-full shadow-lg shadow-black/10 border border-white/60 px-2 py-1.5">
               {LAYER_CONFIG.map(({ key, label, emoji, color }) => {
                 const active = activeLayers[key as keyof typeof activeLayers];
@@ -683,15 +716,16 @@ export default function CGCPMap({
                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all ${active ? "border-transparent shadow-sm" : "border-gray-200 text-gray-500 hover:border-gray-300 hover:bg-gray-50"}`}
                   >
                     <span>{emoji}</span>
-                    <span className="hidden sm:inline">{label}</span>
+                    {/* FIX: always show label, not just sm+ */}
+                    <span>{label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* ── Right controls ── */}
-          <div className="absolute bottom-16 right-3 z-[1000] flex flex-col gap-2">
+          {/* ── Right controls — FIX: repositioned ── */}
+          <div className={rightControlsClass}>
             <button
               type="button"
               onClick={() => setShowHeatmap((v) => !v)}
@@ -712,21 +746,17 @@ export default function CGCPMap({
               style={{ width: "100%", height: "100%" }}
               ref={setMapInstance}
             >
-              {/* CartoDB Voyager tiles — cleaner than OSM */}
               <TileLayer
                 attribution='&copy; <a href="https://carto.com">CARTO</a> &copy; OpenStreetMap contributors'
                 url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
               />
-
               <ZoomControl position="bottomright" />
-
               {showHeatmap && <HeatmapLayer reports={reports} L={L} />}
               <POILayer
                 activeLayers={activeLayers}
                 onPOIFetched={handlePOIFetched}
               />
 
-              {/* POI markers */}
               {pois.map((poi) => (
                 <Marker
                   key={`${poi.type}-${poi.id}`}
@@ -800,7 +830,6 @@ export default function CGCPMap({
                     )}
                     eventHandlers={{ click: () => setSelectedReport(report) }}
                   >
-                    {/* Desktop popup */}
                     <Popup>
                       <div className="min-w-[220px]">
                         <div className="p-4">
