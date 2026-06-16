@@ -10,8 +10,8 @@ async function getUserDashboardPath(userId: string): Promise<string> {
     .eq("id", userId)
     .single();
 
-  if (error || !profile) return "/citizen/profile/complete";
-  if (!profile.is_profile_complete) return "/citizen/profile/complete";
+  if (error || !profile) return "/profile/complete";
+  if (!profile.is_profile_complete) return "/profile/complete";
 
   const departmentRoles = [
     "police",
