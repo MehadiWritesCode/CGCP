@@ -59,7 +59,9 @@ export async function proxy(request: NextRequest) {
     "/auth/forgot-password",
     "/auth/reset-password",
     "/public-stats",
+    "/auth/callback",
     "/chatbot",
+    "/map",
   ];
 
   const isPublic = publicPaths.some(
@@ -83,10 +85,10 @@ export async function proxy(request: NextRequest) {
         .eq("id", user.id)
         .single();
 
-      // ✅ Error handling
+      //  Error handling
       if (error) {
         console.error("Profile fetch error:", error);
-        // যদি profile load না হয়, তাহলে login page এ যাও
+
         if (!isPublic && !pathname.startsWith("/citizen/profile/complete")) {
           const url = request.nextUrl.clone();
           url.pathname = "/auth/login";
