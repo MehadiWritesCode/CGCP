@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { AlertTriangle, X, MapPin } from "lucide-react";
-import type { POI, SOSResult } from "./types/types";
-import { haversineDistance, formatDistance } from "./lib/utils";
+import type { POI, SOSResult } from "../map/types/types";
+import { haversineDistance, formatDistance } from "../map/lib/utils";
 
 type Props = {
   userLat: number;
@@ -63,7 +63,8 @@ export function SOSModal({
         className="w-full bg-white overflow-y-auto transition-transform duration-300 ease-out"
         style={{
           borderRadius: "20px 20px 0 0",
-          maxHeight: "80dvh",
+          maxHeight:
+            "min(80dvh, calc(100dvh - env(safe-area-inset-bottom, 0px) - 80px))",
           boxShadow: "0 -4px 32px rgba(0,0,0,0.18)",
           transform: open ? "translateY(0)" : "translateY(100%)",
         }}

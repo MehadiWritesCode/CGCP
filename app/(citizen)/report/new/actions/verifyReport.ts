@@ -1,10 +1,13 @@
 "use server";
 
+// Import AI SDKs and database client
 import Groq from "groq-sdk";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createClient } from "@/lib/supabase/server";
 import type { TablesUpdate } from "@/types/database.types";
+import * as exifr from "exifr";
 
+// Define the shape of data we update in the reports table
 type ReportUpdateData = TablesUpdate<"reports"> & {
   status: NonNullable<TablesUpdate<"reports">["status"]>;
   ai_verified: boolean;
@@ -13,11 +16,16 @@ type ReportUpdateData = TablesUpdate<"reports"> & {
   ai_checked_at: string;
 };
 
+// Define the shape of data we update in the report_media table
 type MediaUpdateData = TablesUpdate<"report_media">;
 
+// Initialize Groq client for text verification
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY! });
+
+// Initialize Gemini client for image verification
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
+// Map each report category to the correct government department type
 const categoryToDept: Record<
   string,
   NonNullable<TablesUpdate<"departments">["type"]>
@@ -64,6 +72,7 @@ const categoryToDept: Record<
   other: "urban_local",
 };
 
+// Input params needed to verify a report
 interface VerifyParams {
   reportId: string;
   title: string;
@@ -72,6 +81,7 @@ interface VerifyParams {
   district: string | null;
 }
 
+// Shape of the result after checking one image
 interface ImageVerifyResult {
   isReal: boolean;
   isRelevant: boolean;
@@ -81,10 +91,96 @@ interface ImageVerifyResult {
   flags: string[];
 }
 
+// Shape of the metadata analysis result
+interface MetadataResult {
+  hasExif: boolean;
+  hasGPS: boolean;
+  suspiciousMetadata: boolean;
+  flags: string[];
+}
+
+// ─────────────────────────────────────────────
+// STEP A: Check image metadata (EXIF) for edit clues
+// ─────────────────────────────────────────────
+async function analyzeImageMetadata(
+  imageBuffer: ArrayBuffer,
+): Promise<MetadataResult> {
+  try {
+    // Convert raw bytes into a Node.js Buffer so exifr can read it
+    const buffer = Buffer.from(imageBuffer);
+
+    // Try to parse EXIF, GPS, and TIFF metadata from the image
+    const exif = await exifr.parse(buffer, {
+      tiff: true,
+      gps: true,
+      exif: true,
+    });
+
+    // No EXIF at all usually means the image was screenshotted or edited
+    if (!exif) {
+      return {
+        hasExif: false,
+        hasGPS: false,
+        suspiciousMetadata: true,
+        flags: ["no_exif_data"],
+      };
+    }
+
+    const flags: string[] = [];
+
+    // Check if any known editing software left its name in the metadata
+    const software = exif.Software?.toLowerCase() ?? "";
+    if (
+      software.includes("photoshop") ||
+      software.includes("gimp") ||
+      software.includes("lightroom") ||
+      software.includes("canva")
+    ) {
+      flags.push("edited_with_software");
+    }
+
+    // Check if the file was modified long after it was originally taken
+    const dateOriginal = exif.DateTimeOriginal;
+    const dateModified = exif.DateTime;
+    if (dateOriginal && dateModified) {
+      // Calculate difference in minutes between original capture and last modification
+      const diffMinutes =
+        Math.abs(
+          new Date(dateModified).getTime() - new Date(dateOriginal).getTime(),
+        ) /
+        (1000 * 60);
+
+      // More than 60 minutes gap is suspicious
+      if (diffMinutes > 60) {
+        flags.push("date_modified_after_capture");
+      }
+    }
+
+    return {
+      hasExif: true,
+      hasGPS: !!(exif.latitude && exif.longitude),
+      suspiciousMetadata: flags.length > 0,
+      flags,
+    };
+  } catch {
+    // If EXIF parsing crashes, return a neutral result so we don't block valid reports
+    return {
+      hasExif: false,
+      hasGPS: false,
+      suspiciousMetadata: false,
+      flags: [],
+    };
+  }
+}
+
+// ─────────────────────────────────────────────
+// STEP B: Send image to Gemini for deepfake + relevance check
+// ─────────────────────────────────────────────
 async function verifyImageWithGemini(
   imageUrl: string,
   category: string,
 ): Promise<ImageVerifyResult> {
+  // Default result if anything goes wrong — we pass the image to avoid blocking real reports
   const defaultPass: ImageVerifyResult = {
     isReal: true,
     isRelevant: true,
@@ -95,10 +191,13 @@ async function verifyImageWithGemini(
   };
 
   try {
+    // Download the image from Supabase storage
     const res = await fetch(imageUrl);
     if (!res.ok) throw new Error(`Image fetch failed: ${res.status}`);
 
     const buffer = await res.arrayBuffer();
+
+    // Convert image bytes to base64 so we can send it to Gemini
     const base64 = Buffer.from(buffer).toString("base64");
     const mimeType = (res.headers.get("content-type") ?? "image/jpeg") as
       | "image/jpeg"
@@ -106,55 +205,123 @@ async function verifyImageWithGemini(
       | "image/webp"
       | "image/gif";
 
+    // Run metadata analysis first before sending to Gemini
+    const metadata = await analyzeImageMetadata(buffer);
+    console.log("Metadata analysis result:", metadata);
+
+    // Use Gemini 2.0 Flash for fast and accurate image analysis
     const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
+    // Send image + detailed forensics prompt to Gemini
     const result = await model.generateContent([
       { inlineData: { mimeType, data: base64 } },
       {
-        text: `You are an AI image verifier. This image is part of a citizen issue report from Bangladesh.
+        text: `You are an expert AI image forensics analyst verifying citizen reports from Bangladesh.
 
 Report category: ${category}
+Metadata findings: ${JSON.stringify(metadata)}
 
-Verify the following:
-1. Is the image real or AI-generated/digitally manipulated/fake?
-2. Is the image relevant to the "${category}" issue?
-3. Does the image contain any inappropriate or objectionable content?
-4. If any issues are found, mention them in flags (e.g. "ai_generated", "irrelevant", "inappropriate")
+Perform deep analysis on all four areas below:
 
-Respond in JSON format only, nothing else:
-{"isReal": true, "isRelevant": true, "isAppropriate": true, "confidence": 85, "reason": "brief reason", "flags": []}`,
+1. DEEPFAKE / MANIPULATION DETECTION:
+   - Look for unnatural blurring around edges or objects
+   - Check for inconsistent lighting or shadows across the image
+   - Detect copy-paste artifacts or cloning (repeated textures)
+   - Identify AI-generated textures (skin too smooth, repeating patterns in background)
+   - Check if faces or objects look morphed, distorted, or pasted in
+
+2. AUTHENTICITY CHECK:
+   - Does the scene look genuinely captured or does it feel staged?
+   - Are there compression artifacts typical of a real phone camera photo?
+   - Does image quality and noise level match expected phone camera output from Bangladesh?
+
+3. RELEVANCE CHECK:
+   - Is the image clearly showing a "${category}" issue?
+   - Could this image have been taken from the internet or a different country/context?
+
+4. APPROPRIATENESS:
+   - No graphic violence, nudity, or offensive content?
+
+Possible flags you can use:
+"ai_generated", "photoshopped", "cloned_region", "lighting_inconsistency",
+"irrelevant", "inappropriate", "staged", "wrong_location", "internet_image"
+
+Respond in strict JSON only, no extra text:
+{
+  "isReal": true,
+  "isRelevant": true,
+  "isAppropriate": true,
+  "confidence": 85,
+  "reason": "brief one sentence explanation",
+  "flags": [],
+  "manipulationScore": 10
+}
+
+manipulationScore scale: 0 = definitely real, 100 = definitely fake/manipulated`,
       },
     ]);
 
+    // Clean up Gemini response and parse JSON
     const text = result.response
       .text()
       .replace(/```json|```/g, "")
       .trim();
     const parsed = JSON.parse(text);
 
+    // Merge Gemini flags with metadata flags (remove duplicates)
+    const allFlags = [
+      ...new Set([
+        ...(Array.isArray(parsed.flags) ? (parsed.flags as string[]) : []),
+        ...metadata.flags,
+      ]),
+    ];
+
+    const manipulationScore = Number(parsed.manipulationScore) || 0;
+
+    // Image is real only if Gemini says so AND manipulation score is low AND metadata looks clean
+    const isReal =
+      Boolean(parsed.isReal) &&
+      manipulationScore < 60 &&
+      !metadata.suspiciousMetadata;
+
+    // Lower confidence if metadata is suspicious or manipulation score is high
+    let confidence = Number(parsed.confidence) || 70;
+    if (metadata.suspiciousMetadata) confidence = Math.min(confidence, 50);
+    if (manipulationScore > 40) confidence = Math.min(confidence, 45);
+
     return {
-      isReal: Boolean(parsed.isReal),
+      isReal,
       isRelevant: Boolean(parsed.isRelevant),
       isAppropriate: Boolean(parsed.isAppropriate),
-      confidence: Number(parsed.confidence) || 70,
-      reason: String(parsed.reason) || "Verification complete",
-      flags: Array.isArray(parsed.flags) ? (parsed.flags as string[]) : [],
+      confidence,
+      // Add manipulation score to the reason if it is high
+      reason:
+        manipulationScore > 60
+          ? `Possible manipulation detected (score: ${manipulationScore}). ${String(parsed.reason)}`
+          : String(parsed.reason),
+      flags: allFlags,
     };
   } catch (e) {
+    // Log error but return default pass so real reports are not accidentally blocked
     console.error("Gemini image verify error:", e);
     return defaultPass;
   }
 }
 
+// ─────────────────────────────────────────────
+// MAIN FUNCTION: Verify a full report (text + images)
+// ─────────────────────────────────────────────
 export async function verifyReportAction(params: VerifyParams) {
-  console.log("AI verify started for:", params.reportId);
+  console.log("AI verification started for report:", params.reportId);
+
   const { reportId, title, description, category, district } = params;
 
   try {
+    // Create a Supabase server client for DB operations
     const supabase = await createClient();
 
-    // Step 1: Text verification via Groq
-    const prompt = `You are verifying a government citizen issue report.
+    // ── STEP 1: Verify report text using Groq (Llama 70B) ──
+    const prompt = `You are verifying a government citizen issue report from Bangladesh.
 
 Report details:
 - Title: ${title}
@@ -163,13 +330,14 @@ Report details:
 - District: ${district ?? "Unknown"}
 
 Your tasks:
-1. Determine if the report is genuine/real
-2. Reject spam, fake, or meaningless reports
-3. Give a confidence score between 0-100
+1. Determine if the report is genuine and describes a real civic issue
+2. Reject spam, test submissions, fake, or completely meaningless reports
+3. Give a confidence score between 0 and 100
 
-Respond in this JSON format only, nothing else:
+Respond in strict JSON format only, no extra text:
 {"is_genuine": true, "confidence_score": 85, "verdict": "Report appears to be genuine"}`;
 
+    // Call Groq with low temperature so results are consistent
     const response = await groq.chat.completions.create({
       model: "llama-3.3-70b-versatile",
       messages: [{ role: "user", content: prompt }],
@@ -178,8 +346,9 @@ Respond in this JSON format only, nothing else:
     });
 
     const text = response.choices[0]?.message?.content ?? "";
-    console.log("Groq response:", text);
+    console.log("Groq raw response:", text);
 
+    // Default text result in case JSON parsing fails
     let aiResult = {
       is_genuine: true,
       confidence_score: 70,
@@ -187,6 +356,7 @@ Respond in this JSON format only, nothing else:
     };
 
     try {
+      // Strip any markdown code fences Groq might add before parsing
       const cleaned = text.replace(/```json|```/g, "").trim();
       const parsed = JSON.parse(cleaned);
       aiResult = {
@@ -195,13 +365,15 @@ Respond in this JSON format only, nothing else:
         verdict: String(parsed.verdict) || "Verification complete",
       };
     } catch {
-      // Use defaults on parse failure
+      // Keep default values if JSON parsing fails
+      console.warn("Could not parse Groq JSON, using defaults");
     }
 
-    console.log("Groq text result:", aiResult);
+    console.log("Text verification result:", aiResult);
 
-    // Step 2: Image verification via Gemini (only if text passed)
+    // ── STEP 2: Verify images only if text passed ──
     if (aiResult.is_genuine) {
+      // Fetch all images attached to this report from the database
       const { data: mediaFiles } = await supabase
         .from("report_media")
         .select("id, public_url, media_type")
@@ -211,18 +383,22 @@ Respond in this JSON format only, nothing else:
       if (mediaFiles && mediaFiles.length > 0) {
         console.log(`Verifying ${mediaFiles.length} image(s) with Gemini...`);
 
+        // Collect failure reasons from all images
         const failedReasons: string[] = [];
 
         for (const media of mediaFiles) {
+          // Run deepfake + relevance check for each image
           const imgResult = await verifyImageWithGemini(
             media.public_url,
             category,
           );
-          console.log("Image result:", imgResult);
+          console.log("Image verification result:", imgResult);
 
+          // Image passes only if it is real, relevant, and appropriate
           const passed =
             imgResult.isReal && imgResult.isRelevant && imgResult.isAppropriate;
 
+          // Save per-image AI results back to the database
           const mediaUpdate: MediaUpdateData = {
             ai_verified: passed,
             ai_confidence: imgResult.confidence,
@@ -235,6 +411,7 @@ Respond in this JSON format only, nothing else:
             .eq("id", media.id);
 
           if (!passed) {
+            // Collect this image's failure reason and pull down the overall confidence score
             failedReasons.push(imgResult.reason);
             aiResult.confidence_score = Math.min(
               aiResult.confidence_score,
@@ -243,21 +420,24 @@ Respond in this JSON format only, nothing else:
           }
         }
 
+        // If any image failed, mark the whole report as not genuine
         if (failedReasons.length > 0) {
           aiResult.is_genuine = false;
           aiResult.verdict = `Image verification failed: ${failedReasons.join(" | ")}`;
-          console.log("Image verification failed:", aiResult.verdict);
+          console.log("Report rejected due to image issues:", aiResult.verdict);
         } else {
-          console.log("All images verified successfully");
+          console.log("All images passed verification");
         }
       } else {
-        console.log("No images found for this report");
+        // No images attached — skip image step
+        console.log("No images found for this report, skipping image check");
       }
     }
 
-    // Step 3: Find department
+    // ── STEP 3: Find the correct government department for this category ──
     const deptType = categoryToDept[category] ?? "urban_local";
 
+    // Look up the active department of the matched type
     const { data: dept } = await supabase
       .from("departments")
       .select("id")
@@ -266,17 +446,19 @@ Respond in this JSON format only, nothing else:
       .limit(1)
       .maybeSingle();
 
-    console.log("Department:", dept);
+    console.log("Matched department:", dept);
 
-    // Step 4: Update report
+    // ── STEP 4: Update the report row with AI results ──
     const updateData: ReportUpdateData = {
       ai_verified: aiResult.is_genuine,
       ai_confidence_score: aiResult.confidence_score,
       ai_verdict: aiResult.verdict,
       ai_checked_at: new Date().toISOString(),
+      // Set status based on whether AI approved or rejected the report
       status: aiResult.is_genuine ? "ai_verified" : "ai_rejected",
     };
 
+    // If report passed and a department was found, assign it immediately
     if (aiResult.is_genuine && dept) {
       updateData.assigned_dept_id = dept.id;
       updateData.assigned_at = new Date().toISOString();
@@ -288,9 +470,12 @@ Respond in this JSON format only, nothing else:
       .update(updateData)
       .eq("id", reportId);
 
-    console.log("Update error:", updateError);
+    if (updateError) {
+      console.error("Failed to update report:", updateError);
+    }
 
-    // Step 5: Send citizen notification
+    // ── STEP 5: Notify the citizen about their report status ──
+    // First get the citizen's user ID from the report
     const { data: report } = await supabase
       .from("reports")
       .select("citizen_id")
@@ -298,6 +483,7 @@ Respond in this JSON format only, nothing else:
       .single();
 
     if (report) {
+      // Send an in-app notification — approved or rejected
       await supabase.from("notifications").insert({
         user_id: report.citizen_id,
         type: aiResult.is_genuine ? "report_verified" : "report_updated",
@@ -311,7 +497,8 @@ Respond in this JSON format only, nothing else:
 
     return { success: true, result: aiResult };
   } catch (error) {
-    console.error("AI verify error:", error);
+    // Catch any unexpected errors so the app does not crash
+    console.error("Unexpected error in AI verification:", error);
     return { success: false };
   }
 }

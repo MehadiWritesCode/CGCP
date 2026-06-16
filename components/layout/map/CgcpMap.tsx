@@ -7,16 +7,15 @@ import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 
-import { DHAKA_CENTER, POI_DEFS } from "./lib/constants";
+import { DHAKA_CENTER, POI_DEFS } from "@/components/layout/map/lib/constants";
 import {
   createPOIIcon,
   createReportIcon,
   createSOSSelectedIcon,
-} from "./ui/LeafletIcons";
-import { useSearch } from "./hooks/useSearch";
-import { useRoute } from "./hooks/useRoute";
-import { useSOS } from "./hooks/useSos";
-
+} from "@/components/layout/map/ui/LeafletIcons";
+import { useSearch } from "@/components/layout/map/hooks/useSearch";
+import { useRoute } from "@/components/layout/map/hooks/useRoute";
+import { useSOS } from "@/components/layout/map/hooks/useSos";
 import { MapErrorBoundary } from "@/components/layout/map/MapErrorBoundary";
 import { SearchPanel } from "@/components/layout/map/ui/SearchPanel";
 import { LayerControls } from "@/components/layout/map/ui/LayersControl";
@@ -25,7 +24,6 @@ import { HeatmapLayer } from "@/components/layout/map/HeatmapLayer";
 import { POILayer } from "@/components/layout/map/POILayer";
 import { BottomSheet } from "@/components/layout/map/BottomSheet";
 import { ReportMarkers } from "@/components/layout/map/ReportMarkers";
-
 import type {
   CGCPReport,
   POI,
@@ -127,7 +125,7 @@ export default function CGCPMap({
     : "w-full px-0 sm:px-6 lg:px-8 max-w-6xl mx-auto";
   const mapWrapClass = fullScreen
     ? "relative w-full overflow-hidden"
-    : "relative w-full h-[85vh] sm:h-[400px] md:h-[560px] overflow-hidden border-0 sm:border sm:border-gray-200 rounded-none sm:rounded-2xl";
+    : "relative w-full h-[85dvh] sm:h-[400px] md:h-[560px] overflow-hidden border-0 sm:border sm:border-gray-200 rounded-none sm:rounded-2xl";
   const mapWrapStyle = fullScreen
     ? { height: "calc(100dvh - 48px)" }
     : undefined;
@@ -195,7 +193,6 @@ export default function CGCPMap({
                   onPOIFetched={handlePOIFetched}
                 />
 
-                {/* POI markers */}
                 {activePOIMarkers.map((poi) => (
                   <Marker
                     key={`${poi.type}-${poi.id}`}
@@ -233,7 +230,6 @@ export default function CGCPMap({
                   </Marker>
                 ))}
 
-                {/* Start / dest / SOS user markers */}
                 {search.startPoint && (
                   <Marker
                     position={[search.startPoint.lat, search.startPoint.lng]}
@@ -271,7 +267,6 @@ export default function CGCPMap({
                   </Marker>
                 )}
 
-                {/* Route line */}
                 {activeRoute.length > 0 && (
                   <Polyline
                     positions={activeRoute as LatLngExpression[]}
@@ -294,12 +289,14 @@ export default function CGCPMap({
             )}
           </MapErrorBoundary>
 
-          <div className="sm:hidden">
-            <BottomSheet
-              report={selectedReport}
-              onClose={() => setSelectedReport(null)}
-            />
-          </div>
+          {!sos.sosState.open && (
+            <div className="sm:hidden">
+              <BottomSheet
+                report={selectedReport}
+                onClose={() => setSelectedReport(null)}
+              />
+            </div>
+          )}
 
           {sos.sosState.open && (
             <SOSModal
