@@ -7,28 +7,28 @@ import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 
-import { DHAKA_CENTER, POI_DEFS } from "@/components/layout/map/lib/constants";
+import { DHAKA_CENTER, POI_DEFS } from "@/components/map/lib/constants";
 import {
   createPOIIcon,
   createReportIcon,
   createSOSSelectedIcon,
-} from "@/components/layout/map/ui/LeafletIcons";
-import { useSearch } from "@/components/layout/map/hooks/useSearch";
-import { useRoute } from "@/components/layout/map/hooks/useRoute";
-import { useSOS } from "@/components/layout/map/hooks/useSos";
-import { MapErrorBoundary } from "@/components/layout/map/MapErrorBoundary";
-import { SearchPanel } from "@/components/layout/map/ui/SearchPanel";
-import { LayerControls } from "@/components/layout/map/ui/LayersControl";
-import { SOSModal } from "@/components/layout/map/SosModal";
-import { HeatmapLayer } from "@/components/layout/map/HeatmapLayer";
-import { POILayer } from "@/components/layout/map/POILayer";
-import { BottomSheet } from "@/components/layout/map/BottomSheet";
-import { ReportMarkers } from "@/components/layout/map/ReportMarkers";
+} from "@/components/map/ui/LeafletIcons";
+import { useSearch } from "@/components/map/hooks/useSearch";
+import { useRoute } from "@/components/map/hooks/useRoute";
+import { useSOS } from "@/components/map/hooks/useSos";
+import { MapErrorBoundary } from "@/components/map/MapErrorBoundary";
+import { SearchPanel } from "@/components/map/ui/SearchPanel";
+import { LayerControls } from "@/components/map/ui/LayersControl";
+import { SOSModal } from "@/components/map/SosModal";
+import { HeatmapLayer } from "@/components/map/HeatmapLayer";
+import { POILayer } from "@/components/map/POILayer";
+import { BottomSheet } from "@/components/map/BottomSheet";
+import { ReportMarkers } from "@/components/map/ReportMarkers";
 import type {
   CGCPReport,
   POI,
   ActiveLayers,
-} from "@/components/layout/map/types/types";
+} from "@/components/map/types/types";
 
 const MapContainer = dynamic(
   () => import("react-leaflet").then((m) => m.MapContainer),
