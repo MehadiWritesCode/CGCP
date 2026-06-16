@@ -1,4 +1,3 @@
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import {
   getDashboardProfile,
@@ -7,6 +6,7 @@ import {
 } from "@/lib/queries/citizen/dashboard";
 import { Topbar } from "@/components/citizen/Topbar";
 import { DashboardContent } from "@/components/citizen/dashboard/DashboardContent";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -14,12 +14,10 @@ export default async function DashboardPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
   if (!user) redirect("/login");
 
   const profile = await getDashboardProfile(user.id);
-
-  if (!profile?.is_profile_complete) redirect("/profile/complete");
+  if (!profile) redirect("/profile/complete");
 
   const [reports, stats] = await Promise.all([
     getDashboardReports(user.id),
