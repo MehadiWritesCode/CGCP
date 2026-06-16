@@ -91,7 +91,7 @@ export async function proxy(request: NextRequest) {
 
         if (!isPublic && !pathname.startsWith("/citizen/profile/complete")) {
           const url = request.nextUrl.clone();
-          url.pathname = "/auth/login";
+          url.pathname = "/citizen/profile/complete";
           return NextResponse.redirect(url);
         }
       } else {
@@ -101,12 +101,12 @@ export async function proxy(request: NextRequest) {
     } catch (err) {
       console.error("Profile query error:", err);
       const url = request.nextUrl.clone();
-      url.pathname = "/auth/login";
+      url.pathname = "/citizen/profile/complete";
       return NextResponse.redirect(url);
     }
   }
 
-  // ── Profile Complete Check (সবার আগে) ────────────────────────────
+  // ── Profile Complete Check  ────────────────────────────
   if (user) {
     if (
       !isProfileComplete &&
@@ -119,7 +119,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // ── Auth Page Redirect (logged-in user আর login page এ যেতে পারবে না) ────────────────────────────
+  // ── Auth Page Redirect ────────────────────────────
   if (user && (pathname === "/auth/login" || pathname === "/auth/register")) {
     const url = request.nextUrl.clone();
     url.pathname = getDefaultDashboard(role);
@@ -144,7 +144,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // ── Citizen Pages (Admin/Department users কে redirect করো) ────────────────────────────
+  // ── Citizen Pages  ────────────────────────────
   if (
     user &&
     (pathname.startsWith("/citizen") ||
