@@ -80,9 +80,13 @@ export default async function InProgressPage() {
                       <div className="flex items-center gap-4 mt-2 text-xs text-gray-500">
                         <span>
                           তৈরি:{" "}
-                          {format(new Date(report.created_at), "dd MMM yyyy", {
-                            locale: bn,
-                          })}
+                          {report.created_at
+                            ? format(
+                                new Date(report.created_at),
+                                "dd MMM yyyy",
+                                { locale: bn },
+                              )
+                            : "অজানা"}
                         </span>
                         <span
                           className={`font-medium ${
@@ -100,7 +104,7 @@ export default async function InProgressPage() {
                       <Badge className="bg-yellow-100 text-yellow-800">
                         চলমান
                       </Badge>
-                      {report.upvote_count > 0 && (
+                      {(report.upvote_count ?? 0) > 0 && (
                         <span className="text-xs text-gray-500">
                           👍 {report.upvote_count}
                         </span>

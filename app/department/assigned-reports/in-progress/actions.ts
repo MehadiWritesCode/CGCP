@@ -1,26 +1,9 @@
 "use server";
 
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
 
 export async function getInProgressReports() {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  const supabase = await createClient();
 
   try {
     const {
@@ -37,9 +20,9 @@ export async function getInProgressReports() {
     if (!profile?.department_id) return null;
 
     const { data: reports } = await supabase
-      .from("reports")
+      .from("v_reports_masked")
       .select(
-        "id, title, sub_category, status, created_at, updated_at, citizen_id, upvote_count, is_emergency",
+        "id, title, sub_category, status, created_at, updated_at, citizen_id, is_anonymous, upvote_count, is_emergency",
       )
       .eq("assigned_dept_id", profile.department_id)
       .eq("status", "in_progress")
@@ -47,19 +30,30 @@ export async function getInProgressReports() {
 
     if (!reports) return [];
 
-    const citizenIds = [...new Set(reports.map((r) => r.citizen_id))];
-    const { data: citizens } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", citizenIds);
+    const citizenIds = [
+      ...new Set(
+        reports
+          .filter((r) => !r.is_anonymous && r.citizen_id)
+          .map((r) => r.citizen_id as string),
+      ),
+    ];
 
-    const citizenMap = new Map(citizens?.map((c) => [c.id, c.full_name]) || []);
+    const citizenMap = new Map<string, string>();
+    if (citizenIds.length > 0) {
+      const { data: citizens } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", citizenIds);
+      citizens?.forEach((c) => citizenMap.set(c.id, c.full_name));
+    }
 
     return reports.map((r) => ({
       ...r,
-      citizen_name: citizenMap.get(r.citizen_id) || "Unknown",
+      citizen_name: r.is_anonymous
+        ? "পরিচয় গোপন"
+        : citizenMap.get(r.citizen_id as string) || "Unknown",
       days_in_progress: Math.round(
-        (new Date().getTime() - new Date(r.updated_at).getTime()) /
+        (new Date().getTime() - new Date(r.updated_at ?? "").getTime()) /
           (1000 * 60 * 60 * 24),
       ),
     }));

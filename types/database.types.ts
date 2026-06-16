@@ -1,4 +1,3 @@
-// @/types/database.types.ts
 export type Json =
   | string
   | number
@@ -178,6 +177,13 @@ export type Database = {
             columns: ["report_id"];
             isOneToOne: false;
             referencedRelation: "reports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "complaints_report_id_fkey";
+            columns: ["report_id"];
+            isOneToOne: false;
+            referencedRelation: "v_reports_masked";
             referencedColumns: ["id"];
           },
           {
@@ -365,6 +371,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "notifications_report_id_fkey";
+            columns: ["report_id"];
+            isOneToOne: false;
+            referencedRelation: "v_reports_masked";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "notifications_user_id_fkey";
             columns: ["user_id"];
             isOneToOne: false;
@@ -533,6 +546,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "report_media_report_id_fkey";
+            columns: ["report_id"];
+            isOneToOne: false;
+            referencedRelation: "v_reports_masked";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "report_media_uploaded_by_fkey";
             columns: ["uploaded_by"];
             isOneToOne: false;
@@ -585,6 +605,13 @@ export type Database = {
             columns: ["report_id"];
             isOneToOne: false;
             referencedRelation: "reports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "report_updates_report_id_fkey";
+            columns: ["report_id"];
+            isOneToOne: false;
+            referencedRelation: "v_reports_masked";
             referencedColumns: ["id"];
           },
           {
@@ -642,6 +669,13 @@ export type Database = {
             columns: ["report_id"];
             isOneToOne: false;
             referencedRelation: "reports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "report_upvotes_report_id_fkey";
+            columns: ["report_id"];
+            isOneToOne: false;
+            referencedRelation: "v_reports_masked";
             referencedColumns: ["id"];
           },
         ];
@@ -907,6 +941,101 @@ export type Database = {
           {
             foreignKeyName: "profiles_department_id_fkey";
             columns: ["department_id"];
+            isOneToOne: false;
+            referencedRelation: "departments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      v_reports_masked: {
+        Row: {
+          address: string | null;
+          ai_confidence_score: number | null;
+          ai_verdict: string | null;
+          ai_verified: boolean | null;
+          assigned_at: string | null;
+          assigned_dept_id: string | null;
+          citizen_id: string | null;
+          created_at: string | null;
+          description: string | null;
+          district: string | null;
+          division: string | null;
+          id: string | null;
+          is_anonymous: boolean | null;
+          is_emergency: boolean | null;
+          latitude: number | null;
+          longitude: number | null;
+          resolution_note: string | null;
+          resolved_at: string | null;
+          status: Database["public"]["Enums"]["report_status"] | null;
+          sub_category: string | null;
+          title: string | null;
+          union_or_ward: string | null;
+          upazila: string | null;
+          updated_at: string | null;
+          upvote_count: number | null;
+          view_count: number | null;
+        };
+        Insert: {
+          address?: string | null;
+          ai_confidence_score?: number | null;
+          ai_verdict?: string | null;
+          ai_verified?: boolean | null;
+          assigned_at?: string | null;
+          assigned_dept_id?: string | null;
+          citizen_id?: never;
+          created_at?: string | null;
+          description?: string | null;
+          district?: string | null;
+          division?: string | null;
+          id?: string | null;
+          is_anonymous?: boolean | null;
+          is_emergency?: boolean | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          resolution_note?: string | null;
+          resolved_at?: string | null;
+          status?: Database["public"]["Enums"]["report_status"] | null;
+          sub_category?: string | null;
+          title?: string | null;
+          union_or_ward?: string | null;
+          upazila?: string | null;
+          updated_at?: string | null;
+          upvote_count?: number | null;
+          view_count?: number | null;
+        };
+        Update: {
+          address?: string | null;
+          ai_confidence_score?: number | null;
+          ai_verdict?: string | null;
+          ai_verified?: boolean | null;
+          assigned_at?: string | null;
+          assigned_dept_id?: string | null;
+          citizen_id?: never;
+          created_at?: string | null;
+          description?: string | null;
+          district?: string | null;
+          division?: string | null;
+          id?: string | null;
+          is_anonymous?: boolean | null;
+          is_emergency?: boolean | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          resolution_note?: string | null;
+          resolved_at?: string | null;
+          status?: Database["public"]["Enums"]["report_status"] | null;
+          sub_category?: string | null;
+          title?: string | null;
+          union_or_ward?: string | null;
+          upazila?: string | null;
+          updated_at?: string | null;
+          upvote_count?: number | null;
+          view_count?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reports_assigned_dept_id_fkey";
+            columns: ["assigned_dept_id"];
             isOneToOne: false;
             referencedRelation: "departments";
             referencedColumns: ["id"];

@@ -1,7 +1,6 @@
 "use server";
 
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
 import { Database } from "@/types/database.types";
 
 type ReportStatus = Database["public"]["Enums"]["report_status"];
@@ -53,58 +52,39 @@ interface ReportDetail {
 export async function getReportDetail(
   reportId: string,
 ): Promise<ReportDetail | null> {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  const supabase = await createClient();
 
   try {
-    // Get report details
     const { data: report } = await supabase
-      .from("reports")
+      .from("v_reports_masked")
       .select("*")
       .eq("id", reportId)
       .single();
 
-    if (!report) {
-      return null;
+    if (!report) return null;
+
+    let citizen = null;
+    if (!report.is_anonymous && report.citizen_id) {
+      const { data } = await supabase
+        .from("profiles")
+        .select("id, full_name, phone, email")
+        .eq("id", report.citizen_id)
+        .single();
+      citizen = data;
     }
 
-    // Get citizen details
-    const { data: citizen } = await supabase
-      .from("profiles")
-      .select("id, full_name, phone, email")
-      .eq("id", report.citizen_id)
-      .single();
-
-    // Get media files
     const { data: media } = await supabase
       .from("report_media")
       .select("id, media_type, public_url")
       .eq("report_id", reportId)
       .order("uploaded_at", { ascending: false });
 
-    // Get updates/timeline
     const { data: updates } = await supabase
       .from("report_updates")
       .select("id, old_status, new_status, note, created_at, updated_by")
       .eq("report_id", reportId)
       .order("created_at", { ascending: false });
 
-    // Get updater names
     const updaterIds = [...new Set(updates?.map((u) => u.updated_by) || [])];
     const { data: updaters } = await supabase
       .from("profiles")
@@ -113,19 +93,18 @@ export async function getReportDetail(
 
     const updaterMap = new Map(updaters?.map((u) => [u.id, u.full_name]) || []);
 
-    // Increment view count
     await supabase.rpc("increment_report_view", { report_id: reportId });
 
     return {
-      id: report.id,
-      title: report.title,
-      description: report.description,
+      id: report.id ?? "",
+      title: report.title ?? "",
+      description: report.description ?? "",
       sub_category: report.sub_category || "Unknown",
-      status: report.status,
-      created_at: report.created_at,
-      updated_at: report.updated_at,
-      is_emergency: report.is_emergency,
-      is_anonymous: report.is_anonymous,
+      status: (report.status ?? "pending") as ReportStatus,
+      created_at: report.created_at ?? "",
+      updated_at: report.updated_at ?? "",
+      is_emergency: report.is_emergency ?? false,
+      is_anonymous: report.is_anonymous ?? false,
       location: {
         address: report.address || "N/A",
         division: report.division || "N/A",
@@ -136,7 +115,7 @@ export async function getReportDetail(
       citizen: {
         id: citizen?.id || "",
         name: report.is_anonymous ? "অজ্ঞাত" : citizen?.full_name || "Unknown",
-        phone: report.is_anonymous ? null : citizen?.phone,
+        phone: report.is_anonymous ? null : (citizen?.phone ?? null),
         email: report.is_anonymous ? "" : citizen?.email || "",
       },
       media: media || [],
@@ -166,47 +145,21 @@ export async function updateReportStatus(
   newStatus: ReportStatus,
   note?: string,
 ) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  const supabase = await createClient();
 
   try {
     const {
       data: { user },
     } = await supabase.auth.getUser();
+    if (!user) throw new Error("Not authenticated");
 
-    if (!user) {
-      throw new Error("Not authenticated");
-    }
-
-    // Get current status
     const { data: report } = await supabase
       .from("reports")
-      .select("status, citizen_id, title")
+      .select("status, citizen_id, title, is_anonymous")
       .eq("id", reportId)
       .single();
+    if (!report) throw new Error("Report not found");
 
-    if (!report) {
-      throw new Error("Report not found");
-    }
-
-    const oldStatus = report.status;
-
-    // Update status
     const { error: updateError } = await supabase
       .from("reports")
       .update({
@@ -215,96 +168,64 @@ export async function updateReportStatus(
         resolved_at: newStatus === "resolved" ? new Date().toISOString() : null,
       })
       .eq("id", reportId);
-
     if (updateError) throw updateError;
 
-    // Add timeline entry
     const { error: timelineError } = await supabase
       .from("report_updates")
       .insert({
         report_id: reportId,
-        old_status: oldStatus as ReportStatus,
+        old_status: report.status as ReportStatus,
         new_status: newStatus,
         note: note || null,
         updated_by: user.id,
         is_public: true,
       });
-
     if (timelineError) throw timelineError;
 
-    // Send notification to citizen
-    const statusMap: Record<ReportStatus, string> = {
-      pending: "অপেক্ষায় আছে",
-      ai_rejected: "বাতিল হয়েছে",
-      ai_verified: "যাচাই করা হয়েছে",
-      assigned: "নির্ধারিত",
-      in_progress: "চলমান",
-      resolved: "সমাধান হয়েছে",
-      closed: "বন্ধ",
-      reopened: "পুনরায় খোলা",
-    };
+    if (!report.is_anonymous && report.citizen_id) {
+      const statusMap: Record<ReportStatus, string> = {
+        pending: "অপেক্ষায় আছে",
+        ai_rejected: "বাতিল হয়েছে",
+        ai_verified: "যাচাই করা হয়েছে",
+        assigned: "নির্ধারিত",
+        in_progress: "চলমান",
+        resolved: "সমাধান হয়েছে",
+        closed: "বন্ধ",
+        reopened: "পুনরায় খোলা",
+      };
 
-    await supabase.from("notifications").insert({
-      user_id: report.citizen_id,
-      title: "আপনার রিপোর্ট আপডেট হয়েছে",
-      body: `আপনার "${report.title}" রিপোর্ট এখন ${statusMap[newStatus]}।`,
-      type: "report_updated",
-      report_id: reportId,
-    });
+      await supabase.from("notifications").insert({
+        user_id: report.citizen_id,
+        title: "আপনার রিপোর্ট আপডেট হয়েছে",
+        body: `আপনার "${report.title}" রিপোর্ট এখন ${statusMap[newStatus]}।`,
+        type: "report_updated",
+        report_id: reportId,
+      });
+    }
 
-    return {
-      success: true,
-      message: "স্থিতি সফলভাবে আপডেট করা হয়েছে",
-    };
+    return { success: true, message: "স্থিতি সফলভাবে আপডেট করা হয়েছে" };
   } catch (error) {
     console.error("Error updating status:", error);
-    return {
-      success: false,
-      message: "স্থিতি আপডেট ব্যর্থ হয়েছে",
-    };
+    return { success: false, message: "স্থিতি আপডেট ব্যর্থ হয়েছে" };
   }
 }
 
 export async function addReportNote(reportId: string, note: string) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
+  const supabase = await createClient();
 
   try {
     const {
       data: { user },
     } = await supabase.auth.getUser();
+    if (!user) throw new Error("Not authenticated");
 
-    if (!user) {
-      throw new Error("Not authenticated");
-    }
-
-    // Get current status
     const { data: report } = await supabase
       .from("reports")
       .select("status")
       .eq("id", reportId)
       .single();
+    if (!report) throw new Error("Report not found");
 
-    if (!report) {
-      throw new Error("Report not found");
-    }
-
-    // Add note as update (without changing status)
     const { error } = await supabase.from("report_updates").insert({
       report_id: reportId,
       old_status: report.status,
@@ -313,18 +234,11 @@ export async function addReportNote(reportId: string, note: string) {
       updated_by: user.id,
       is_public: true,
     });
-
     if (error) throw error;
 
-    return {
-      success: true,
-      message: "নোট যোগ করা হয়েছে",
-    };
+    return { success: true, message: "নোট যোগ করা হয়েছে" };
   } catch (error) {
     console.error("Error adding note:", error);
-    return {
-      success: false,
-      message: "নোট যোগ করা ব্যর্থ হয়েছে",
-    };
+    return { success: false, message: "নোট যোগ করা ব্যর্থ হয়েছে" };
   }
 }
