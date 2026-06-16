@@ -61,6 +61,7 @@ export async function proxy(request: NextRequest) {
     "/public-stats",
     "/auth/callback",
     "/chatbot",
+    "/profile/complete",
     "/map",
   ];
 
