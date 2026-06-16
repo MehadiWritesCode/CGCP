@@ -11,7 +11,7 @@ app/(citizen)/report/new/
 ├── page.tsx                                  # Fetches profile, renders NewReportForm
 └── actions/
     ├── createReport.ts                       # Server action: validate, insert, trigger AI, upload media
-    └── verifyReport.ts                       # Server action: AI verification (Groq + Gemini)
+    └── verifyReport.ts                       # Server action: AI verification (Groq + Gemini + EXIF)
 
 components/citizen/report/new-report/
 ├── NewReportForm.tsx                         # Root form component — state, progress bar, submit
@@ -43,16 +43,18 @@ createReportAction() (Server Action)
   → auth check → redirect /login if no user
   → Zod validation → return field errors on failure
   → supabase INSERT into reports table
-  → verifyReportAction() called immediately (AI verification)
   → media files uploaded to Supabase Storage → report_media rows inserted
+  → verifyReportAction() called after media upload (so images exist in DB before verification)
   → redirect to /report/:id on success
 ```
+
+> **Important:** Media is uploaded **before** `verifyReportAction()` is called so that image URLs are available in the `report_media` table when Gemini fetches them for verification.
 
 ---
 
 ## AI Verification (`verifyReport.ts`)
 
-Runs automatically after every report insert. Two-stage pipeline:
+Runs automatically after every report insert. Three-stage pipeline:
 
 ### Stage 1 — Text verification (Groq)
 
@@ -62,14 +64,48 @@ Runs automatically after every report insert. Two-stage pipeline:
 - Temperature `0.1` for deterministic results
 - Falls back to `{ is_genuine: true, confidence_score: 70 }` on JSON parse failure
 
-### Stage 2 — Image verification (Gemini) — only if text passed
+### Stage 2 — Deepfake + image verification (Gemini + EXIF) — only if text passed
+
+Two sub-steps run for every image attached to the report:
+
+#### 2a — EXIF metadata analysis (`analyzeImageMetadata`)
+
+Before sending to Gemini, the raw image buffer is parsed with `exifr` to extract hidden metadata:
+
+| Check         | What it detects                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| Missing EXIF  | Screenshot or heavily edited image — no camera metadata at all                                           |
+| Software tag  | Photoshop, GIMP, Lightroom, Canva edits leave their name in metadata                                     |
+| Date mismatch | If `DateTimeOriginal` and `DateTime` differ by more than 60 minutes, the file was modified after capture |
+| GPS presence  | Recorded for context; used later for location plausibility checks                                        |
+
+Suspicious metadata findings are passed to Gemini as context and lower the final confidence score.
+
+#### 2b — Gemini visual forensics (`verifyImageWithGemini`)
 
 - Model: `gemini-2.0-flash`
 - Each image is fetched, converted to base64, sent inline
-- Checks: real vs AI-generated, relevant to category, appropriate content
-- Returns `{ isReal, isRelevant, isAppropriate, confidence, reason, flags }`
-- Each image result is saved back to `report_media` (`ai_verified`, `ai_confidence`, `ai_flags`)
-- If any image fails → `is_genuine` set to `false`, confidence lowered
+- Prompt asks Gemini to perform four checks:
+
+| Check                   | What Gemini looks for                                                                                     |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| Deepfake / manipulation | Unnatural edge blur, lighting inconsistency, cloned regions, AI-generated textures, morphed faces         |
+| Authenticity            | Does the scene look genuinely captured vs staged? Are compression artifacts typical of a phone photo?     |
+| Relevance               | Does the image clearly show the reported category issue? Could it be from a different country or context? |
+| Appropriateness         | No graphic violence, nudity, or offensive content                                                         |
+
+- Returns `{ isReal, isRelevant, isAppropriate, confidence, reason, flags, manipulationScore }`
+- `manipulationScore` is 0–100 (0 = definitely real, 100 = definitely fake)
+- Image is marked as failed if `manipulationScore ≥ 60` OR metadata is suspicious OR Gemini says not real/relevant/appropriate
+
+#### 2c — Flag merging and confidence adjustment
+
+- Gemini flags and EXIF metadata flags are merged and deduplicated
+- Confidence is lowered if metadata is suspicious (`min(confidence, 50)`) or manipulation score is high (`min(confidence, 45)`)
+- All per-image results are saved back to `report_media` (`ai_verified`, `ai_confidence`, `ai_flags`)
+- If any image fails → `is_genuine` set to `false`, overall confidence lowered
+
+**Possible flags:** `ai_generated`, `photoshopped`, `cloned_region`, `lighting_inconsistency`, `irrelevant`, `inappropriate`, `staged`, `wrong_location`, `internet_image`, `no_exif_data`, `edited_with_software`, `date_modified_after_capture`
 
 ### Stage 3 — Department assignment
 
@@ -84,7 +120,7 @@ Runs automatically after every report insert. Two-stage pipeline:
 - Inserts into `notifications` table for the report's `citizen_id`
 - Type: `report_verified` (✅) or `report_updated` (❌)
 
-**Fallback behavior:** If Gemini image fetch fails or returns unparseable JSON, a default pass result is used — the report is not rejected due to a verification service outage.
+**Fallback behavior:** If Gemini image fetch fails or returns unparseable JSON, a default pass result is used — the report is not rejected due to a verification service outage. EXIF parse failures also return a neutral result for the same reason.
 
 ---
 
@@ -112,7 +148,7 @@ Runs automatically after every report insert. Two-stage pipeline:
 - `MediaFile` type: `{ file: File, preview: string, type: "image" | "video" }`
 - Preview URLs created with `URL.createObjectURL()` and revoked on removal
 - Files held in `NewReportForm` state, appended to FormData as `media[]` on submit
-- Upload happens in `createReportAction` after report insert — each file gets a UUID path: `userId/reportId/uuid.ext`
+- Upload happens in `createReportAction` **before** AI verification — each file gets a UUID path: `userId/reportId/uuid.ext`
 
 ### ToggleRow
 
@@ -170,10 +206,10 @@ Upload errors per file are silently skipped — a failed media upload does not f
 
 ## Environment Variables
 
-| Variable         | Description                                  |
-| ---------------- | -------------------------------------------- |
-| `GROQ_API_KEY`   | Groq API key for text verification           |
-| `GEMINI_API_KEY` | Google Gemini API key for image verification |
+| Variable         | Description                                          |
+| ---------------- | ---------------------------------------------------- |
+| `GROQ_API_KEY`   | Groq API key for text verification                   |
+| `GEMINI_API_KEY` | Google Gemini API key for image + deepfake detection |
 
 ---
 
@@ -185,7 +221,8 @@ Upload errors per file are silently skipped — a failed media upload does not f
 | `@hookform/resolvers/zod`          | Zod integration                                         |
 | `zod`                              | Validation schema                                       |
 | `groq-sdk`                         | Groq LLM for text verification                          |
-| `@google/generative-ai`            | Gemini for image verification                           |
+| `@google/generative-ai`            | Gemini for image verification and deepfake detection    |
+| `exifr`                            | EXIF metadata extraction for manipulation detection     |
 | `uuid`                             | Unique storage paths for media files                    |
 | `sonner`                           | Toast notifications                                     |
 | `@supabase/ssr`                    | Server-side Supabase client                             |
