@@ -16,7 +16,10 @@ interface ReportHeaderProps {
 
 export function ReportHeader({ report }: ReportHeaderProps) {
   const status = STATUS_CONFIG[report.status];
-  const categoryLabel = CATEGORY_LABEL[report.category] ?? report.category;
+  const categoryLabel = report.sub_category
+    ? (CATEGORY_LABEL[report.sub_category as keyof typeof CATEGORY_LABEL] ??
+      report.sub_category)
+    : "অন্যান্য";
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-3">
@@ -84,11 +87,6 @@ export function ReportHeader({ report }: ReportHeaderProps) {
         <span className="text-xs bg-gray-100 text-gray-600 px-2.5 py-1 rounded-full">
           {categoryLabel}
         </span>
-        {report.sub_category && (
-          <span className="ml-1.5 text-xs bg-gray-50 text-gray-500 px-2.5 py-1 rounded-full border border-gray-200">
-            {report.sub_category}
-          </span>
-        )}
       </div>
     </div>
   );

@@ -103,7 +103,6 @@ export const ReportDetailSchema = z.object({
   title: z.string(),
   description: z.string(),
   status: ReportStatusSchema,
-  category: ReportCategorySchema,
   sub_category: z.string().nullable(),
   is_emergency: z.boolean(),
   is_anonymous: z.boolean(),
