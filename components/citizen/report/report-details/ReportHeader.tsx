@@ -2,7 +2,6 @@
 import {
   Calendar,
   MapPin,
-  Eye,
   ThumbsUp,
   AlertTriangle,
   EyeOff,
@@ -70,11 +69,6 @@ export function ReportHeader({ report }: ReportHeaderProps) {
             {report.upazila ? `, ${report.upazila}` : ""}
           </span>
         )}
-
-        <span className="flex items-center gap-1">
-          <Eye className="w-3.5 h-3.5 shrink-0" />
-          {(report.view_count + 1).toLocaleString("bn-BD")} বার দেখা হয়েছে
-        </span>
 
         <span className="flex items-center gap-1">
           <ThumbsUp className="w-3.5 h-3.5 shrink-0" />
