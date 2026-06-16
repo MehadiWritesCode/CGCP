@@ -54,10 +54,10 @@ export async function proxy(request: NextRequest) {
 
   const publicPaths = [
     "/",
-    "/auth/login",
-    "/auth/register",
-    "/auth/forgot-password",
-    "/auth/reset-password",
+    "/login",
+    "/register",
+    "/forgot-password",
+    "/reset-password",
     "/public-stats",
     "/auth/callback",
     "/chatbot",
@@ -70,7 +70,7 @@ export async function proxy(request: NextRequest) {
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
+    url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
@@ -118,7 +118,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (user && (pathname === "/auth/login" || pathname === "/auth/register")) {
+  if (user && (pathname === "/login" || pathname === "/register")) {
     const url = request.nextUrl.clone();
     url.pathname = getDefaultDashboard(role);
     return NextResponse.redirect(url);
