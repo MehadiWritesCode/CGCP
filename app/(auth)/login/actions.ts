@@ -46,11 +46,11 @@ async function getUserDashboardPath(userId: string): Promise<string> {
 
     if (error || !profile) {
       console.error("Profile fetch error:", error);
-      return "/citizen/profile/complete";
+      return "/profile/complete";
     }
 
     if (!profile.is_profile_complete) {
-      return "/citizen/profile/complete";
+      return "/profile/complete";
     }
 
     const role = profile.role;
@@ -67,11 +67,11 @@ async function getUserDashboardPath(userId: string): Promise<string> {
     } else if (departmentRoles.includes(role)) {
       return "/department/dashboard";
     } else {
-      return "/citizen/dashboard";
+      return "/dashboard";
     }
   } catch (err) {
     console.error("Error getting user dashboard path:", err);
-    return "/citizen/profile/complete";
+    return "/profile/complete";
   }
 }
 
@@ -131,7 +131,7 @@ export async function loginWithEmail(
     redirect(dashboardPath);
   }
 
-  redirect("/citizen/dashboard");
+  redirect("/dashboard");
 }
 
 export async function loginWithGoogle(): Promise<LoginActionResult | never> {
@@ -152,5 +152,5 @@ export async function loginWithGoogle(): Promise<LoginActionResult | never> {
 export async function logout(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/auth/login");
+  redirect("/login");
 }
