@@ -1,4 +1,4 @@
-import { POI_DEFS } from "../constants";
+import { POI_DEFS } from "../lib/constants";
 
 export function createPOIIcon(
   L: typeof import("leaflet"),

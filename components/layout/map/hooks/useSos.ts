@@ -2,8 +2,8 @@
 
 import { useState, useCallback } from "react";
 import type { Map as LeafletMap } from "leaflet";
-import type { POI, SOSResult, Point } from "../types";
-import { fetchSOSPOIs } from "../api";
+import type { POI, SOSResult, Point } from "../types/types";
+import { fetchSOSPOIs } from "../lib/api";
 
 export type SOSState = {
   open: boolean;

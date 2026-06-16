@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import type { LatLngExpression } from "leaflet";
-import type { Point } from "../types";
-import { fetchRoute } from "../api";
+import type { Point } from "../types/types";
+import { fetchRoute } from "../lib/api";
 
 export function useRoute(startPoint: Point | null, destPoint: Point | null) {
   const [routeCoords, setRouteCoords] = useState<LatLngExpression[]>([]);

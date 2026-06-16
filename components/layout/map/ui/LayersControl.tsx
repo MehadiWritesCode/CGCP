@@ -1,8 +1,8 @@
 "use client";
 
 import { AlertTriangle, Flame } from "lucide-react";
-import { LAYER_CONFIG } from "../constants";
-import type { ActiveLayers } from "../types";
+import { LAYER_CONFIG } from "../lib/constants";
+import type { ActiveLayers } from "../types/types";
 
 type Props = {
   activeLayers: ActiveLayers;

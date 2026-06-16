@@ -1,4 +1,4 @@
-import type { NominatimResult, POI, SOSResult, Point } from "./types";
+import type { NominatimResult, POI, SOSResult, Point } from "../types/types";
 import { haversineDistance } from "./utils";
 
 // ── Overpass ──────────────────────────────────────────────────────────────────

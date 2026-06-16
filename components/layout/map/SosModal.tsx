@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { AlertTriangle, X, MapPin } from "lucide-react";
-import type { POI, SOSResult } from "./types";
-import { haversineDistance, formatDistance } from "./utils";
+import type { POI, SOSResult } from "./types/types";
+import { haversineDistance, formatDistance } from "./lib/utils";
 
 type Props = {
   userLat: number;

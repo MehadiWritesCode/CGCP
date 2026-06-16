@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, Navigation, MapPin, ChevronDown, X } from "lucide-react";
-import type { NominatimResult } from "../types";
+import type { NominatimResult } from "../types/types";
 
 type Props = {
   startQuery: string;

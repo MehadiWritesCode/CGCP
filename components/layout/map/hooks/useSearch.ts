@@ -2,8 +2,8 @@
 
 import { useState, useRef, useCallback } from "react";
 import type { Map as LeafletMap } from "leaflet";
-import type { NominatimResult, Point } from "../types";
-import { searchPlaces, fetchNearbyReports } from "../api";
+import type { NominatimResult, Point } from "../types/types";
+import { searchPlaces, fetchNearbyReports } from "../lib/api";
 
 export function useSearch(
   mapInstance: LeafletMap | null,

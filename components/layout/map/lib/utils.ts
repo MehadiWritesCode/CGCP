@@ -1,4 +1,4 @@
-import type { CGCPReport } from "./types";
+import type { CGCPReport } from "../types/types";
 
 export function haversineDistance(
   lat1: number,
