@@ -20,7 +20,7 @@ function isDepartmentRole(
 function getDefaultDashboard(role: string | undefined | null): string {
   if (role === "admin") return "/admin/dashboard";
   if (isDepartmentRole(role)) return "/department/dashboard";
-  return "/citizen/dashboard";
+  return "/dashboard";
 }
 
 export async function proxy(request: NextRequest) {
@@ -85,13 +85,11 @@ export async function proxy(request: NextRequest) {
         .eq("id", user.id)
         .single();
 
-      //  Error handling
       if (error) {
         console.error("Profile fetch error:", error);
-
-        if (!isPublic && !pathname.startsWith("/citizen/profile/complete")) {
+        if (!isPublic && !pathname.startsWith("/profile/complete")) {
           const url = request.nextUrl.clone();
-          url.pathname = "/citizen/profile/complete";
+          url.pathname = "/profile/complete";
           return NextResponse.redirect(url);
         }
       } else {
@@ -100,33 +98,32 @@ export async function proxy(request: NextRequest) {
       }
     } catch (err) {
       console.error("Profile query error:", err);
-      const url = request.nextUrl.clone();
-      url.pathname = "/citizen/profile/complete";
-      return NextResponse.redirect(url);
+      if (!isPublic && !pathname.startsWith("/profile/complete")) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/profile/complete";
+        return NextResponse.redirect(url);
+      }
     }
   }
 
-  // ── Profile Complete Check  ────────────────────────────
   if (user) {
     if (
       !isProfileComplete &&
-      !pathname.startsWith("/citizen/profile/complete") &&
+      !pathname.startsWith("/profile/complete") &&
       !isPublic
     ) {
       const url = request.nextUrl.clone();
-      url.pathname = "/citizen/profile/complete";
+      url.pathname = "/profile/complete";
       return NextResponse.redirect(url);
     }
   }
 
-  // ── Auth Page Redirect ────────────────────────────
   if (user && (pathname === "/auth/login" || pathname === "/auth/register")) {
     const url = request.nextUrl.clone();
     url.pathname = getDefaultDashboard(role);
     return NextResponse.redirect(url);
   }
 
-  // ── Admin-only Pages ────────────────────────────
   if (user && pathname.startsWith("/admin")) {
     if (role !== "admin") {
       const url = request.nextUrl.clone();
@@ -135,31 +132,10 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // ── Department-only Pages ────────────────────────────
   if (user && pathname.startsWith("/department")) {
     if (!isDepartmentRole(role)) {
       const url = request.nextUrl.clone();
       url.pathname = getDefaultDashboard(role);
-      return NextResponse.redirect(url);
-    }
-  }
-
-  // ── Citizen Pages  ────────────────────────────
-  if (
-    user &&
-    (pathname.startsWith("/citizen") ||
-      pathname.startsWith("/report") ||
-      pathname.startsWith("/profile"))
-  ) {
-    if (role === "admin") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/admin/dashboard";
-      return NextResponse.redirect(url);
-    }
-
-    if (isDepartmentRole(role)) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/department/dashboard";
       return NextResponse.redirect(url);
     }
   }

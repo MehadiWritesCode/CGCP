@@ -22,7 +22,7 @@ async function getUserDashboardPath(userId: string): Promise<string> {
   ];
   if (profile.role === "admin") return "/admin/dashboard";
   if (departmentRoles.includes(profile.role)) return "/department/dashboard";
-  return "/citizen/dashboard";
+  return "/dashboard";
 }
 
 export async function GET(request: Request) {
