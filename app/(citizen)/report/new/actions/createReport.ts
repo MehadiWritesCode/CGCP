@@ -77,6 +77,8 @@ export async function createReportAction(formData: FormData) {
     description: data.description,
     category: data.category,
     district: data.district,
+    latitude: lat ? parseFloat(lat as string) : 0,
+    longitude: lng ? parseFloat(lng as string) : 0,
   });
 
   // Media uploads

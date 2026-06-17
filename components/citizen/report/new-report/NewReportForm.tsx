@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useForm, FormProvider, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, AlertTriangle, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+
 import {
   reportSchema,
   type ReportFormData,
@@ -20,6 +20,7 @@ import { MediaSection } from "./MediaSection";
 import { ToggleRow } from "./ToggleRow";
 import type { MediaFile } from "./MediaSection";
 import { Topbar } from "../../Topbar";
+import { getNearbyReports } from "@/app/(citizen)/report/new/actions/duplicate";
 
 interface NewReportFormProps {
   profileLocation: ProfileData | null;
@@ -32,6 +33,42 @@ export function NewReportForm({ profileLocation }: NewReportFormProps) {
     lat: number;
     lng: number;
   } | null>(null);
+
+  //  Fix 1: Correct useState generic syntax
+  const [nearbyReports, setNearbyReports] = useState<
+    {
+      id: string;
+      title: string;
+      description: string;
+      createdAt: string;
+      distanceKm: number;
+    }[]
+  >([]);
+
+  const [loadingNearby, setLoadingNearby] = useState(false);
+  const [nearbyDismissed, setNearbyDismissed] = useState(false);
+
+  async function fetchNearbyReports(lat: number, lng: number) {
+    const category = methods.getValues("category");
+    if (!category) return;
+
+    setLoadingNearby(true);
+    setNearbyDismissed(false);
+
+    try {
+      const results = await getNearbyReports({
+        latitude: lat,
+        longitude: lng,
+        category,
+        radiusKm: 0.5,
+      });
+      setNearbyReports(results);
+    } catch (err) {
+      console.error("fetchNearbyReports error:", err);
+    } finally {
+      setLoadingNearby(false);
+    }
+  }
 
   const methods = useForm<ReportFormData>({
     resolver: zodResolver(reportSchema),
@@ -140,11 +177,80 @@ export function NewReportForm({ profileLocation }: NewReportFormProps) {
 
             <DescriptionSection />
 
+            {/*  Fix 2: Removed duplicate LocationSection */}
             <LocationSection
               profileLocation={profileLocation}
               gpsLocation={gpsLocation}
-              onGpsLocation={setGpsLocation}
+              onGpsLocation={(loc) => {
+                setGpsLocation(loc);
+                fetchNearbyReports(loc.lat, loc.lng);
+              }}
             />
+
+            {/* Nearby Reports Warning */}
+            {loadingNearby && (
+              <div className="flex items-center gap-2 px-4 py-3 bg-white rounded-xl border border-gray-200">
+                <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                <span className="text-sm text-gray-500">
+                  আশেপাশের রিপোর্ট খুঁজছি...
+                </span>
+              </div>
+            )}
+
+            {!loadingNearby && nearbyReports.length > 0 && !nearbyDismissed && (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 space-y-3">
+                {/* Header */}
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="font-semibold text-amber-900 text-sm">
+                      ⚠️ এই এলাকায় {nearbyReports.length}টি একই রিপোর্ট আছে
+                    </p>
+                    <p className="text-xs text-amber-700 mt-0.5">
+                      একই সমস্যা হলে নতুন রিপোর্ট না দিলেও চলবে
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNearbyDismissed(true)}
+                    className="text-amber-400 hover:text-amber-700 text-lg leading-none ml-2"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Report List */}
+                <div className="space-y-2 max-h-52 overflow-y-auto">
+                  {nearbyReports.map((r) => (
+                    <div
+                      key={r.id}
+                      className="bg-white rounded-lg p-3 border border-amber-200"
+                    >
+                      <p className="font-medium text-gray-900 text-sm">
+                        {r.title}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
+                        {r.description}
+                      </p>
+                      <div className="flex gap-3 mt-1.5 text-xs text-gray-400">
+                        <span>
+                          📅 {new Date(r.createdAt).toLocaleDateString("bn-BD")}
+                        </span>
+                        <span>📍 {(r.distanceKm * 1000).toFixed(0)}m দূরে</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Continue anyway */}
+                <button
+                  type="button"
+                  onClick={() => setNearbyDismissed(true)}
+                  className="text-xs text-amber-700 hover:text-amber-900 underline font-medium"
+                >
+                  যাই হোক, নতুন রিপোর্ট জমা দেব →
+                </button>
+              </div>
+            )}
 
             <MediaSection files={mediaFiles} onChange={setMediaFiles} />
 

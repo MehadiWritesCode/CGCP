@@ -1,11 +1,11 @@
 "use server";
 
-// Import AI SDKs and database client
 import Groq from "groq-sdk";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createClient } from "@/lib/supabase/server";
 import type { TablesUpdate } from "@/types/database.types";
 import * as exifr from "exifr";
+import { checkDuplicateWithAI } from "./duplicate";
 
 // Define the shape of data we update in the reports table
 type ReportUpdateData = TablesUpdate<"reports"> & {
@@ -79,6 +79,8 @@ interface VerifyParams {
   description: string;
   category: string;
   district: string | null;
+  latitude: number;
+  longitude: number;
 }
 
 // Shape of the result after checking one image
@@ -370,6 +372,28 @@ Respond in strict JSON format only, no extra text:
     }
 
     console.log("Text verification result:", aiResult);
+
+    // ── STEP 1.5: AI Duplicate Check ──
+    if (aiResult.is_genuine) {
+      console.log("Running duplicate check...");
+
+      const duplicateCheck = await checkDuplicateWithAI({
+        reportId,
+        title,
+        description,
+        category,
+        latitude: params.latitude,
+        longitude: params.longitude,
+      });
+
+      console.log("Duplicate check result:", duplicateCheck);
+
+      if (duplicateCheck.isDuplicate) {
+        aiResult.is_genuine = false;
+        aiResult.confidence_score = 20;
+        aiResult.verdict = `Duplicate report detected (${duplicateCheck.similarityScore}% match): ${duplicateCheck.reasoning}`;
+      }
+    }
 
     // ── STEP 2: Verify images only if text passed ──
     if (aiResult.is_genuine) {
