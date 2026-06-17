@@ -16,6 +16,7 @@ import {
 import { useSearch } from "@/components/map/hooks/useSearch";
 import { useRoute } from "@/components/map/hooks/useRoute";
 import { useSOS } from "@/components/map/hooks/useSos";
+import { useNearbyAlerts } from "@/components/map/hooks/useNearbyAlerts";
 import { MapErrorBoundary } from "@/components/map/MapErrorBoundary";
 import { SearchPanel } from "@/components/map/ui/SearchPanel";
 import { LayerControls } from "@/components/map/ui/LayersControl";
@@ -29,6 +30,7 @@ import type {
   POI,
   ActiveLayers,
 } from "@/components/map/types/types";
+import Link from "next/link";
 
 const MapContainer = dynamic(
   () => import("react-leaflet").then((m) => m.MapContainer),
@@ -78,6 +80,10 @@ export default function CGCPMap({
     search.destPoint,
   );
   const { routeCoords: sosRoute } = useRoute(sos.routeStart, sos.routeDest);
+
+  const alertLat = sos.sosState.userLat || search.startPoint?.lat || 0;
+  const alertLng = sos.sosState.userLng || search.startPoint?.lng || 0;
+  const { alerts, dismissAlert } = useNearbyAlerts(alertLat, alertLng);
 
   const activeRoute = sos.sosState.selectedPOI ? sosRoute : searchRoute;
   const activePOIMarkers =
@@ -138,6 +144,11 @@ export default function CGCPMap({
           50%      { opacity:0;   transform:translate(-50%,-50%) scale(2); }
         }
         @keyframes cgcp-spin { to { transform: rotate(360deg); } }
+        @keyframes cgcp-slide-down {
+          from { opacity: 0; transform: translateY(-8px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        .cgcp-alert { animation: cgcp-slide-down 0.25s ease-out; }
         .leaflet-popup-content-wrapper { padding:0!important; border-radius:14px!important; box-shadow:0 8px 30px rgba(0,0,0,0.12)!important; overflow:hidden; }
         .leaflet-popup-content { margin:0!important; }
         .leaflet-popup-tip-container { display:none; }
@@ -170,6 +181,39 @@ export default function CGCPMap({
             onToggleHeatmap={() => setShowHeatmap((v) => !v)}
             onSOS={sos.trigger}
           />
+
+          {/* Community Alerts */}
+          {alerts.length > 0 && (
+            <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[2000] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none">
+              {alerts.map((alert) => (
+                <div
+                  key={alert.id}
+                  className="cgcp-alert bg-white border-l-4 rounded-xl shadow-lg px-4 py-3 flex items-start gap-3 pointer-events-auto"
+                  style={{
+                    borderColor: alert.is_emergency ? "#E24B4A" : "#f97316",
+                  }}
+                >
+                  <span className="text-xl shrink-0">
+                    {alert.is_emergency ? "🚨" : "⚠️"}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm text-gray-900 truncate">
+                      {alert.title}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      ৫০০মি. এর মধ্যে নতুন রিপোর্ট
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => dismissAlert(alert.id)}
+                    className="text-gray-400 hover:text-gray-600 shrink-0 text-xl leading-none mt-0.5"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           <MapErrorBoundary>
             {L && (
@@ -217,13 +261,13 @@ export default function CGCPMap({
                           {poi.type}
                         </p>
                         {poi.phone && (
-                          <a
+                          <Link
                             href={`tel:${poi.phone}`}
                             className="mt-2 ml-8 inline-flex items-center gap-1 text-xs font-semibold text-white px-3 py-1.5 rounded-lg"
                             style={{ background: POI_DEFS[poi.type].bg }}
                           >
                             📞 কল করুন
-                          </a>
+                          </Link>
                         )}
                       </div>
                     </Popup>
