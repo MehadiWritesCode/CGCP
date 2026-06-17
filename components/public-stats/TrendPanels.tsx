@@ -23,8 +23,12 @@ export function MonthlyTrendPanel({ stats }: TrendProps) {
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-semibold text-gray-700">মাসিক তুলনা</h3>
         <div className="flex items-center gap-1.5">
-          <TrendIcon className="w-3.5 h-3.5 text-gray-400" />
-          <span className="text-xs font-semibold text-gray-600">
+          <TrendIcon
+            className={`w-3.5 h-3.5 ${up ? "text-green-500" : "text-red-400"}`}
+          />
+          <span
+            className={`text-xs font-semibold ${up ? "text-green-600" : "text-red-500"}`}
+          >
             {up ? "+" : "-"}
             {toBanglaNum(Math.abs(stats.resolutionTrend))}%
           </span>
@@ -54,7 +58,7 @@ export function MonthlyTrendPanel({ stats }: TrendProps) {
         </div>
         <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
           <div
-            className="h-full bg-gray-700 rounded-full"
+            className="h-full bg-green-500 rounded-full transition-all"
             style={{
               width: pct(stats.thisMonthResolved, stats.thisMonthTotal),
             }}
@@ -77,7 +81,7 @@ export function EmergencyPanel({ stats }: EmergencyProps) {
   return (
     <div className="bg-white border-y md:border border-gray-200 md:rounded-xl -mx-0 md:mx-0 p-4 md:p-5">
       <div className="flex items-center gap-2 mb-4">
-        <AlertTriangle className="w-4 h-4 text-gray-400" />
+        <AlertTriangle className="w-4 h-4 text-orange-400" />
         <h3 className="text-sm font-semibold text-gray-700">
           জরুরি পরিসংখ্যান
         </h3>
@@ -103,7 +107,7 @@ export function EmergencyPanel({ stats }: EmergencyProps) {
         </div>
         <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
           <div
-            className="h-full bg-gray-700 rounded-full"
+            className="h-full bg-orange-400 rounded-full transition-all"
             style={{ width: `${Math.min(emergencyPct, 100)}%` }}
           />
         </div>

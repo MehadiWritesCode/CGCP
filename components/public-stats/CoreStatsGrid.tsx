@@ -53,7 +53,7 @@ export function CoreStatsGrid({ stats }: Props) {
             <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">
               {stat.label}
             </span>
-            <stat.icon className="w-3.5 h-3.5 text-gray-300" />
+            <stat.icon className="w-3.5 h-3.5 text-green-500" />
           </div>
           <p className="text-2xl md:text-3xl font-bold text-gray-900 leading-none mb-1">
             {stat.value}

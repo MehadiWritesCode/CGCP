@@ -14,7 +14,7 @@ export function DivisionChart({ topDivisions }: DivisionProps) {
   return (
     <div className="bg-white border-y md:border border-gray-200 md:rounded-xl overflow-hidden">
       <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center gap-2">
-        <MapPin className="w-3.5 h-3.5 text-gray-400" />
+        <MapPin className="w-3.5 h-3.5 text-green-600" />
         <h3 className="text-sm font-semibold text-gray-700">
           বিভাগ অনুযায়ী রিপোর্ট
         </h3>
@@ -35,19 +35,19 @@ export function DivisionChart({ topDivisions }: DivisionProps) {
               </div>
               <div className="h-1 bg-gray-100 rounded-full overflow-hidden flex">
                 <div
-                  className="bg-gray-700 h-full"
+                  className="bg-green-500 h-full transition-all"
                   style={{ width: `${(resolved / maxTotal) * 100}%` }}
                 />
                 <div
-                  className="bg-gray-200 h-full"
+                  className="bg-green-100 h-full transition-all"
                   style={{ width: `${((total - resolved) / maxTotal) * 100}%` }}
                 />
               </div>
             </div>
           ))}
           <div className="px-4 md:px-5 py-2.5 flex items-center gap-4 text-[11px] text-gray-400">
-            <Legend color="bg-gray-700" label="সমাধান" />
-            <Legend color="bg-gray-200" label="অপেক্ষমান" />
+            <Legend color="bg-green-500" label="সমাধান" />
+            <Legend color="bg-green-100" label="অপেক্ষমান" />
           </div>
         </div>
       )}
@@ -65,7 +65,7 @@ export function DistrictChart({ topDistricts }: DistrictProps) {
   return (
     <div className="bg-white border-y md:border border-gray-200 md:rounded-xl overflow-hidden">
       <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center gap-2">
-        <MapPin className="w-3.5 h-3.5 text-gray-400" />
+        <MapPin className="w-3.5 h-3.5 text-green-600" />
         <h3 className="text-sm font-semibold text-gray-700">শীর্ষ ১০ জেলা</h3>
       </div>
 
@@ -89,7 +89,7 @@ export function DistrictChart({ topDistricts }: DistrictProps) {
               </div>
               <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
                 <div
-                  className="bg-gray-600 h-full rounded-full"
+                  className="bg-green-500 h-full rounded-full transition-all"
                   style={{ width: `${(total / maxTotal) * 100}%` }}
                 />
               </div>
@@ -112,7 +112,7 @@ export function UpazilaChart({ topUpazilas, total }: UpazilaProps) {
   return (
     <div className="bg-white border-y md:border border-gray-200 md:rounded-xl overflow-hidden">
       <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center gap-2">
-        <MapPin className="w-3.5 h-3.5 text-gray-400" />
+        <MapPin className="w-3.5 h-3.5 text-green-600" />
         <h3 className="text-sm font-semibold text-gray-700">শীর্ষ ১০ উপজেলা</h3>
       </div>
 
@@ -136,7 +136,7 @@ export function UpazilaChart({ topUpazilas, total }: UpazilaProps) {
               </div>
               <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
                 <div
-                  className="bg-gray-600 h-full rounded-full"
+                  className="bg-green-500 h-full rounded-full transition-all"
                   style={{ width: `${(count / maxCount) * 100}%` }}
                 />
               </div>

@@ -29,7 +29,7 @@ export function ParentCategoryBreakdown({ parentCounts, total }: ParentProps) {
               <p className="text-[10px] text-gray-400 mt-0.5 leading-tight">
                 {val.label}
               </p>
-              <p className="text-[10px] font-medium text-gray-500 mt-1">
+              <p className="text-[10px] font-medium text-green-600 mt-1">
                 {pct(count, total)}
               </p>
             </div>
@@ -51,7 +51,7 @@ export function TopCategoriesChart({ topCategories, total }: TopCatProps) {
   return (
     <div className="bg-white border-y md:border border-gray-200 md:rounded-xl overflow-hidden">
       <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center gap-2">
-        <BarChart3 className="w-3.5 h-3.5 text-gray-400" />
+        <BarChart3 className="w-3.5 h-3.5 text-green-600" />
         <h3 className="text-sm font-semibold text-gray-700">
           শীর্ষ ১০ সমস্যার ধরন
         </h3>
@@ -83,7 +83,7 @@ export function TopCategoriesChart({ topCategories, total }: TopCatProps) {
               </div>
               <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gray-600 rounded-full"
+                  className="h-full bg-green-500 rounded-full transition-all"
                   style={{ width: `${(count / maxCount) * 100}%` }}
                 />
               </div>

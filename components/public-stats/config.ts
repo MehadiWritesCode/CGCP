@@ -1,8 +1,4 @@
-/**
- * components/public-stats/config.ts
- *
- * Pure label/emoji/colour mappings — no logic, safe to import anywhere.
- */
+// components/public-stats/config.ts
 
 export const CATEGORY_LABELS: Record<string, string> = {
   murder: "হত্যা",
@@ -57,10 +53,8 @@ export const PARENT_LABELS: Record<
   health: { label: "স্বাস্থ্য", emoji: "🏥", color: "bg-green-500" },
   environment: { label: "পরিবেশ", emoji: "🌿", color: "bg-teal-500" },
   power: { label: "বিদ্যুৎ", emoji: "⚡", color: "bg-yellow-500" },
-  other: { label: "অন্যান্য", emoji: "📋", color: "bg-gray-500" },
+  other: { label: "অন্যান্য", emoji: "📋", color: "bg-gray-400" },
 };
-
-// ── Formatters ────────────────────────────────────────────────────────────────
 
 export function toBanglaNum(n: number): string {
   const bn = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
