@@ -7,6 +7,10 @@ import {
   MonthlyTrendPanel,
   EmergencyPanel,
 } from "@/components/public-stats/TrendPanels";
+import { HistoricalTrendChart } from "@/components/public-stats/HistoricalTrendChart";
+import { AIVerificationPanel } from "@/components/public-stats/AiVerificationPanel";
+import { DepartmentPerformance } from "@/components/public-stats/DepartmentPerformance";
+import { ComplaintsPanel } from "@/components/public-stats/ComplaintsPanel";
 import {
   ParentCategoryBreakdown,
   TopCategoriesChart,
@@ -85,6 +89,25 @@ export default async function PublicStatsPage() {
             stats={{ emergency: stats.emergency, total: stats.total }}
           />
         </div>
+
+        {/* Historical trend — long-term context from analytics_snapshots */}
+        <HistoricalTrendChart historicalTrend={stats.historicalTrend} />
+
+        {/* Section label: accountability */}
+        <div className="px-4 md:px-0 pt-2">
+          <h2 className="text-sm font-semibold text-gray-500">
+            স্বচ্ছতা ও জবাবদিহিতা
+          </h2>
+        </div>
+
+        {/* AI verification + Department performance */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-5">
+          <AIVerificationPanel aiStats={stats.aiStats} total={stats.total} />
+          <DepartmentPerformance topDepartments={stats.topDepartments} />
+        </div>
+
+        {/* Complaints against departments */}
+        <ComplaintsPanel complaintStats={stats.complaintStats} />
 
         {/* Parent category */}
         <ParentCategoryBreakdown

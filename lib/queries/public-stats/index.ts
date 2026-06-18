@@ -28,19 +28,16 @@ function getMonthBounds() {
 export async function fetchAllReports(): Promise<ReportRow[]> {
   const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from("reports")
-    .select(
-      "id, status, sub_category, division, district, upazila, union_or_ward, is_emergency, created_at, resolved_at",
-    );
+  const { data, error } = await supabase.from("reports").select(
+    // Only columns that actually exist in the reports table (per database.types.ts)
+    "id, status, sub_category, division, district, upazila, union_or_ward, is_emergency, created_at, resolved_at, assigned_dept_id, ai_verified, ai_verdict, ai_checked_at, ai_confidence_score",
+  );
 
   if (error) {
-    // Never expose raw Supabase error messages to callers
     console.error("[public-stats] fetchAllReports error:", error.message);
     throw new Error("প্রতিবেদন লোড করতে সমস্যা হয়েছে।");
   }
 
-  // Validate and strip any unexpected fields
   const parsed = ReportRowSchema.array().safeParse(data ?? []);
   if (!parsed.success) {
     console.error(
@@ -119,4 +116,79 @@ export async function fetchTotalUsers(): Promise<number> {
   }
 
   return count ?? 0;
+}
+
+export async function fetchDepartments(): Promise<
+  Array<{
+    id: string;
+    name: string;
+    type: string;
+  }>
+> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("departments")
+    .select("id, name, type");
+
+  if (error) {
+    console.error("[public-stats] fetchDepartments error:", error.message);
+    throw new Error("বিভাগের তথ্য লোড করতে সমস্যা হয়েছে।");
+  }
+
+  return data ?? [];
+}
+
+export async function fetchComplaints(): Promise<
+  Array<{
+    id: string;
+    status: string;
+    against_dept_id: string | null;
+  }>
+> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("complaints")
+    .select("id, status, against_dept_id");
+
+  if (error) {
+    console.error("[public-stats] fetchComplaints error:", error.message);
+    throw new Error("অভিযোগের তথ্য লোড করতে সমস্যা হয়েছে।");
+  }
+
+  return data ?? [];
+}
+
+export async function fetchAnalyticsSnapshots(months: number): Promise<
+  Array<{
+    snapshot_date: string;
+    total_reports: number | null;
+    resolved_reports: number | null;
+    resolution_rate: number | null;
+    emergency_count: number | null;
+  }>
+> {
+  const supabase = await createClient();
+
+  const cutoffDate = new Date();
+  cutoffDate.setMonth(cutoffDate.getMonth() - months);
+
+  const { data, error } = await supabase
+    .from("analytics_snapshots")
+    .select(
+      "snapshot_date, total_reports, resolved_reports, resolution_rate, emergency_count",
+    )
+    .gte("snapshot_date", cutoffDate.toISOString())
+    .order("snapshot_date", { ascending: true });
+
+  if (error) {
+    console.error(
+      "[public-stats] fetchAnalyticsSnapshots error:",
+      error.message,
+    );
+    throw new Error("ঐতিহাসিক তথ্য লোড করতে সমস্যা হয়েছে।");
+  }
+
+  return data ?? [];
 }

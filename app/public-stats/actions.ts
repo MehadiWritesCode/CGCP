@@ -7,6 +7,9 @@ import {
   fetchThisMonthReports,
   fetchLastMonthReports,
   fetchTotalUsers,
+  fetchDepartments,
+  fetchComplaints,
+  fetchAnalyticsSnapshots,
 } from "@/lib/queries/public-stats";
 import {
   PublicStatsSchema,
@@ -85,11 +88,22 @@ const ACTIVE_STATUSES = new Set([
 
 export async function getPublicStats(): Promise<PublicStats> {
   // Fetch all data in parallel — DB errors propagate as user-safe strings
-  const [reports, thisMonth, lastMonth, totalUsers] = await Promise.all([
+  const [
+    reports,
+    thisMonth,
+    lastMonth,
+    totalUsers,
+    departments,
+    complaints,
+    snapshots,
+  ] = await Promise.all([
     fetchAllReports(),
     fetchThisMonthReports(),
     fetchLastMonthReports(),
     fetchTotalUsers(),
+    fetchDepartments(),
+    fetchComplaints(),
+    fetchAnalyticsSnapshots(12),
   ]);
 
   // ── Core counts ──────────────────────────────────────────────────────────
@@ -182,6 +196,135 @@ export async function getPublicStats(): Promise<PublicStats> {
     .slice(0, 10)
     .map(([key, count]) => ({ key, count }));
 
+  // ── AI verification stats ───────────────────────────────────────────────
+  const aiVerifiedCount = reports.filter((r) => r.ai_verified === true).length;
+  const aiRejectedCount = reports.filter(
+    (r) => r.status === "ai_rejected",
+  ).length;
+  const aiUncheckedCount = reports.filter(
+    (r) => r.ai_checked_at == null,
+  ).length;
+
+  const confidenceScores = reports
+    .map((r) => r.ai_confidence_score)
+    .filter((s): s is number => s != null);
+  const rawAvg = confidenceScores.length
+    ? confidenceScores.reduce((sum, s) => sum + s, 0) / confidenceScores.length
+    : 0;
+  const avgConfidence = Math.min(
+    100,
+    Math.round(rawAvg > 1 ? rawAvg : rawAvg * 100),
+  );
+
+  const aiStats = {
+    verified: aiVerifiedCount,
+    rejected: aiRejectedCount,
+    unchecked: aiUncheckedCount,
+    avgConfidence,
+  };
+
+  // ── Department performance ──────────────────────────────────────────────
+  type DeptAgg = {
+    name: string;
+    type: string;
+    assigned: number;
+    resolved: number;
+    resolutionHoursSum: number;
+    resolutionHoursCount: number;
+  };
+  const deptMap: Record<string, DeptAgg> = {};
+
+  for (const d of departments) {
+    deptMap[d.id] = {
+      name: d.name,
+      type: d.type,
+      assigned: 0,
+      resolved: 0,
+      resolutionHoursSum: 0,
+      resolutionHoursCount: 0,
+    };
+  }
+
+  for (const r of reports) {
+    if (!r.assigned_dept_id || !deptMap[r.assigned_dept_id]) continue;
+    const entry = deptMap[r.assigned_dept_id];
+    entry.assigned++;
+    if (r.status === "resolved") {
+      entry.resolved++;
+      if (r.resolved_at) {
+        const hours =
+          (new Date(r.resolved_at).getTime() -
+            new Date(r.created_at).getTime()) /
+          (1000 * 60 * 60);
+        entry.resolutionHoursSum += hours;
+        entry.resolutionHoursCount++;
+      }
+    }
+  }
+
+  const topDepartments = Object.entries(deptMap)
+    .filter(([, v]) => v.assigned > 0)
+    .map(([id, v]) => ({
+      id,
+      name: v.name,
+      type: v.type,
+      assigned: v.assigned,
+      resolved: v.resolved,
+      resolutionRate: v.assigned
+        ? Math.round((v.resolved / v.assigned) * 100)
+        : 0,
+      avgResolutionHours: v.resolutionHoursCount
+        ? Math.round(v.resolutionHoursSum / v.resolutionHoursCount)
+        : 0,
+    }))
+    .sort((a, b) => b.resolutionRate - a.resolutionRate)
+    .slice(0, 10);
+
+  // ── Complaints against departments ──────────────────────────────────────
+  const complaintDeptCount: Record<string, number> = {};
+  let cSubmitted = 0;
+  let cUnderReview = 0;
+  let cResolved = 0;
+  let cRejected = 0;
+
+  for (const c of complaints) {
+    if (c.status === "submitted") cSubmitted++;
+    else if (c.status === "under_review") cUnderReview++;
+    else if (c.status === "resolved") cResolved++;
+    else if (c.status === "rejected") cRejected++;
+
+    if (c.against_dept_id) {
+      complaintDeptCount[c.against_dept_id] =
+        (complaintDeptCount[c.against_dept_id] ?? 0) + 1;
+    }
+  }
+
+  const complaintTopDepartments = Object.entries(complaintDeptCount)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([deptId, count]) => ({
+      name: deptMap[deptId]?.name ?? "অজানা বিভাগ",
+      count,
+    }));
+
+  const complaintStats = {
+    total: complaints.length,
+    submitted: cSubmitted,
+    underReview: cUnderReview,
+    resolved: cResolved,
+    rejected: cRejected,
+    topDepartments: complaintTopDepartments,
+  };
+
+  // ── Historical trend ────────────────────────────────────────────────────
+  const historicalTrend = snapshots.map((s) => ({
+    date: s.snapshot_date,
+    total: s.total_reports ?? 0,
+    resolved: s.resolved_reports ?? 0,
+    resolutionRate: s.resolution_rate ?? 0,
+    emergencyCount: s.emergency_count ?? 0,
+  }));
+
   // ── Validate final shape before returning ────────────────────────────────
   const result = PublicStatsSchema.safeParse({
     total,
@@ -201,6 +344,10 @@ export async function getPublicStats(): Promise<PublicStats> {
     topDivisions,
     topDistricts,
     topUpazilas,
+    aiStats,
+    topDepartments,
+    complaintStats,
+    historicalTrend,
   });
 
   if (!result.success) {

@@ -1,0 +1,73 @@
+// components/public-stats/DepartmentPerformance.tsx
+
+import { Building2, Trophy } from "lucide-react";
+import type { PublicStats } from "@/lib/schemas/public-stats";
+import { toBanglaNum } from "./config";
+
+const TYPE_LABELS: Record<string, string> = {
+  police: "পুলিশ",
+  urban_local: "স্থানীয় সরকার",
+  fire_service: "ফায়ার সার্ভিস",
+  health: "স্বাস্থ্য",
+  education: "শিক্ষা",
+};
+
+interface Props {
+  topDepartments: PublicStats["topDepartments"];
+}
+
+export function DepartmentPerformance({ topDepartments }: Props) {
+  return (
+    <div className="bg-white border-y md:border border-gray-200 md:rounded-xl overflow-hidden">
+      <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center gap-2">
+        <Building2 className="w-3.5 h-3.5 text-green-600" />
+        <h3 className="text-sm font-semibold text-gray-700">
+          বিভাগ অনুযায়ী পারফরম্যান্স
+        </h3>
+      </div>
+
+      {topDepartments.length === 0 ? (
+        <p className="text-sm text-gray-400 text-center py-6">ডেটা নেই</p>
+      ) : (
+        <div className="divide-y divide-gray-100">
+          {topDepartments.map((dept, i) => (
+            <div key={dept.id} className="px-4 md:px-5 py-3 space-y-1.5">
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="flex items-center gap-1.5 text-gray-700 min-w-0">
+                  {i === 0 ? (
+                    <Trophy className="w-3.5 h-3.5 text-yellow-500 shrink-0" />
+                  ) : (
+                    <span className="text-gray-300 w-4 shrink-0">
+                      {toBanglaNum(i + 1)}.
+                    </span>
+                  )}
+                  <span className="truncate font-medium">{dept.name}</span>
+                  <span className="text-gray-400 shrink-0">
+                    ({TYPE_LABELS[dept.type] ?? dept.type})
+                  </span>
+                </span>
+                <div className="flex items-center gap-3 text-gray-400 shrink-0">
+                  <span>
+                    {toBanglaNum(dept.resolved)}/{toBanglaNum(dept.assigned)}
+                  </span>
+                  <span className="font-semibold text-green-600">
+                    {toBanglaNum(dept.resolutionRate)}%
+                  </span>
+                </div>
+              </div>
+              <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-green-500 rounded-full transition-all"
+                  style={{ width: `${dept.resolutionRate}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-gray-400">
+                গড় সমাধান সময়: {toBanglaNum(dept.avgResolutionHours)} ঘণ্টা
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
