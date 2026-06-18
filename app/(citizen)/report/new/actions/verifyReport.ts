@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { TablesUpdate } from "@/types/database.types";
 import * as exifr from "exifr";
 import { checkDuplicateWithAI } from "./duplicate";
+import { detectCategoryAction } from "./detectCategory";
 
 // Define the shape of data we update in the reports table
 type ReportUpdateData = TablesUpdate<"reports"> & {
@@ -73,11 +74,11 @@ const categoryToDept: Record<
 };
 
 // Input params needed to verify a report
+// NOTE: category is intentionally absent — AI detects it automatically
 interface VerifyParams {
   reportId: string;
   title: string;
   description: string;
-  category: string;
   district: string | null;
   latitude: number;
   longitude: number;
@@ -316,11 +317,19 @@ manipulationScore scale: 0 = definitely real, 100 = definitely fake/manipulated`
 export async function verifyReportAction(params: VerifyParams) {
   console.log("AI verification started for report:", params.reportId);
 
-  const { reportId, title, description, category, district } = params;
+  const { reportId, title, description, district } = params;
 
   try {
     // Create a Supabase server client for DB operations
     const supabase = await createClient();
+
+    // ── STEP 0: Detect category automatically with AI ──
+    console.log("Detecting category with AI...");
+    const { category: detectedCategory } = await detectCategoryAction(
+      title,
+      description,
+    );
+    console.log("Category detected:", detectedCategory);
 
     // ── STEP 1: Verify report text using Groq (Llama 70B) ──
     const prompt = `You are verifying a government citizen issue report from Bangladesh.
@@ -328,7 +337,7 @@ export async function verifyReportAction(params: VerifyParams) {
 Report details:
 - Title: ${title}
 - Description: ${description}
-- Category: ${category}
+- Category: ${detectedCategory}
 - District: ${district ?? "Unknown"}
 
 Your tasks:
@@ -381,7 +390,7 @@ Respond in strict JSON format only, no extra text:
         reportId,
         title,
         description,
-        category,
+        category: detectedCategory,
         latitude: params.latitude,
         longitude: params.longitude,
       });
@@ -414,7 +423,7 @@ Respond in strict JSON format only, no extra text:
           // Run deepfake + relevance check for each image
           const imgResult = await verifyImageWithGemini(
             media.public_url,
-            category,
+            detectedCategory,
           );
           console.log("Image verification result:", imgResult);
 
@@ -459,7 +468,7 @@ Respond in strict JSON format only, no extra text:
     }
 
     // ── STEP 3: Find the correct government department for this category ──
-    const deptType = categoryToDept[category] ?? "urban_local";
+    const deptType = categoryToDept[detectedCategory] ?? "urban_local";
 
     // Look up the active department of the matched type
     const { data: dept } = await supabase
@@ -478,6 +487,8 @@ Respond in strict JSON format only, no extra text:
       ai_confidence_score: aiResult.confidence_score,
       ai_verdict: aiResult.verdict,
       ai_checked_at: new Date().toISOString(),
+      // Save the AI-detected category back to the report
+      sub_category: detectedCategory,
       // Set status based on whether AI approved or rejected the report
       status: aiResult.is_genuine ? "ai_verified" : "ai_rejected",
     };

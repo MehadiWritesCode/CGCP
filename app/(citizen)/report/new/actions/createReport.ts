@@ -17,8 +17,6 @@ export async function createReportAction(formData: FormData) {
   const raw = {
     title: formData.get("title"),
     description: formData.get("description"),
-    parent_category: formData.get("parent_category"),
-    category: formData.get("category"),
     division: formData.get("division"),
     district: formData.get("district"),
     upazila: formData.get("upazila"),
@@ -41,11 +39,12 @@ export async function createReportAction(formData: FormData) {
   const lat = formData.get("latitude");
   const lng = formData.get("longitude");
 
+  // sub_category is a placeholder — AI will overwrite it inside verifyReportAction
   const insertData: TablesInsert<"reports"> = {
     citizen_id: user.id,
     title: data.title,
     description: data.description,
-    sub_category: data.category,
+    sub_category: "other",
     address: data.address,
     latitude: lat ? parseFloat(lat as string) : null,
     longitude: lng ? parseFloat(lng as string) : null,
@@ -70,18 +69,7 @@ export async function createReportAction(formData: FormData) {
     };
   }
 
-  // AI verify — server action directly call
-  await verifyReportAction({
-    reportId: report.id,
-    title: data.title,
-    description: data.description,
-    category: data.category,
-    district: data.district,
-    latitude: lat ? parseFloat(lat as string) : 0,
-    longitude: lng ? parseFloat(lng as string) : 0,
-  });
-
-  // Media uploads
+  // Upload media BEFORE AI verification so Gemini can analyse the images
   const mediaFiles = formData.getAll("media") as File[];
   for (const file of mediaFiles) {
     if (!file.size) continue;
@@ -106,6 +94,16 @@ export async function createReportAction(formData: FormData) {
       mime_type: file.type,
     });
   }
+
+  // AI verification — also detects & saves category automatically
+  await verifyReportAction({
+    reportId: report.id,
+    title: data.title,
+    description: data.description,
+    district: data.district,
+    latitude: lat ? parseFloat(lat as string) : 0,
+    longitude: lng ? parseFloat(lng as string) : 0,
+  });
 
   redirect(`/report/${report.id}`);
 }
