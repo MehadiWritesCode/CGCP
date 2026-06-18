@@ -247,6 +247,55 @@ export type Database = {
         };
         Relationships: [];
       };
+      hospital_reviews: {
+        Row: {
+          comment: string | null;
+          created_at: string | null;
+          hospital_id: string;
+          id: string;
+          rating: number;
+          user_id: string;
+        };
+        Insert: {
+          comment?: string | null;
+          created_at?: string | null;
+          hospital_id: string;
+          id?: string;
+          rating: number;
+          user_id: string;
+        };
+        Update: {
+          comment?: string | null;
+          created_at?: string | null;
+          hospital_id?: string;
+          id?: string;
+          rating?: number;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hospital_reviews_hospital_id_fkey";
+            columns: ["hospital_id"];
+            isOneToOne: false;
+            referencedRelation: "hospitals";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hospital_reviews_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hospital_reviews_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "v_public_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       hospitals: {
         Row: {
           address: string | null;
@@ -1370,6 +1419,31 @@ export type Database = {
           similarity: number;
           source_file: string;
           title: string;
+        }[];
+      };
+      nearby_hospitals: {
+        Args: {
+          page_limit?: number;
+          page_offset?: number;
+          user_lat: number;
+          user_lng: number;
+        };
+        Returns: {
+          address: string;
+          beds: number;
+          distance: number;
+          district: string;
+          division: string;
+          emergency_phone: string;
+          has_emergency: boolean;
+          id: string;
+          is_active: boolean;
+          latitude: number;
+          longitude: number;
+          name: string;
+          phone: string;
+          type: string;
+          upazila: string;
         }[];
       };
       nearby_reports: {
