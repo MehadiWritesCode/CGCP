@@ -66,7 +66,8 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
 
   return (
     <FormProvider {...methods}>
-      <form action={formAction} className="space-y-3">
+      <form action={formAction} className="space-y-4 md:space-y-5">
+        {/* Personal Information Section */}
         <Section title="ব্যক্তিগত তথ্য">
           <Field label="পূর্ণ নাম" error={errors.full_name?.message}>
             <Input
@@ -95,7 +96,8 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
+          {/* Date & Gender - Responsive Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="জন্ম তারিখ">
               <Input
                 type="date"
@@ -121,6 +123,7 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
           </Field>
         </Section>
 
+        {/* Address Section */}
         <Section title="ঠিকানা">
           <AddressFields
             initialDivision={profile.division}
@@ -129,6 +132,7 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
           />
         </Section>
 
+        {/* Submit Button - Full Width on Mobile, Auto on Desktop */}
         <Button
           type="submit"
           className="w-full h-12 bg-green-600 hover:bg-green-700 active:bg-green-800 text-white font-semibold text-[15px] rounded-xl shadow-sm transition-all"
