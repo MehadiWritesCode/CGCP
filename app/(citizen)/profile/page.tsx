@@ -1,135 +1,55 @@
-"use client";
+import { redirect } from "next/navigation";
+import { Topbar } from "@/components/citizen/Topbar";
+import { AvatarCard } from "@/components/citizen/profile/ui/AvatarCard";
+import { ProfileForm } from "@/components/citizen/profile/ProfileForm";
+import { ProfileInfoDisplay } from "@/components/citizen/profile/ui/ProfileInfoDisplay";
+import { getMyProfile } from "@/lib/queries/citizen/profile";
 
-import { useActionState } from "react";
-import { useForm, FormProvider } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Section, Field, FormSelect } from "@/components/ui/shared/ProfileForm";
-import { AddressFields } from "@/components/citizen/profile/ui/AddressFields";
-import {
-  completeProfileSchema,
-  type CompleteProfileFormData,
-} from "../../../lib/schemas/citizen/profileSchema";
-import {
-  completeProfileAction,
-  type CompleteProfileState,
-} from "@/app/(citizen)/profile/complete/actions";
+export default async function ProfilePage() {
+  const profile = await getMyProfile();
 
-const initialState: CompleteProfileState = { success: false, message: "" };
-
-export function ProfileCompleteForm() {
-  const [state, formAction, isPending] = useActionState(
-    completeProfileAction,
-    initialState,
-  );
-
-  const methods = useForm<CompleteProfileFormData>({
-    resolver: zodResolver(completeProfileSchema),
-  });
-
-  const {
-    register,
-    formState: { errors },
-    setError,
-  } = methods;
-
-  useEffect(() => {
-    if (!state.message) return;
-    if (!state.success && state.message) toast.error(state.message);
-  }, [state]);
-
-  useEffect(() => {
-    if (!state.errors) return;
-    for (const [field, message] of Object.entries(state.errors)) {
-      setError(field as keyof CompleteProfileFormData, { message });
-    }
-  }, [state.errors, setError]);
+  if (!profile) redirect("/login");
 
   return (
-    <FormProvider {...methods}>
-      <form action={formAction} className="space-y-4 md:space-y-5">
-        <Section title="ব্যক্তিগত তথ্য">
-          <Field
-            label="জাতীয় পরিচয়পত্র নম্বর (NID)"
-            required
-            error={errors.national_id?.message}
-          >
-            <Input
-              placeholder="১০, ১৩ বা ১৭ সংখ্যার NID"
-              className={`h-11 rounded-xl border transition-all focus-visible:ring-green-500
-                ${errors.national_id ? "border-red-300 bg-red-50" : "border-gray-200"}
-              `}
-              {...register("national_id")}
-            />
-          </Field>
+    <div className="flex flex-col min-h-screen bg-gray-50">
+      <Topbar title="প্রোফাইল" userName={profile.full_name} />
 
-          {/* Date & Gender - Responsive Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field
-              label="জন্ম তারিখ"
-              required
-              error={errors.date_of_birth?.message}
-            >
-              <Input
-                type="date"
-                className={`h-11 rounded-xl border transition-all focus-visible:ring-green-500
-                  text-gray-900 placeholder-gray-500
-                  ${errors.date_of_birth ? "border-red-300 bg-red-50" : "border-gray-200"}
-                `}
-                style={{
-                  colorScheme: "light",
-                }}
-                {...register("date_of_birth")}
-              />
-              <style>{`
-                input[type="date"]::-webkit-calendar-picker-indicator {
-                  cursor: pointer;
-                  filter: invert(0.5);
-                }
-                input[type="date"]::placeholder {
-                  color: rgb(107, 114, 128);
-                }
-                input[type="date"]::-webkit-input-placeholder {
-                  color: rgb(107, 114, 128);
-                }
-              `}</style>
-            </Field>
+      <main
+        className="flex-1 px-4 md:px-6 py-4 md:py-5 w-full"
+        style={{ paddingBottom: "calc(56px + 1.25rem)" }}
+      >
+        {/* Container */}
+        <div className="max-w-7xl mx-auto space-y-4 md:space-y-5">
+          {/* Avatar Card - Full Width */}
+          <AvatarCard profile={profile} />
 
-            <Field label="লিঙ্গ" required error={errors.gender?.message}>
-              <FormSelect
-                placeholder="নির্বাচন করুন"
-                error={!!errors.gender}
-                {...register("gender")}
-              >
-                <option value="">নির্বাচন করুন</option>
-                <option value="male">পুরুষ</option>
-                <option value="female">মহিলা</option>
-                <option value="other">অন্যান্য</option>
-              </FormSelect>
-            </Field>
+          {/* Two Column Layout - Desktop: 1fr 2fr, Mobile: Single Column */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">
+            {/* Left Column - Profile Info Display (Sticky on Desktop) */}
+            <div className="lg:col-span-1">
+              <div className="lg:sticky lg:top-24">
+                <h2 className="text-sm md:text-base font-bold text-gray-900 mb-3 px-4 md:px-0 -mx-4 md:mx-0 md:px-0">
+                  তথ্য সংক্ষিপ্ত
+                </h2>
+                <ProfileInfoDisplay profile={profile} />
+              </div>
+            </div>
+
+            {/* Right Column - Edit Form */}
+            <div className="lg:col-span-2 -mx-4 md:mx-0 px-4 md:px-0">
+              <div className="bg-white md:rounded-2xl md:border md:border-gray-100 md:shadow-sm p-4 md:p-6">
+                <h2 className="text-base md:text-lg font-bold text-gray-900 mb-1">
+                  প্রোফাইল আপডেট করুন
+                </h2>
+                <p className="text-xs md:text-sm text-gray-500 mb-5 md:mb-6">
+                  আপনার তথ্য যেকোনো সময় আপডেট করতে পারেন
+                </p>
+                <ProfileForm profile={profile} />
+              </div>
+            </div>
           </div>
-        </Section>
-
-        <Section title="স্থায়ী ঠিকানা">
-          <AddressFields required />
-        </Section>
-
-        {/* Submit Button */}
-        <Button
-          type="submit"
-          className="w-full h-12 bg-green-600 hover:bg-green-700 active:bg-green-800 text-white font-semibold text-[15px] rounded-xl shadow-sm transition-all disabled:bg-green-400"
-          disabled={isPending}
-        >
-          {isPending ? (
-            <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-          ) : (
-            "সংরক্ষণ করুন ও এগিয়ে যান →"
-          )}
-        </Button>
-      </form>
-    </FormProvider>
+        </div>
+      </main>
+    </div>
   );
 }

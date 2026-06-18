@@ -24,6 +24,7 @@ export default async function ProfileCompletePage() {
       <nav className="bg-white border-b border-gray-100 px-4 md:px-6 py-3 md:py-4 sticky top-0 z-10">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2 md:gap-3">
+            {/* Responsive Logo */}
             <div className="w-8 h-8 md:w-10 md:h-10 rounded-md overflow-hidden shrink-0">
               <Image
                 src="/logo.png"
@@ -37,6 +38,8 @@ export default async function ProfileCompletePage() {
               CGCP
             </span>
           </div>
+
+          {/* Responsive Logout Button */}
           <form action={handleLogout}>
             <button
               type="submit"
@@ -75,7 +78,7 @@ export default async function ProfileCompletePage() {
             <ProfileCompleteForm />
           </div>
 
-          {/* Info Text */}
+          {/* Info Text - Trust/Security Message */}
           <div className="mt-6 md:mt-8 text-center">
             <p className="text-xs md:text-sm text-gray-500">
               আপনার তথ্য সম্পূর্ণ নিরাপদ এবং গোপনীয় রাখা হবে
