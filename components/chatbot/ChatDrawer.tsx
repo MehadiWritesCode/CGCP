@@ -32,7 +32,6 @@ export default function ChatDrawer({
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 shrink-0">
           <h2 className="font-semibold text-sm text-gray-700">
             চ্যাট হিস্ট্রি
@@ -54,7 +53,6 @@ export default function ChatDrawer({
           </div>
         </div>
 
-        {/* Session list */}
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-hide">
           {sessions.length === 0 && (
             <p className="text-xs text-gray-400 text-center py-8">
@@ -65,7 +63,7 @@ export default function ChatDrawer({
             <div
               key={s.id}
               onClick={() => onSelect(s.id)}
-              className={`group flex items-center gap-2.5 px-3 py-3 rounded-xl cursor-pointer transition-colors ${
+              className={`flex items-center gap-2.5 px-3 py-3 rounded-xl cursor-pointer transition-colors ${
                 activeId === s.id
                   ? "bg-green-50 text-green-700"
                   : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"
@@ -78,7 +76,7 @@ export default function ChatDrawer({
                   e.stopPropagation();
                   onDelete(s.id);
                 }}
-                className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg flex items-center justify-center hover:bg-red-100 transition-all shrink-0"
+                className="w-6 h-6 rounded-lg flex items-center justify-center hover:bg-red-100 active:bg-red-100 transition-all shrink-0 opacity-40 hover:opacity-100"
               >
                 <Trash2 className="w-3.5 h-3.5 text-red-400" />
               </button>
