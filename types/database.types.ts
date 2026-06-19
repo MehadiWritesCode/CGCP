@@ -1423,8 +1423,10 @@ export type Database = {
       };
       nearby_hospitals: {
         Args: {
+          emergency_only?: boolean;
           page_limit?: number;
           page_offset?: number;
+          search_term?: string;
           user_lat: number;
           user_lng: number;
         };
