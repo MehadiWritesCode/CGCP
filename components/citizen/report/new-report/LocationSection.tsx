@@ -10,6 +10,7 @@ import { useLocationDropdowns } from "@/components/citizen/hooks/useLocationDrop
 import { Section } from "./ui/Section";
 import { Field } from "./ui/Field";
 import { Select } from "./ui/Select";
+import { SearchableSelect } from "./ui/SearchableSelect";
 import type { ProfileData } from "@/lib/queries/citizen/profile";
 import type { ReportFormData } from "@/lib/schemas/citizen/reportSchema";
 
@@ -28,6 +29,7 @@ export function LocationSection({
   const {
     register,
     setValue,
+    watch,
     formState: { errors },
   } = useFormContext<ReportFormData>();
 
@@ -77,6 +79,24 @@ export function LocationSection({
       { timeout: 10000 },
     );
   }
+
+  const districtOptions = filteredDistricts.map((d) => ({
+    value: d.bn_name,
+    label: d.bn_name,
+    labelEn: d.name,
+  }));
+
+  const upazilaOptions = filteredUpazilas.map((u) => ({
+    value: u.bn_name,
+    label: u.bn_name,
+    labelEn: u.name,
+  }));
+
+  const unionOptions = filteredUnions.map((u) => ({
+    value: u.bn_name,
+    label: u.bn_name,
+    labelEn: u.name,
+  }));
 
   return (
     <Section
@@ -136,41 +156,27 @@ export function LocationSection({
       </Field>
 
       <Field label="জেলা" required error={errors.district?.message}>
-        <Select
-          placeholder={
-            filteredDistricts.length === 0
-              ? "আগে বিভাগ নির্বাচন করুন"
-              : "জেলা নির্বাচন করুন"
+        <SearchableSelect
+          options={districtOptions}
+          value={watch("district")}
+          onChange={(val) =>
+            setValue("district", val, { shouldValidate: true })
           }
+          placeholder="জেলা নির্বাচন করুন"
           disabled={filteredDistricts.length === 0}
           error={!!errors.district}
-          {...register("district")}
-        >
-          {filteredDistricts.map((d) => (
-            <option key={d.id} value={d.bn_name}>
-              {d.bn_name}
-            </option>
-          ))}
-        </Select>
+        />
       </Field>
 
       <Field label="উপজেলা" required error={errors.upazila?.message}>
-        <Select
-          placeholder={
-            filteredUpazilas.length === 0
-              ? "আগে জেলা নির্বাচন করুন"
-              : "উপজেলা নির্বাচন করুন"
-          }
+        <SearchableSelect
+          options={upazilaOptions}
+          value={watch("upazila")}
+          onChange={(val) => setValue("upazila", val, { shouldValidate: true })}
+          placeholder="উপজেলা নির্বাচন করুন"
           disabled={filteredUpazilas.length === 0}
           error={!!errors.upazila}
-          {...register("upazila")}
-        >
-          {filteredUpazilas.map((u) => (
-            <option key={u.id} value={u.bn_name}>
-              {u.bn_name}
-            </option>
-          ))}
-        </Select>
+        />
       </Field>
 
       <Field
@@ -178,27 +184,21 @@ export function LocationSection({
         required
         error={errors.union_or_ward?.message}
       >
-        <Select
-          placeholder={
-            filteredUnions.length === 0
-              ? "আগে উপজেলা নির্বাচন করুন"
-              : "ইউনিয়ন / ওয়ার্ড নির্বাচন করুন"
+        <SearchableSelect
+          options={unionOptions}
+          value={watch("union_or_ward")}
+          onChange={(val) =>
+            setValue("union_or_ward", val, { shouldValidate: true })
           }
+          placeholder="ইউনিয়ন / ওয়ার্ড নির্বাচন করুন"
           disabled={filteredUnions.length === 0}
           error={!!errors.union_or_ward}
-          {...register("union_or_ward")}
-        >
-          {filteredUnions.map((u) => (
-            <option key={u.id} value={u.bn_name}>
-              {u.bn_name}
-            </option>
-          ))}
-        </Select>
+        />
       </Field>
 
       <Field label="বিস্তারিত ঠিকানা" required error={errors.address?.message}>
         <Input
-          placeholder="রাস্তা, বাড়ি নম্বর বা নিকটবর্তী স্থানের নাম"
+          placeholder="রাস্তা বা নিকটবর্তী স্থান"
           className={`h-11 rounded-xl border transition-all focus-visible:ring-green-500
             ${errors.address ? "border-red-300 bg-red-50" : "border-gray-200"}
           `}

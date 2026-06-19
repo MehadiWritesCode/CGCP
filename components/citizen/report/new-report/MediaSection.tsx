@@ -113,9 +113,6 @@ export function MediaSection({ files, onChange }: MediaSectionProps) {
           <p className="text-[13px] font-medium text-gray-600">
             ছবি বা ভিডিও যোগ করুন
           </p>
-          <p className="text-[11px] text-gray-400">
-            সর্বোচ্চ ৫টি • প্রতিটি ২০ MB পর্যন্ত
-          </p>
         </button>
       )}
 

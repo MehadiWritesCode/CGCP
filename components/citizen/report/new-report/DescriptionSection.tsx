@@ -30,7 +30,7 @@ export function DescriptionSection() {
         error={errors.description?.message}
       >
         <textarea
-          placeholder="সমস্যাটি বিস্তারিত বর্ণনা করুন — কখন হয়েছে, কতটা মারাত্মক, কী ক্ষতি হচ্ছে (কমপক্ষে ২০ অক্ষর)"
+          placeholder="সমস্যাটি বিস্তারিত বর্ণনা করুন..."
           className={`w-full min-h-28 px-3 py-2.5 text-sm rounded-xl border transition-all resize-none
             focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent
             ${errors.description ? "border-red-300 bg-red-50 focus:ring-red-400" : "border-gray-200"}
