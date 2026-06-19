@@ -1,11 +1,9 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 import { z } from "zod";
-import { verifyTurnstile } from "@/lib/turnstile";
+import { guardTurnstile, signInWithGoogle } from "../auth.shared";
 
-// ── Schema ────────────────────────────────────────────────────────────────────
 const registerSchema = z
   .object({
     full_name: z.string().min(2, "নাম কমপক্ষে ২ অক্ষরের হতে হবে").max(100),
@@ -21,7 +19,6 @@ const registerSchema = z
     path: ["confirm_password"],
   });
 
-// ── Types ─────────────────────────────────────────────────────────────────────
 export type RegisterActionResult = {
   error?: string;
   fieldError?: {
@@ -33,19 +30,13 @@ export type RegisterActionResult = {
   };
 };
 
-// ── Register Action ───────────────────────────────────────────────────────────
 export async function registerWithEmail(
   formData: FormData,
 ): Promise<RegisterActionResult | never> {
-  // ── Turnstile Captcha Verify ──
-  const turnstileToken = formData.get("cf-turnstile-response") as string | null;
-  const isHuman = await verifyTurnstile(turnstileToken);
+  // Turnstile check via shared guard
+  const captchaError = await guardTurnstile(formData);
+  if (captchaError) return captchaError;
 
-  if (!isHuman) {
-    return { error: "ক্যাপচা যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।" };
-  }
-
-  // ── Validation ──
   const raw = {
     full_name: formData.get("full_name"),
     email: formData.get("email"),
@@ -55,7 +46,6 @@ export async function registerWithEmail(
   };
 
   const parsed = registerSchema.safeParse(raw);
-
   if (!parsed.success) {
     const fieldErrors = parsed.error.flatten().fieldErrors;
     return {
@@ -69,9 +59,7 @@ export async function registerWithEmail(
     };
   }
 
-  // ── Supabase Auth ──
   const supabase = await createClient();
-
   const { error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
@@ -93,20 +81,5 @@ export async function registerWithEmail(
   return {};
 }
 
-// ── Google Register ───────────────────────────────────────────────────────────
-export async function registerWithGoogle(): Promise<
-  RegisterActionResult | never
-> {
-  const supabase = await createClient();
-
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`,
-    },
-  });
-
-  if (error) return { error: error.message };
-  if (data.url) redirect(data.url);
-  return { error: "Google নিবন্ধন শুরু করা যায়নি" };
-}
+// Delegate to shared implementation
+export { signInWithGoogle as registerWithGoogle };
