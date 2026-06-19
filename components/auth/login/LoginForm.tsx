@@ -7,6 +7,7 @@ import { useForm, type SubmitHandler, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { Turnstile } from "@marsidev/react-turnstile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +20,10 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [serverBlocked, setServerBlocked] = useState(false);
   const [serverRemaining, setServerRemaining] = useState<number | null>(null);
+  const [clientAttempts, setClientAttempts] = useState(0);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  // Incrementing this key forces Turnstile to remount (reset)
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   const {
     register,
@@ -30,9 +35,12 @@ export function LoginForm() {
     defaultValues: { rememberMe: false },
   });
 
-  // Client-side attempt tracking
-  const [clientAttempts, setClientAttempts] = useState(0);
   const isBlocked = serverBlocked || clientAttempts >= 5;
+
+  const resetCaptcha = () => {
+    setCaptchaKey((k) => k + 1);
+    setCaptchaToken(null);
+  };
 
   const onSubmit: SubmitHandler<LoginFormData> = async (data) => {
     if (isBlocked) {
@@ -42,20 +50,27 @@ export function LoginForm() {
       return;
     }
 
+    // Guard: captcha must be solved before submitting
+    if (!captchaToken) {
+      toast.error("ক্যাপচা সম্পন্ন করুন");
+      return;
+    }
+
     setLoading(true);
 
     const fd = new globalThis.FormData();
     fd.append("email", data.email);
     fd.append("password", data.password);
     if (data.rememberMe) fd.append("rememberMe", "on");
+    // Append turnstile token so the server action can verify it
+    fd.append("cf-turnstile-response", captchaToken);
 
     const result = await loginWithEmail(fd);
 
     if (result?.blocked) {
       setServerBlocked(true);
-      toast.error("অনেকবার ভুল চেষ্টা", {
-        description: result.error,
-      });
+      toast.error("অনেকবার ভুল চেষ্টা", { description: result.error });
+      resetCaptcha();
     } else if (result?.fieldError) {
       setClientAttempts((p) => p + 1);
       if (result.fieldError.email) {
@@ -70,8 +85,11 @@ export function LoginForm() {
       if (result.remaining !== undefined) {
         setServerRemaining(result.remaining);
       }
+      // Reset captcha after every failed attempt
+      resetCaptcha();
     } else if (result?.error) {
       toast.error("লগইন ব্যর্থ হয়েছে", { description: result.error });
+      resetCaptcha();
     }
 
     setLoading(false);
@@ -84,7 +102,7 @@ export function LoginForm() {
 
   return (
     <div className="space-y-5">
-      {/* Rate limit banners */}
+      {/* Warning banner: show when attempts are getting close to limit */}
       {!isBlocked && clientAttempts >= 3 && (
         <div
           className="rounded-lg bg-yellow-50 border border-yellow-200 px-3 py-2.5 text-xs text-yellow-700"
@@ -94,6 +112,8 @@ export function LoginForm() {
           যাবে।
         </div>
       )}
+
+      {/* Blocked banner */}
       {isBlocked && (
         <div
           className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-xs text-red-700"
@@ -119,7 +139,7 @@ export function LoginForm() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        {/* Email */}
+        {/* Email field */}
         <div className="space-y-1.5">
           <Label htmlFor="email" className="text-sm text-gray-700">
             ইমেইল
@@ -142,14 +162,14 @@ export function LoginForm() {
           )}
         </div>
 
-        {/* Password */}
+        {/* Password field */}
         <PasswordField
           register={register}
           errors={errors}
           disabled={loading || isBlocked}
         />
 
-        {/* Remember Me */}
+        {/* Remember me checkbox */}
         <div className="flex items-center gap-2">
           <input
             id="rememberMe"
@@ -166,10 +186,26 @@ export function LoginForm() {
           </Label>
         </div>
 
+        {/* Turnstile widget — key change triggers remount/reset */}
+        {!isBlocked && (
+          <Turnstile
+            key={captchaKey}
+            siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+            onSuccess={(token) => setCaptchaToken(token)}
+            onExpire={() => setCaptchaToken(null)}
+            onError={() => {
+              setCaptchaToken(null);
+              toast.error("ক্যাপচা লোড ব্যর্থ হয়েছে। পেজ রিফ্রেশ করুন।");
+            }}
+            options={{ language: "auto" }}
+          />
+        )}
+
+        {/* Disabled until captcha is solved or account is blocked */}
         <Button
           type="submit"
           className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-medium"
-          disabled={loading || isBlocked}
+          disabled={loading || isBlocked || !captchaToken}
           aria-busy={loading}
         >
           {loading ? (

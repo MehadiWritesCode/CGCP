@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { Turnstile } from "@marsidev/react-turnstile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +37,9 @@ export function RegisterForm() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  // Incrementing this key forces Turnstile to remount (reset)
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   const {
     register,
@@ -44,24 +48,41 @@ export function RegisterForm() {
     formState: { errors },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
+  const resetCaptcha = () => {
+    setCaptchaKey((k) => k + 1);
+    setCaptchaToken(null);
+  };
+
   const onSubmit: SubmitHandler<FormData> = async (data) => {
+    // Guard: captcha must be solved before submitting
+    if (!captchaToken) {
+      toast.error("ক্যাপচা সম্পন্ন করুন");
+      return;
+    }
+
     setLoading(true);
+
     const fd = new globalThis.FormData();
     fd.append("full_name", data.full_name);
     fd.append("email", data.email);
     fd.append("phone", data.phone);
     fd.append("password", data.password);
     fd.append("confirm_password", data.confirm_password);
+    // Append turnstile token so the server action can verify it
+    fd.append("cf-turnstile-response", captchaToken);
 
     const result = await registerWithEmail(fd);
 
     if (result?.fieldError) {
+      // Map server-side field errors back into react-hook-form
       Object.entries(result.fieldError).forEach(([key, msg]) => {
         if (msg)
           setError(key as keyof FormData, { type: "server", message: msg });
       });
+      resetCaptcha();
     } else if (result?.error) {
       toast.error("নিবন্ধন ব্যর্থ হয়েছে", { description: result.error });
+      resetCaptcha();
     } else {
       setSubmitted(true);
     }
@@ -80,6 +101,7 @@ export function RegisterForm() {
     }
   };
 
+  // Show success screen after successful registration
   if (submitted) {
     return (
       <div className="text-center space-y-3 py-4">
@@ -97,6 +119,7 @@ export function RegisterForm() {
 
   return (
     <div className="space-y-5">
+      {/* Google OAuth button */}
       <Button
         type="button"
         variant="outline"
@@ -129,6 +152,7 @@ export function RegisterForm() {
         Google দিয়ে নিবন্ধন করুন
       </Button>
 
+      {/* Divider */}
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
           <span className="w-full border-t border-gray-200" />
@@ -191,10 +215,24 @@ export function RegisterForm() {
           </div>
         ))}
 
+        {/* Turnstile widget — key change triggers remount/reset */}
+        <Turnstile
+          key={captchaKey}
+          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+          onSuccess={(token) => setCaptchaToken(token)}
+          onExpire={() => setCaptchaToken(null)}
+          onError={() => {
+            setCaptchaToken(null);
+            toast.error("ক্যাপচা লোড ব্যর্থ হয়েছে। পেজ রিফ্রেশ করুন।");
+          }}
+          options={{ language: "auto" }}
+        />
+
+        {/* Disabled until captcha is solved */}
         <Button
           type="submit"
           className="w-full h-11 bg-green-600 hover:bg-green-700 text-white font-medium"
-          disabled={loading}
+          disabled={loading || !captchaToken}
         >
           {loading ? (
             <span className="flex items-center gap-2">

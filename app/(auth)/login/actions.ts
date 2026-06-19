@@ -1,4 +1,3 @@
-// app/(auth)/login/actions.ts
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
@@ -7,8 +6,9 @@ import { loginSchema } from "@/lib/schemas/auth/login";
 import { headers } from "next/headers";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
+import { verifyTurnstile } from "@/lib/turnstile";
 
-// ── Upstash Rate Limiter  ─────────────────────────────────────────
+// ── Upstash Rate Limiter ──────────────────────────────────────────────────────
 const ratelimit = new Ratelimit({
   redis: Redis.fromEnv(),
   limiter: Ratelimit.slidingWindow(5, "15 m"),
@@ -79,6 +79,15 @@ async function getUserDashboardPath(userId: string): Promise<string> {
 export async function loginWithEmail(
   formData: FormData,
 ): Promise<LoginActionResult | never> {
+  // ── Turnstile Captcha Verify ──
+  const turnstileToken = formData.get("cf-turnstile-response") as string | null;
+  const isHuman = await verifyTurnstile(turnstileToken);
+
+  if (!isHuman) {
+    return { error: "ক্যাপচা যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।" };
+  }
+
+  // ── Rate Limiting ──
   const ip = await getClientIP();
   const { success, remaining } = await ratelimit.limit(ip);
 
@@ -90,7 +99,7 @@ export async function loginWithEmail(
     };
   }
 
-  // Server-side validation
+  // ── Server-side Validation ──
   const raw = {
     email: formData.get("email"),
     password: formData.get("password"),
@@ -110,6 +119,7 @@ export async function loginWithEmail(
     };
   }
 
+  // ── Supabase Auth ──
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signInWithPassword({
@@ -134,6 +144,7 @@ export async function loginWithEmail(
   redirect("/dashboard");
 }
 
+// ── Google Login ──────────────────────────────────────────────────────────────
 export async function loginWithGoogle(): Promise<LoginActionResult | never> {
   const supabase = await createClient();
 
@@ -149,6 +160,7 @@ export async function loginWithGoogle(): Promise<LoginActionResult | never> {
   return { error: "Google লগইন শুরু করা যায়নি" };
 }
 
+// ── Logout ────────────────────────────────────────────────────────────────────
 export async function logout(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();

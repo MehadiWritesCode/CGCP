@@ -1,10 +1,11 @@
-// app/(auth)/register/actions.ts
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { verifyTurnstile } from "@/lib/turnstile";
 
+// ── Schema ────────────────────────────────────────────────────────────────────
 const registerSchema = z
   .object({
     full_name: z.string().min(2, "নাম কমপক্ষে ২ অক্ষরের হতে হবে").max(100),
@@ -20,6 +21,7 @@ const registerSchema = z
     path: ["confirm_password"],
   });
 
+// ── Types ─────────────────────────────────────────────────────────────────────
 export type RegisterActionResult = {
   error?: string;
   fieldError?: {
@@ -31,9 +33,19 @@ export type RegisterActionResult = {
   };
 };
 
+// ── Register Action ───────────────────────────────────────────────────────────
 export async function registerWithEmail(
   formData: FormData,
 ): Promise<RegisterActionResult | never> {
+  // ── Turnstile Captcha Verify ──
+  const turnstileToken = formData.get("cf-turnstile-response") as string | null;
+  const isHuman = await verifyTurnstile(turnstileToken);
+
+  if (!isHuman) {
+    return { error: "ক্যাপচা যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।" };
+  }
+
+  // ── Validation ──
   const raw = {
     full_name: formData.get("full_name"),
     email: formData.get("email"),
@@ -57,6 +69,7 @@ export async function registerWithEmail(
     };
   }
 
+  // ── Supabase Auth ──
   const supabase = await createClient();
 
   const { error } = await supabase.auth.signUp({
@@ -80,6 +93,7 @@ export async function registerWithEmail(
   return {};
 }
 
+// ── Google Register ───────────────────────────────────────────────────────────
 export async function registerWithGoogle(): Promise<
   RegisterActionResult | never
 > {
