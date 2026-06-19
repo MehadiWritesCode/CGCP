@@ -52,7 +52,7 @@ export async function getHospitalsPage(
         page_limit: PAGE_SIZE,
         page_offset: from,
         emergency_only: params.emergencyOnly ?? false,
-        search_term: params.search?.trim() || null,
+        search_term: params.search?.trim() ?? undefined,
       });
 
       if (error) {
