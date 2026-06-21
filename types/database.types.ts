@@ -59,6 +59,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      bazar_dor: {
+        Row: {
+          avg_price: number | null;
+          category: string;
+          id: number;
+          item_name: string;
+          max_price: number | null;
+          min_price: number | null;
+          price_date: string | null;
+          price_type: string | null;
+          source: string | null;
+          unit: string;
+          wholesale_max_price: number | null;
+          wholesale_min_price: number | null;
+          wholesale_unit: string | null;
+        };
+        Insert: {
+          avg_price?: number | null;
+          category: string;
+          id?: never;
+          item_name: string;
+          max_price?: number | null;
+          min_price?: number | null;
+          price_date?: string | null;
+          price_type?: string | null;
+          source?: string | null;
+          unit: string;
+          wholesale_max_price?: number | null;
+          wholesale_min_price?: number | null;
+          wholesale_unit?: string | null;
+        };
+        Update: {
+          avg_price?: number | null;
+          category?: string;
+          id?: never;
+          item_name?: string;
+          max_price?: number | null;
+          min_price?: number | null;
+          price_date?: string | null;
+          price_type?: string | null;
+          source?: string | null;
+          unit?: string;
+          wholesale_max_price?: number | null;
+          wholesale_min_price?: number | null;
+          wholesale_unit?: string | null;
+        };
+        Relationships: [];
+      };
       chat_sessions: {
         Row: {
           created_at: string;
