@@ -1,4 +1,9 @@
-import { WeatherData, HourlyItem, DailyItem } from "../types/types";
+import {
+  WeatherData,
+  HourlyItem,
+  DailyItem,
+  AirQualityData,
+} from "../types/types";
 import { getBanglaCondition } from "./helpers";
 
 const KEY = process.env.NEXT_PUBLIC_OPENWEATHER_API_KEY;
@@ -15,7 +20,6 @@ interface OWMForecastItem {
 
 // ── Current weather ─────────────────────────────────────────────────────
 
-/** Fetches current weather for the given coordinates and returns a WeatherData object */
 export async function fetchCurrent(
   lat: number,
   lon: number,
@@ -49,7 +53,6 @@ export async function fetchCurrent(
 
 // ── Forecast (hourly + 5-day daily) ────────────────────────────────────
 
-/** Fetches the 5-day/3-hour forecast and extracts hourly and daily summaries */
 export async function fetchForecast(
   lat: number,
   lon: number,
@@ -60,7 +63,6 @@ export async function fetchForecast(
   if (!res.ok) return { hourly: [], daily: [] };
   const d = await res.json();
 
-  // Next 8 slots (~24 hours) for the hourly strip
   const hourly: HourlyItem[] = (d.list as OWMForecastItem[])
     .slice(0, 8)
     .map((item) => ({
@@ -72,7 +74,6 @@ export async function fetchForecast(
       rain: item.rain?.["3h"] ?? 0,
     }));
 
-  // Group by calendar day; pick the slot closest to noon as the representative
   const dayMap: Record<string, DailyItem> = {};
   for (const item of d.list as OWMForecastItem[]) {
     const key = new Date(item.dt * 1000).toLocaleDateString("en-US");
@@ -93,6 +94,24 @@ export async function fetchForecast(
     }
   }
 
-  // Skip today (index 0) and return the next 5 days
   return { hourly, daily: Object.values(dayMap).slice(1, 6) };
+}
+
+// ── Air Quality ─────────────────────────────────────────────────────────
+
+/** Fetches AQI data — returns null on failure so weather remains unaffected */
+export async function fetchAirQuality(
+  lat: number,
+  lon: number,
+): Promise<AirQualityData | null> {
+  try {
+    const res = await fetch(
+      `https://api.openweathermap.org/data/2.5/air_pollution?lat=${lat}&lon=${lon}&appid=${KEY}`,
+    );
+    if (!res.ok) return null;
+    const d = await res.json();
+    return d.list[0] as AirQualityData;
+  } catch {
+    return null;
+  }
 }

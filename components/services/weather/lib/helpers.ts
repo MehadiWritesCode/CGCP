@@ -125,3 +125,26 @@ export function getRainMessage(pop: number, code: number): RainInfo {
 
   return { msg: "আজ বৃষ্টির সম্ভাবনা নেই। আবহাওয়া পরিষ্কার।", level: "safe" };
 }
+
+// ── US AQI calculator (EPA formula) ────────────────────────────────────
+
+export function calcUSAQI(pm25: number): number {
+  const bp: [number, number, number, number][] = [
+    [0, 12, 0, 50],
+    [12.1, 35.4, 51, 100],
+    [35.5, 55.4, 101, 150],
+    [55.5, 150.4, 151, 200],
+    [150.5, 250.4, 201, 300],
+    [250.5, 350.4, 301, 400],
+    [350.5, 500, 401, 500],
+  ];
+
+  for (const [cLow, cHigh, iLow, iHigh] of bp) {
+    if (pm25 >= cLow && pm25 <= cHigh) {
+      return Math.round(
+        ((iHigh - iLow) / (cHigh - cLow)) * (pm25 - cLow) + iLow,
+      );
+    }
+  }
+  return 500; // off-scale high
+}

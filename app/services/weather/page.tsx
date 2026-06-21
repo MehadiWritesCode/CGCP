@@ -16,6 +16,7 @@ import { DISTRICTS } from "@/components/services/weather/lib/districts";
 import {
   fetchCurrent,
   fetchForecast,
+  fetchAirQuality,
 } from "@/components/services/weather/lib/api";
 import {
   getRainMessage,
@@ -25,12 +26,14 @@ import {
   WeatherData,
   HourlyItem,
   DailyItem,
+  AirQualityData,
 } from "@/components/services/weather/types/types";
 import { RainAlert } from "@/components/services/weather/RainAlert";
 import { CurrentWeatherCard } from "@/components/services/weather/CurrentWeatherCrad";
 import { HourlyForecast } from "@/components/services/weather/HourlyForecast";
 import { DailyForecast } from "@/components/services/weather/DailyForeCast";
 import { QuickServices } from "@/components/services/weather/QuickServices";
+import { AirQualityCard } from "@/components/services/weather/AirQualityCard";
 
 // ── WeatherPage ─────────────────────────────────────────────────────────
 
@@ -38,6 +41,7 @@ export default function WeatherPage() {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [hourly, setHourly] = useState<HourlyItem[]>([]);
   const [daily, setDaily] = useState<DailyItem[]>([]);
+  const [aq, setAq] = useState<AirQualityData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -52,11 +56,8 @@ export default function WeatherPage() {
 
   const filtered = DISTRICTS.filter((d) => {
     const q = normalise(query);
-    if (!q) return true; // empty query → show all
-    return (
-      d.name.includes(query.trim()) || // Bengali match (exact substring)
-      normalise(d.en).includes(q) // English match (case-insensitive)
-    );
+    if (!q) return true;
+    return d.name.includes(query.trim()) || normalise(d.en).includes(q);
   }).slice(0, 10);
 
   // ── Data loading ──────────────────────────────────────────────────────
@@ -65,13 +66,15 @@ export default function WeatherPage() {
     setLoading(true);
     setError("");
     try {
-      const [w, f] = await Promise.all([
+      const [w, f, airData] = await Promise.all([
         fetchCurrent(lat, lon, name),
         fetchForecast(lat, lon),
+        fetchAirQuality(lat, lon),
       ]);
       setWeather(w);
       setHourly(f.hourly);
       setDaily(f.daily);
+      setAq(airData);
       const now = new Date();
       setLastUpdated(
         `${toBN(now.getHours())}:${toBN(String(now.getMinutes()).padStart(2, "0"))}`,
@@ -88,7 +91,7 @@ export default function WeatherPage() {
   // ── District picker ───────────────────────────────────────────────────
 
   function pick(d: (typeof DISTRICTS)[0]) {
-    setQuery(d.name); // always display Bengali name after selection
+    setQuery(d.name);
     setShowDrop(false);
     load(d.lat, d.lon, d.name);
   }
@@ -256,13 +259,16 @@ export default function WeatherPage() {
             {/* 2. Current conditions card */}
             <CurrentWeatherCard weather={weather} lastUpdated={lastUpdated} />
 
-            {/* 3. Hourly forecast strip (next 24 h) */}
+            {/* 3. Air quality card */}
+            {aq && <AirQualityCard aq={aq} />}
+
+            {/* 4. Hourly forecast strip (next 24 h) */}
             <HourlyForecast hourly={hourly} />
 
-            {/* 4. 5-day daily forecast */}
+            {/* 5. 5-day daily forecast */}
             <DailyForecast daily={daily} />
 
-            {/* 5. Quick-service shortcuts */}
+            {/* 6. Quick-service shortcuts */}
             <QuickServices />
 
             {/* Attribution */}

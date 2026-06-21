@@ -43,3 +43,21 @@ export interface RainInfo {
   msg: string;
   level: RainLevel;
 }
+
+// ── Air Quality types ───────────────────────────────────────────────────
+
+export type AQILevel = 1 | 2 | 3 | 4 | 5;
+
+export interface AirQualityData {
+  main: { aqi: AQILevel };
+  components: {
+    co: number;
+    no: number;
+    no2: number;
+    o3: number;
+    so2: number;
+    pm2_5: number;
+    pm10: number;
+    nh3: number;
+  };
+}
