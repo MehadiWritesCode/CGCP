@@ -63,6 +63,7 @@ export type Database = {
         Row: {
           avg_price: number | null;
           category: string;
+          district: string | null;
           id: number;
           item_name: string;
           max_price: number | null;
@@ -78,6 +79,7 @@ export type Database = {
         Insert: {
           avg_price?: number | null;
           category: string;
+          district?: string | null;
           id?: never;
           item_name: string;
           max_price?: number | null;
@@ -93,6 +95,7 @@ export type Database = {
         Update: {
           avg_price?: number | null;
           category?: string;
+          district?: string | null;
           id?: never;
           item_name?: string;
           max_price?: number | null;

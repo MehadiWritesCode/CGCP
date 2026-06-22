@@ -2,6 +2,7 @@
 
 import { Plus, Trash2, MessageSquare, Bot } from "lucide-react";
 import type { ChatSession } from "./ChatInterface";
+import Image from "next/image";
 
 interface Props {
   sessions: ChatSession[];
@@ -23,8 +24,14 @@ export default function DesktopSidebar({
       {/* Top */}
       <div className="flex items-center justify-between px-4 py-4 border-b border-gray-100">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center">
-            <Bot className="w-4 h-4 text-green-600" />
+          <div className="w-7 h-7 rounded-md overflow-hidden shrink-0">
+            <Image
+              src="/logo.png"
+              alt="CGCP Logo"
+              width={28}
+              height={28}
+              className="w-full h-full object-cover"
+            />
           </div>
           <span className="text-sm font-semibold text-gray-800">CGCP AI</span>
         </div>

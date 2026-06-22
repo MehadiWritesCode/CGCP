@@ -2,15 +2,24 @@ import Link from "next/link";
 import {
   Hospital,
   Phone,
-  ClipboardList,
   Bot,
   ChevronRight,
   ArrowRight,
   CloudRain,
+  ShoppingCart,
 } from "lucide-react";
 import { Map } from "lucide-react";
 
 const publicServices = [
+  {
+    icon: ShoppingCart,
+    label: "বাজার দর",
+    sub: "নিত্যপ্রয়োজনীয় পণ্যের মূল্য তালিকা",
+    href: "/bazar-dor",
+    color: "text-amber-600",
+    bg: "bg-amber-50",
+    border: "hover:border-amber-200",
+  },
   {
     icon: CloudRain,
     label: "আবহাওয়া",
@@ -19,6 +28,15 @@ const publicServices = [
     color: "text-blue-600",
     bg: "bg-blue-50",
     border: "hover:border-blue-200",
+  },
+  {
+    icon: Hospital,
+    label: "হাসপাতাল খুঁজুন",
+    sub: "কাছের হাসপাতাল ও ক্লিনিক",
+    href: "/services/hospitals",
+    color: "text-green-600",
+    bg: "bg-green-50",
+    border: "hover:border-green-200",
   },
   {
     icon: Phone,
@@ -37,15 +55,6 @@ const publicServices = [
     color: "text-purple-600",
     bg: "bg-purple-50",
     border: "hover:border-purple-200",
-  },
-  {
-    icon: Hospital,
-    label: "হাসপাতাল খুঁজুন",
-    sub: "কাছের হাসপাতাল ও ক্লিনিক",
-    href: "/services/hospitals",
-    color: "text-green-600",
-    bg: "bg-green-50",
-    border: "hover:border-green-200",
   },
 ];
 

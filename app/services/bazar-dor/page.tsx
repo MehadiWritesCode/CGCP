@@ -1,0 +1,45 @@
+import { createClient } from "@/lib/supabase/server";
+import DistrictPriceMap from "@/components/services/DistrictMap";
+
+export const metadata = {
+  title: "পণ্যমূল্য বিশ্লেষণ | CGCP",
+  description:
+    "বাংলাদেশের নিত্যপ্রয়োজনীয় পণ্যের মূল্য তুলনা করুন এবং সরবরাহ সংকট চিহ্নিত করুন।",
+};
+
+export const revalidate = 300;
+
+type DistrictItem = {
+  id: number;
+  item_name: string;
+  category: string;
+  unit: string;
+  avg_price: number | null;
+  min_price: number | null;
+  max_price: number | null;
+  price_type: string | null;
+  price_date: string | null;
+  district: string | null;
+};
+
+export default async function DistrictMapPage() {
+  const supabase = await createClient();
+
+  const { data: items, error } = await supabase
+    .from("bazar_dor")
+    .select(
+      "id, item_name, category, unit, avg_price, min_price, max_price, price_type, price_date, district",
+    )
+    .order("item_name");
+
+  if (error) {
+    console.error("Supabase error:", error);
+    return <DistrictPriceMap liveItems={[]} />;
+  }
+
+  const filtered = (items ?? []).filter(
+    (r) => r.avg_price !== null || r.min_price !== null || r.max_price !== null,
+  );
+
+  return <DistrictPriceMap liveItems={filtered as DistrictItem[]} />;
+}

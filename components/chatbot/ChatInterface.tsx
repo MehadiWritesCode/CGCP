@@ -70,7 +70,6 @@ export default function ChatInterface() {
     setHydrated(true);
   }, []);
 
-  // sessions বদলালে save
   useEffect(() => {
     if (!hydrated) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
