@@ -20,14 +20,11 @@ export type DepartmentDetail = DepartmentRow & {
   staff: StaffMember[];
 };
 
-// Assign modal এর জন্য available citizen
 export type AvailableCitizen = StaffMember;
 
-// Update type সরাসরি DB থেকে
 type UpdateDepartmentData =
   Database["public"]["Tables"]["departments"]["Update"];
 
-// শুধু এটাই নতুন লেখা দরকার
 interface ApiResponse {
   success: boolean;
   message: string;

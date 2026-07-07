@@ -40,7 +40,7 @@ export async function getNearbyReports(params: {
     const { data: allReports, error } = await supabase
       .from("reports")
       .select("id, title, description, latitude, longitude, created_at")
-      // ✅ Fix 1: reports টেবিলে category নেই, আছে sub_category
+
       .eq("sub_category", params.category)
       .eq("status", "ai_verified")
       .gt(
@@ -52,7 +52,6 @@ export async function getNearbyReports(params: {
 
     return allReports
       .filter((r) => {
-        // ✅ Fix 2: latitude/longitude null হতে পারে, null গুলো skip করো
         if (r.latitude == null || r.longitude == null) return false;
         const dist = calculateDistance(
           params.latitude,
@@ -112,7 +111,6 @@ export async function checkDuplicateWithAI(params: {
     const { data: allReports } = await supabase
       .from("reports")
       .select("id, title, description, latitude, longitude, created_at")
-      // ✅ Fix 1 (same): sub_category ব্যবহার করো
       .eq("sub_category", params.category)
       .eq("status", "ai_verified")
       .neq("id", params.reportId)
@@ -124,7 +122,6 @@ export async function checkDuplicateWithAI(params: {
     if (!allReports || allReports.length === 0) return defaultResult;
 
     const nearbyReports = allReports.filter((r) => {
-      // ✅ Fix 2 (same): null check
       if (r.latitude == null || r.longitude == null) return false;
       const dist = calculateDistance(
         params.latitude,
