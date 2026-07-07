@@ -15,7 +15,7 @@ const publicServices = [
     icon: ShoppingCart,
     label: "বাজার দর",
     sub: "নিত্যপ্রয়োজনীয় পণ্যের মূল্য তালিকা",
-    href: "/bazar-dor",
+    href: "/services/bazar-dor",
     color: "text-amber-600",
     bg: "bg-amber-50",
     border: "hover:border-amber-200",
