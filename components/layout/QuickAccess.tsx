@@ -5,10 +5,8 @@ import {
   Bot,
   ChevronRight,
   ArrowRight,
-  CloudRain,
   ShoppingCart,
 } from "lucide-react";
-import { Map } from "lucide-react";
 
 const publicServices = [
   {
@@ -19,15 +17,6 @@ const publicServices = [
     color: "text-amber-600",
     bg: "bg-amber-50",
     border: "hover:border-amber-200",
-  },
-  {
-    icon: CloudRain,
-    label: "আবহাওয়া",
-    sub: "লাইভ আবহাওয়া ও বৃষ্টির পূর্বাভাস",
-    href: "/services/weather",
-    color: "text-blue-600",
-    bg: "bg-blue-50",
-    border: "hover:border-blue-200",
   },
   {
     icon: Hospital,
@@ -46,15 +35,6 @@ const publicServices = [
     color: "text-red-600",
     bg: "bg-red-50",
     border: "hover:border-red-200",
-  },
-  {
-    icon: Map,
-    label: "লাইভ ম্যাপ",
-    sub: "রিপোর্ট, হাসপাতাল, থানা",
-    href: "/map",
-    color: "text-purple-600",
-    bg: "bg-purple-50",
-    border: "hover:border-purple-200",
   },
 ];
 

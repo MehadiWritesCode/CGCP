@@ -1,5 +1,49 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { Topbar } from "@/components/citizen/Topbar";
 import { ComplaintsClient } from "@/components/citizen/services/ComplaintsClient";
 
-export default function ComplaintsPage() {
-  return <ComplaintsClient />;
+export default async function ComplaintsPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const [profileRes, deptRes, complaintRes, reportRes] = await Promise.all([
+    supabase.from("profiles").select("full_name").eq("id", user.id).single(),
+    supabase
+      .from("departments")
+      .select("id, name, type")
+      .eq("is_active", true)
+      .order("name"),
+    supabase
+      .from("complaints")
+      .select("*")
+      .eq("citizen_id", user.id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("reports")
+      .select("id, title")
+      .eq("citizen_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+
+  return (
+    <div
+      className="flex flex-col min-h-screen bg-gray-50"
+      style={{ paddingBottom: "calc(56px + 1.25rem)" }}
+    >
+      <Topbar title="অভিযোগ" userName={profileRes.data?.full_name ?? ""} />
+
+      <main className="flex-1 py-4 max-w-4xl w-full mx-auto space-y-3 px-4 md:px-6">
+        <ComplaintsClient
+          departments={deptRes.data ?? []}
+          initialComplaints={complaintRes.data ?? []}
+          reports={reportRes.data ?? []}
+        />
+      </main>
+    </div>
+  );
 }

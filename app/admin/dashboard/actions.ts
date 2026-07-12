@@ -6,7 +6,6 @@ import { Database } from "@/types/database.types";
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 type DepartmentRow = Database["public"]["Tables"]["departments"]["Row"];
 
-// DashboardStats type
 interface DashboardStats {
   totalReports: number;
   totalUsers: number;
@@ -31,20 +30,27 @@ interface DashboardStats {
     description: string;
     timestamp: string;
   }>;
+  // ── complaints stats ──
+  totalComplaints: number;
+  complaintsByStatus: {
+    submitted: number;
+    under_review: number;
+    resolved: number;
+    rejected: number;
+  };
+  pendingComplaintsCount: number;
 }
 
 export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
   const supabase = await createClient();
 
   try {
-    // Get current user (verify admin)
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
     if (!user) return null;
 
-    // Verify user is admin
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
@@ -53,17 +59,20 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
 
     if (profile?.role !== "admin") return null;
 
-    // Fetch all needed data
-    const [{ data: allReports }, { data: allUsers }, { data: allDepartments }] =
-      await Promise.all([
-        supabase
-          .from("reports")
-          .select("id, status, created_at, resolved_at, assigned_dept_id"),
-        supabase.from("profiles").select("id, role"),
-        supabase.from("departments").select("id, name, type"),
-      ]);
+    const [
+      { data: allReports },
+      { data: allUsers },
+      { data: allDepartments },
+      { data: allComplaints },
+    ] = await Promise.all([
+      supabase
+        .from("reports")
+        .select("id, status, created_at, resolved_at, assigned_dept_id"),
+      supabase.from("profiles").select("id, role"),
+      supabase.from("departments").select("id, name, type"),
+      supabase.from("complaints").select("id, status, created_at"),
+    ]);
 
-    // Calculate stats
     const totalReports = allReports?.length || 0;
     const totalUsers = allUsers?.length || 0;
     const totalDepartments = allDepartments?.length || 0;
@@ -72,7 +81,6 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
         (u: Pick<ProfileRow, "id" | "role">) => u.role === "citizen",
       ).length || 0;
 
-    // Reports by status
     const reportsByStatus = {
       pending: allReports?.filter((r) => r.status === "pending").length || 0,
       assigned: allReports?.filter((r) => r.status === "assigned").length || 0,
@@ -83,7 +91,6 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
         allReports?.filter((r) => r.status === "ai_rejected").length || 0,
     };
 
-    // Reports by department
     const deptMap = new Map(
       (allDepartments as Pick<DepartmentRow, "id" | "name" | "type">[])?.map(
         (d) => [d.id, d.name],
@@ -107,13 +114,11 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
       }),
     );
 
-    // Resolution rate
     const resolutionRate =
       totalReports > 0
         ? Math.round((reportsByStatus.resolved / totalReports) * 100)
         : 0;
 
-    // Average resolution time (in hours)
     let avgResolutionTime: number | null = null;
     const resolvedReports =
       allReports?.filter(
@@ -132,13 +137,27 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
       );
     }
 
-    // Recent activities (last 10 reports)
     const recentActivities = (allReports || []).slice(0, 10).map((r) => ({
       id: r.id,
       type: "report",
       description: "Report created",
       timestamp: r.created_at,
     }));
+
+    // ── Complaints stats ──
+    const totalComplaints = allComplaints?.length || 0;
+    const complaintsByStatus = {
+      submitted:
+        allComplaints?.filter((c) => c.status === "submitted").length || 0,
+      under_review:
+        allComplaints?.filter((c) => c.status === "under_review").length || 0,
+      resolved:
+        allComplaints?.filter((c) => c.status === "resolved").length || 0,
+      rejected:
+        allComplaints?.filter((c) => c.status === "rejected").length || 0,
+    };
+    const pendingComplaintsCount =
+      complaintsByStatus.submitted + complaintsByStatus.under_review;
 
     return {
       totalReports,
@@ -150,6 +169,9 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
       resolutionRate,
       avgResolutionTime,
       recentActivities,
+      totalComplaints,
+      complaintsByStatus,
+      pendingComplaintsCount,
     };
   } catch (error) {
     console.error("Error fetching admin dashboard stats:", error);

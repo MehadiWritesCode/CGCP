@@ -8,6 +8,7 @@ import {
   Clock,
   AlertCircle,
 } from "lucide-react";
+import Link from "next/link";
 
 const statusColors: Record<string, string> = {
   pending: "bg-gray-100 text-gray-800",
@@ -251,7 +252,7 @@ export default async function AdminDashboard() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <a
+            <Link
               href="/admin/departments"
               className="p-4 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors text-center"
             >
@@ -259,8 +260,8 @@ export default async function AdminDashboard() {
               <p className="text-sm font-medium text-gray-900">
                 বিভাগ পরিচালনা
               </p>
-            </a>
-            <a
+            </Link>
+            <Link
               href="/admin/users"
               className="p-4 bg-green-50 hover:bg-green-100 rounded-lg transition-colors text-center"
             >
@@ -268,7 +269,7 @@ export default async function AdminDashboard() {
               <p className="text-sm font-medium text-gray-900">
                 ব্যবহারকারী পরিচালনা
               </p>
-            </a>
+            </Link>
             <a
               href="/admin/reports"
               className="p-4 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors text-center"
