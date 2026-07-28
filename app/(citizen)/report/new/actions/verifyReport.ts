@@ -183,7 +183,6 @@ async function verifyImageWithGemini(
   imageUrl: string,
   category: string,
 ): Promise<ImageVerifyResult> {
-  // Default result if anything goes wrong — we pass the image to avoid blocking real reports
   const defaultPass: ImageVerifyResult = {
     isReal: true,
     isRelevant: true,
@@ -194,13 +193,15 @@ async function verifyImageWithGemini(
   };
 
   try {
-    // Download the image from Supabase storage
     const res = await fetch(imageUrl);
-    if (!res.ok) throw new Error(`Image fetch failed: ${res.status}`);
+    if (!res.ok) {
+      console.error(
+        `[Gemini] Image fetch failed: ${res.status} ${res.statusText} for ${imageUrl}`,
+      );
+      throw new Error(`Image fetch failed: ${res.status}`);
+    }
 
     const buffer = await res.arrayBuffer();
-
-    // Convert image bytes to base64 so we can send it to Gemini
     const base64 = Buffer.from(buffer).toString("base64");
     const mimeType = (res.headers.get("content-type") ?? "image/jpeg") as
       | "image/jpeg"
@@ -208,14 +209,11 @@ async function verifyImageWithGemini(
       | "image/webp"
       | "image/gif";
 
-    // Run metadata analysis first before sending to Gemini
     const metadata = await analyzeImageMetadata(buffer);
     console.log("Metadata analysis result:", metadata);
 
-    // Use Gemini 2.0 Flash for fast and accurate image analysis
     const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
-    // Send image + detailed forensics prompt to Gemini
     const result = await model.generateContent([
       { inlineData: { mimeType, data: base64 } },
       {
@@ -264,14 +262,29 @@ manipulationScore scale: 0 = definitely real, 100 = definitely fake/manipulated`
       },
     ]);
 
-    // Clean up Gemini response and parse JSON
-    const text = result.response
-      .text()
-      .replace(/```json|```/g, "")
-      .trim();
+    // Safety block can return empty candidates — check before calling .text()
+    const candidates = result.response.candidates;
+    if (!candidates || candidates.length === 0) {
+      console.error(
+        "[Gemini] No candidates returned — likely safety block",
+        result.response.promptFeedback,
+      );
+      return {
+        isReal: false,
+        isRelevant: false,
+        isAppropriate: false,
+        confidence: 40,
+        reason: "Image could not be verified (content blocked or unreadable)",
+        flags: ["verification_failed"],
+      };
+    }
+
+    const rawText = result.response.text();
+    console.log("[Gemini] Raw response:", rawText);
+
+    const text = rawText.replace(/```json|```/g, "").trim();
     const parsed = JSON.parse(text);
 
-    // Merge Gemini flags with metadata flags (remove duplicates)
     const allFlags = [
       ...new Set([
         ...(Array.isArray(parsed.flags) ? (parsed.flags as string[]) : []),
@@ -281,13 +294,11 @@ manipulationScore scale: 0 = definitely real, 100 = definitely fake/manipulated`
 
     const manipulationScore = Number(parsed.manipulationScore) || 0;
 
-    // Image is real only if Gemini says so AND manipulation score is low AND metadata looks clean
     const isReal =
       Boolean(parsed.isReal) &&
       manipulationScore < 60 &&
       !metadata.suspiciousMetadata;
 
-    // Lower confidence if metadata is suspicious or manipulation score is high
     let confidence = Number(parsed.confidence) || 70;
     if (metadata.suspiciousMetadata) confidence = Math.min(confidence, 50);
     if (manipulationScore > 40) confidence = Math.min(confidence, 45);
@@ -297,7 +308,6 @@ manipulationScore scale: 0 = definitely real, 100 = definitely fake/manipulated`
       isRelevant: Boolean(parsed.isRelevant),
       isAppropriate: Boolean(parsed.isAppropriate),
       confidence,
-      // Add manipulation score to the reason if it is high
       reason:
         manipulationScore > 60
           ? `Possible manipulation detected (score: ${manipulationScore}). ${String(parsed.reason)}`
@@ -305,9 +315,18 @@ manipulationScore scale: 0 = definitely real, 100 = definitely fake/manipulated`
       flags: allFlags,
     };
   } catch (e) {
-    // Log error but return default pass so real reports are not accidentally blocked
-    console.error("Gemini image verify error:", e);
-    return defaultPass;
+    console.error(
+      "[Gemini] Image verify error:",
+      e instanceof Error ? e.message : e,
+    );
+    return {
+      isReal: false,
+      isRelevant: false,
+      isAppropriate: false,
+      confidence: 30,
+      reason: `Verification failed, needs manual review: ${e instanceof Error ? e.message : "unknown error"}`,
+      flags: ["verification_error"],
+    };
   }
 }
 
