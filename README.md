@@ -112,7 +112,7 @@ CGCP enables citizens to report local issues directly to authorities with full t
 ### Installation
 
 ```bash
-git clone https://github.com/yourusername/cgcp.git
+git clone https://github.com/MehadiWritesCode/cgcp
 cd cgcp
 npm install
 ```
