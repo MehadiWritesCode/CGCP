@@ -18,8 +18,15 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="bn" className={`${hind.variable} h-full`}>
-      <body className="min-h-full flex flex-col font-[var(--font-hind)] antialiased">
+    <html
+      lang="bn"
+      className={`${hind.variable} h-full`}
+      suppressHydrationWarning
+    >
+      <body
+        className="min-h-full flex flex-col font-[var(--font-hind)] antialiased"
+        suppressHydrationWarning
+      >
         {children}
         <Toaster richColors position="top-right" />
       </body>
