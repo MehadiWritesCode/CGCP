@@ -35,13 +35,6 @@ CGCP enables citizens to report local issues directly to authorities with full t
 - Anonymous reporting option
 - Emergency report flagging
 
-### 🗺️ Map & Location
-
-- Interactive map powered by **Leaflet.js**
-- View nearby reports on map
-- Safe route suggestion
-- Geolocation-based report submission
-- Hospital & emergency service locator
 
 ### 🤖 AI Chatbot
 
