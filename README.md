@@ -1,9 +1,12 @@
 # CGCP — Citizen-Government Connect Platform
 
-## License
-
+## 📄 License
+ 
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+ 
 Copyright © 2026 **Md. Mehadi Hasan**.
-This project is licensed under [CC BY-NC-SA 4.0](https://github.com/MehadiWritesCode/cgcp/blob/main/LICENSE).
+ 
+This project is licensed under the [GNU General Public License v3.0](./LICENSE).
 
 ---
 
