@@ -1,9 +1,12 @@
 # CGCP — Citizen-Government Connect Platform
 
-## License
-
+## 📄 License
+ 
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+ 
 Copyright © 2026 **Md. Mehadi Hasan**.
-This project is licensed under [CC BY-NC-SA 4.0](https://github.com/MehadiWritesCode/cgcp/blob/main/LICENSE).
+ 
+This project is licensed under the [GNU General Public License v3.0](./LICENSE).
 
 ---
 
@@ -32,13 +35,6 @@ CGCP enables citizens to report local issues directly to authorities with full t
 - Anonymous reporting option
 - Emergency report flagging
 
-### 🗺️ Map & Location
-
-- Interactive map powered by **Leaflet.js**
-- View nearby reports on map
-- Safe route suggestion
-- Geolocation-based report submission
-- Hospital & emergency service locator
 
 ### 🤖 AI Chatbot
 
