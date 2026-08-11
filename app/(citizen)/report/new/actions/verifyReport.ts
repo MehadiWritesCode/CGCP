@@ -212,7 +212,7 @@ async function verifyImageWithGemini(
     const metadata = await analyzeImageMetadata(buffer);
     console.log("Metadata analysis result:", metadata);
 
-    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-3.6-flash" });
 
     const result = await model.generateContent([
       { inlineData: { mimeType, data: base64 } },
