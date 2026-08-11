@@ -36,6 +36,7 @@ export async function registerWithEmail(
   // Turnstile check via shared guard
   const captchaError = await guardTurnstile(formData);
   if (captchaError) return captchaError;
+  console.log("Turnstile result:", captchaError);
 
   const raw = {
     full_name: formData.get("full_name"),
@@ -48,6 +49,7 @@ export async function registerWithEmail(
   const parsed = registerSchema.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors = parsed.error.flatten().fieldErrors;
+    console.log("Zod validation failed:", fieldErrors);
     return {
       fieldError: {
         full_name: fieldErrors.full_name?.[0],
@@ -77,7 +79,7 @@ export async function registerWithEmail(
     }
     return { error: error.message };
   }
-
+  console.log("signUp success");
   return {};
 }
 

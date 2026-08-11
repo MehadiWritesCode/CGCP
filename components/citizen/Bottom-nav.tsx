@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
@@ -16,7 +17,16 @@ import {
   LogOut,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const items = [
   { label: "হোম", href: "/dashboard", icon: LayoutDashboard },
@@ -67,62 +77,117 @@ function NavItem({
 export function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
+    setLoggingOut(true);
     const supabase = createClient();
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      console.error("Logout error:", error.message);
+      setLoggingOut(false);
+      return;
+    }
+
     router.push("/login");
+    router.refresh();
   }
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-100 pb-safe">
-      <div
-        className="flex items-center px-2 py-1.5 overflow-x-auto gap-1"
-        style={{
-          msOverflowStyle: "none",
-          scrollbarWidth: "none",
-          WebkitOverflowScrolling: "touch",
-        }}
-      >
-        {items.map((item) => {
-          const active =
-            pathname === item.href || pathname.startsWith(item.href + "/");
-          return (
-            <div
-              key={item.href}
-              className="flex justify-center shrink-0"
-              style={{ flex: "0 0 calc(20% - 4px)" }}
-            >
-              <NavItem item={item} active={active} />
-            </div>
-          );
-        })}
-
-        {/* Logout — separate button, not a nav link */}
+    <>
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-100 pb-safe">
         <div
-          className="flex justify-center shrink-0"
-          style={{ flex: "0 0 calc(20% - 4px)" }}
+          className="flex items-center px-2 py-1.5 overflow-x-auto gap-1"
+          style={{
+            msOverflowStyle: "none",
+            scrollbarWidth: "none",
+            WebkitOverflowScrolling: "touch",
+          }}
         >
-          <button
-            onClick={handleLogout}
-            className="flex flex-col items-center gap-1 py-1 px-1 rounded-xl transition-all duration-150 active:scale-90 bg-transparent"
-            style={{ minWidth: 56 }}
-          >
-            <LogOut className="w-5 h-5 text-gray-400" />
-            <span className="text-[11px] leading-tight text-gray-400 whitespace-nowrap">
-              লগআউট
-            </span>
-          </button>
-        </div>
-      </div>
+          {items.map((item) => {
+            const active =
+              pathname === item.href || pathname.startsWith(item.href + "/");
+            return (
+              <div
+                key={item.href}
+                className="flex justify-center shrink-0"
+                style={{ flex: "0 0 calc(20% - 4px)" }}
+              >
+                <NavItem item={item} active={active} />
+              </div>
+            );
+          })}
 
-      {/* Right fade hint */}
-      <div
-        className="pointer-events-none absolute right-0 top-0 bottom-0 w-8"
-        style={{
-          background: "linear-gradient(to left, white 30%, transparent)",
-        }}
-      />
-    </nav>
+          {/* Logout — separate button, not a nav link */}
+          <div
+            className="flex justify-center shrink-0"
+            style={{ flex: "0 0 calc(20% - 4px)" }}
+          >
+            <button
+              onClick={() => setShowLogoutConfirm(true)}
+              className="flex flex-col items-center gap-1 py-1 px-1 rounded-xl transition-all duration-150 active:scale-90 bg-transparent"
+              style={{ minWidth: 56 }}
+            >
+              <LogOut className="w-5 h-5 text-gray-400" />
+              <span className="text-[11px] leading-tight text-gray-400 whitespace-nowrap">
+                লগআউট
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Right fade hint */}
+        <div
+          className="pointer-events-none absolute right-0 top-0 bottom-0 w-8"
+          style={{
+            background: "linear-gradient(to left, white 30%, transparent)",
+          }}
+        />
+      </nav>
+
+      <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
+        <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-[340px] sm:max-w-sm bg-white p-0 gap-0 overflow-hidden rounded-2xl border-0 shadow-2xl">
+          <div className="px-6 pt-6 pb-2">
+            <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mb-4">
+              <LogOut className="w-5 h-5 text-red-600" strokeWidth={2} />
+            </div>
+            <AlertDialogHeader className="items-start text-left space-y-1.5">
+              <AlertDialogTitle className="text-lg font-semibold text-gray-900">
+                আপনি কি লগআউট করতে চান?
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-sm text-gray-500 leading-relaxed">
+                লগআউট করলে আপনাকে আবার লগইন করতে হবে।
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+          </div>
+
+          <AlertDialogFooter className="flex-row gap-3 px-6 py-5 mt-2 mb-0 border-t border-gray-100 bg-gray-50/50 sm:justify-end">
+            {" "}
+            <AlertDialogCancel
+              disabled={loggingOut}
+              className="flex-1 sm:flex-none mt-0 border-gray-200 text-gray-700 font-medium hover:bg-gray-100 hover:text-gray-900"
+            >
+              বাতিল
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="flex-1 sm:flex-none bg-red-600 hover:bg-red-700 font-medium text-white shadow-sm"
+            >
+              {loggingOut ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  লগআউট হচ্ছে...
+                </span>
+              ) : (
+                "লগআউট"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

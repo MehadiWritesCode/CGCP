@@ -103,7 +103,7 @@ export default function Navbar() {
           <div className="max-w-7xl mx-auto px-4 py-3 space-y-1">
             <Link href="/chatbot" onClick={closeMenu}>
               <button
-                className="w-full border-1 border-gray-600 flex items-center justify-centerclear
+                className="w-full border-1 border-gray-600 flex items-center justify-center
                gap-3 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
               >
                 <Bot className="w-4 h-4 text-green-600" />
