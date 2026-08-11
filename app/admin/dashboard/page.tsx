@@ -7,6 +7,7 @@ import {
   TrendingUp,
   Clock,
   AlertCircle,
+  MessageSquareWarning,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -251,7 +252,7 @@ export default async function AdminDashboard() {
           <CardTitle>দ্রুত সংযোগ</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             <Link
               href="/admin/departments"
               className="p-4 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors text-center"
@@ -277,6 +278,15 @@ export default async function AdminDashboard() {
               <FileText className="w-6 h-6 mx-auto mb-2 text-purple-600" />
               <p className="text-sm font-medium text-gray-900">সব রিপোর্ট</p>
             </a>
+            <Link
+              href="/admin/complaints"
+              className="p-4 bg-red-50 hover:bg-red-100 rounded-lg transition-colors text-center"
+            >
+              <MessageSquareWarning className="w-6 h-6 mx-auto mb-2 text-red-600" />
+              <p className="text-sm font-medium text-gray-900">
+                অভিযোগ ব্যবস্থাপনা
+              </p>
+            </Link>
             <a
               href="/admin/analytics"
               className="p-4 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors text-center"
