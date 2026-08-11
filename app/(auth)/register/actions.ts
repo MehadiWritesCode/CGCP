@@ -2,7 +2,25 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
+import disposableDomains from "disposable-email-domains";
 import { guardTurnstile, signInWithGoogle } from "../auth.shared";
+
+const WHITELISTED_DOMAINS = new Set([
+  "gmail.com",
+  "yahoo.com",
+  "outlook.com",
+  "hotmail.com",
+  "icloud.com",
+]);
+
+const disposableSet = new Set(disposableDomains);
+
+function isDisposableEmail(email: string): boolean {
+  const domain = email.split("@")[1]?.toLowerCase().trim();
+  if (!domain) return false;
+  if (WHITELISTED_DOMAINS.has(domain)) return false;
+  return disposableSet.has(domain);
+}
 
 const registerSchema = z
   .object({
@@ -36,7 +54,6 @@ export async function registerWithEmail(
   // Turnstile check via shared guard
   const captchaError = await guardTurnstile(formData);
   if (captchaError) return captchaError;
-  console.log("Turnstile result:", captchaError);
 
   const raw = {
     full_name: formData.get("full_name"),
@@ -49,7 +66,6 @@ export async function registerWithEmail(
   const parsed = registerSchema.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors = parsed.error.flatten().fieldErrors;
-    console.log("Zod validation failed:", fieldErrors);
     return {
       fieldError: {
         full_name: fieldErrors.full_name?.[0],
@@ -58,6 +74,13 @@ export async function registerWithEmail(
         password: fieldErrors.password?.[0],
         confirm_password: fieldErrors.confirm_password?.[0],
       },
+    };
+  }
+
+  // Disposable email চেক
+  if (isDisposableEmail(parsed.data.email)) {
+    return {
+      fieldError: { email: "অস্থায়ী বা ডিসপোজেবল ইমেইল ব্যবহার করা যাবে না" },
     };
   }
 
@@ -74,12 +97,13 @@ export async function registerWithEmail(
   });
 
   if (error) {
+    console.error("Supabase signUp error:", error.message, error.status);
     if (error.message.includes("already registered")) {
       return { fieldError: { email: "এই ইমেইলে আগেই অ্যাকাউন্ট আছে" } };
     }
     return { error: error.message };
   }
-  console.log("signUp success");
+
   return {};
 }
 
