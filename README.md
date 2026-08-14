@@ -1,11 +1,11 @@
 # CGCP — Citizen-Government Connect Platform
 
 ## 📄 License
- 
+
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
- 
+
 Copyright © 2026 **Md. Mehadi Hasan**.
- 
+
 This project is licensed under the [GNU General Public License v3.0](./LICENSE).
 
 ---
@@ -22,6 +22,43 @@ CGCP enables citizens to report local issues directly to authorities with full t
 
 ---
 
+# CGCP — Documentation Index
+
+Each file below explains one flow: what it does, how the code works, and things worth knowing (security notes, quirks, inconsistencies found while reading the code). Written to be read alongside the actual source files, not as a replacement for them.
+
+## Auth (`Z_DOCS/auth/`)
+
+- **LOGIN.md** — email/password + Google login, rate limiting, role-based dashboard redirect
+- **REGISTER.md** — signup, disposable email blocking, email verification
+- **RESET_PASSWORD.md** — forgot/reset password flow + shared OAuth callback route
+
+## Citizen (`Z_DOCS/citizen/`)
+
+- **NEWREPORT.md** — the core feature: report submission + full AI verification pipeline (category detection, text/image verification, duplicate detection, auto department assignment)
+- **DASHBOARD.md** — dashboard, report history, report detail (upvotes, reopen, timeline)
+- **PROFILE.md** — mandatory profile completion (NID) + later profile editing
+- **NOTIFICATIONS.md** — in-app notifications, mark-all-read
+- **SERVICES.md** — complaints against departments, market price watch, emergency contacts, hospital finder
+
+## Admin (`Z_DOCS/admin/`)
+
+- **ADMIN.md** — dashboard stats, reports, complaints, department CRUD + staffing, user management, analytics. Includes a note on where role-checking actually happens (middleware, not the layout).
+
+## Department (`Z_DOCS/department/`)
+
+- **DEPARTMENT.md** — how department staff (police/urban_local/fire_service/health/education) receive and manage reports assigned to them, update statuses, manage their team
+
+## Platform-wide (`Z_DOCS/`)
+
+- **PROXY.md** — the middleware: auth gating, role-based route protection, redirect logic for every request
+- **CHATBOT.md** — AI chatbot with legal RAG (Groq + pgvector)
+- **PUBLIC_STATS.md** — public no-auth statistics dashboard
+- **MAP.md** — ⚠️ documents that this feature is currently just a placeholder page, despite `leaflet` being in `package.json`
+
+## Not yet documented
+
+Some smaller/UI-only pieces weren't given their own doc since they don't carry independent flow logic worth a separate file (e.g. individual UI components, the `types/database.types.ts` generated types, `lib/schemas/` validation schemas — these are referenced inside the docs above where relevant instead).
+
 ## ✨ Key Features
 
 ### 👤 Citizen
@@ -34,7 +71,6 @@ CGCP enables citizens to report local issues directly to authorities with full t
 - Upvote community reports
 - Anonymous reporting option
 - Emergency report flagging
-
 
 ### 🤖 AI Chatbot
 
