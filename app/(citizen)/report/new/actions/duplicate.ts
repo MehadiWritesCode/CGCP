@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import Groq from "groq-sdk";
+import { extractJson } from "@/lib/groq-json";
 
 // Typed shape of AI comparison result from Groq
 interface AIComparison {
@@ -177,22 +178,31 @@ Respond ONLY in strict JSON, no extra text:
 }`;
 
     const response = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       messages: [{ role: "user", content: prompt }],
       max_tokens: 600,
       temperature: 0.1,
+      // Keep GPT-OSS's internal reasoning out of message.content so it
+      // doesn't break JSON parsing
+      include_reasoning: false,
     });
 
     const rawText = response.choices[0]?.message?.content ?? "";
     console.log("Groq duplicate check response:", rawText);
 
-    const cleaned = rawText.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(cleaned) as {
+    const parsed = extractJson<{
       comparisons: AIComparison[];
       isDuplicate: boolean;
       topMatchId: string;
       topMatchScore: number;
-    };
+    }>(rawText);
+
+    if (!parsed) {
+      console.warn(
+        "[checkDuplicateWithAI] Could not extract JSON from response",
+      );
+      return defaultResult;
+    }
 
     if (parsed.topMatchScore >= 70) {
       return {

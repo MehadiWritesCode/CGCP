@@ -15,7 +15,7 @@ The CGCP chatbot helps citizens get clear, accurate answers about civic topics i
 | Layer             | Technology                        |
 | ----------------- | --------------------------------- |
 | Frontend          | Next.js (App Router)              |
-| AI Model          | Groq — `llama-3.3-70b-versatile`  |
+| AI Model          | Groq — `openai/gpt-oss-120b`      |
 | Vector Search     | Supabase (`pgvector`)             |
 | Embedding Service | Custom HTTP service (self-hosted) |
 | Language          | Bengali (`bn-BD`)                 |

@@ -121,8 +121,14 @@ export default function DepartmentLayout({
             href="/department/dashboard"
             className="flex items-center gap-3"
           >
-            <div className="w-10 h-10 bg-green-600 rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold">C</span>
+            <div className="w-7 h-7 rounded-md overflow-hidden">
+              <Image
+                src="/logo.png"
+                alt="CGCP Logo"
+                width={28}
+                height={28}
+                className="w-full h-full object-cover"
+              />
             </div>
             <div>
               <div className="font-bold text-gray-900">CGCP</div>

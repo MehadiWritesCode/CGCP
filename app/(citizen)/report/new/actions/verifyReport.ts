@@ -7,6 +7,7 @@ import type { TablesUpdate } from "@/types/database.types";
 import * as exifr from "exifr";
 import { checkDuplicateWithAI } from "./duplicate";
 import { detectCategoryAction } from "./detectCategory";
+import { extractJson } from "@/lib/groq-json";
 
 // Define the shape of data we update in the reports table
 type ReportUpdateData = TablesUpdate<"reports"> & {
@@ -80,6 +81,7 @@ interface VerifyParams {
   title: string;
   description: string;
   district: string | null;
+  division: string | null;
   latitude: number;
   longitude: number;
 }
@@ -336,7 +338,7 @@ manipulationScore scale: 0 = definitely real, 100 = definitely fake/manipulated`
 export async function verifyReportAction(params: VerifyParams) {
   console.log("AI verification started for report:", params.reportId);
 
-  const { reportId, title, description, district } = params;
+  const { reportId, title, description, district, division } = params;
 
   try {
     // Create a Supabase server client for DB operations
@@ -367,36 +369,52 @@ Your tasks:
 Respond in strict JSON format only, no extra text:
 {"is_genuine": true, "confidence_score": 85, "verdict": "Report appears to be genuine"}`;
 
-    // Call Groq with low temperature so results are consistent
-    const response = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 150,
-      temperature: 0.1,
-    });
-
-    const text = response.choices[0]?.message?.content ?? "";
-    console.log("Groq raw response:", text);
-
-    // Default text result in case JSON parsing fails
+    // Default text result — used if Groq call fails OR JSON parsing fails,
+    // so a Groq outage/bad key never leaves the report stuck at "pending"
     let aiResult = {
       is_genuine: true,
       confidence_score: 70,
-      verdict: "AI verification complete",
+      verdict: "AI verification complete (fallback — text check unavailable)",
     };
 
     try {
-      // Strip any markdown code fences Groq might add before parsing
-      const cleaned = text.replace(/```json|```/g, "").trim();
-      const parsed = JSON.parse(cleaned);
+      // Call Groq with low temperature so results are consistent
+      const response = await groq.chat.completions.create({
+        model: "openai/gpt-oss-120b",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 150,
+        temperature: 0.1,
+        // Keep GPT-OSS's internal reasoning out of message.content so it
+        // doesn't break JSON parsing
+        include_reasoning: false,
+      });
+
+      const text = response.choices[0]?.message?.content ?? "";
+      console.log("Groq raw response:", text);
+
+      const parsed = extractJson<{
+        is_genuine?: boolean;
+        confidence_score?: number;
+        verdict?: string;
+      }>(text);
+
+      if (!parsed) {
+        throw new Error("Could not extract JSON from Groq response");
+      }
+
       aiResult = {
         is_genuine: Boolean(parsed.is_genuine),
         confidence_score: Number(parsed.confidence_score) || 70,
         verdict: String(parsed.verdict) || "Verification complete",
       };
-    } catch {
-      // Keep default values if JSON parsing fails
-      console.warn("Could not parse Groq JSON, using defaults");
+    } catch (err) {
+      // Groq call itself failed (bad/missing key, rate limit, network) OR
+      // JSON parsing failed — keep default values and continue instead of
+      // letting this bubble up and abort the whole verification flow
+      console.error(
+        "[verifyReport] Groq text verification failed, using fallback:",
+        err instanceof Error ? err.message : err,
+      );
     }
 
     console.log("Text verification result:", aiResult);
@@ -489,14 +507,51 @@ Respond in strict JSON format only, no extra text:
     // ── STEP 3: Find the correct government department for this category ──
     const deptType = categoryToDept[detectedCategory] ?? "urban_local";
 
-    // Look up the active department of the matched type
-    const { data: dept } = await supabase
-      .from("departments")
-      .select("id")
-      .eq("type", deptType)
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle();
+    // Prefer a department that actually covers the report's location.
+    // 1) Try an exact match on district (most specific)
+    // 2) Fall back to a match on division (broader area)
+    // 3) Fall back to any active department of the right type, so a
+    //    report never goes unassigned just because no department row
+    //    has district/division data filled in yet
+    let dept: { id: string } | null = null;
+
+    if (district) {
+      const { data } = await supabase
+        .from("departments")
+        .select("id")
+        .eq("type", deptType)
+        .eq("is_active", true)
+        .eq("district", district)
+        .limit(1)
+        .maybeSingle();
+      dept = data;
+    }
+
+    if (!dept && division) {
+      const { data } = await supabase
+        .from("departments")
+        .select("id")
+        .eq("type", deptType)
+        .eq("is_active", true)
+        .eq("division", division)
+        .limit(1)
+        .maybeSingle();
+      dept = data;
+    }
+
+    if (!dept) {
+      console.warn(
+        `[verifyReport] No department found matching district="${district}" or division="${division}" for type="${deptType}", falling back to any active department of this type`,
+      );
+      const { data } = await supabase
+        .from("departments")
+        .select("id")
+        .eq("type", deptType)
+        .eq("is_active", true)
+        .limit(1)
+        .maybeSingle();
+      dept = data;
+    }
 
     console.log("Matched department:", dept);
 
@@ -551,8 +606,30 @@ Respond in strict JSON format only, no extra text:
 
     return { success: true, result: aiResult };
   } catch (error) {
-    // Catch any unexpected errors so the app does not crash
+    // Catch any unexpected errors so the app does not crash.
+    // Also flag the report for manual admin review instead of leaving it
+    // stuck at "pending" forever with no way for anyone to see it.
     console.error("Unexpected error in AI verification:", error);
+    try {
+      const supabase = await createClient();
+      await supabase
+        .from("reports")
+        .update({
+          status: "ai_rejected",
+          ai_verified: false,
+          ai_confidence_score: 0,
+          ai_verdict: `Verification failed unexpectedly: ${
+            error instanceof Error ? error.message : "unknown error"
+          }. Needs manual review.`,
+          ai_checked_at: new Date().toISOString(),
+        })
+        .eq("id", reportId);
+    } catch (fallbackError) {
+      console.error(
+        "[verifyReport] Failed to flag report for manual review:",
+        fallbackError,
+      );
+    }
     return { success: false };
   }
 }

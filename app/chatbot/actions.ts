@@ -85,10 +85,12 @@ ${lawContext ? `নিচের আইনি তথ্য থেকে উত্
 
   try {
     const response = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       messages: [{ role: "system", content: systemPrompt }, ...messages],
       max_tokens: 1024,
       temperature: 0.7,
+      // Keep GPT-OSS's internal reasoning out of the reply shown to users
+      include_reasoning: false,
     });
 
     return {

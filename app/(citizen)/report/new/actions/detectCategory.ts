@@ -1,6 +1,7 @@
 "use server";
 
 import Groq from "groq-sdk";
+import { extractJson } from "@/lib/groq-json";
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY! });
 
@@ -80,33 +81,39 @@ Report (in Bengali):
 - Title: ${title}
 - Description: ${description}
 
-Allowed categories (choose ONLY from these English names):
-- Crime: murder, robbery, theft, rape, assault, threat, kidnapping, fraud, drug, vandalism, crime_other
-- Urban infrastructure: road_damage, traffic_light, street_light, footpath, bridge_damage, drainage, garbage, public_property, water_supply, gas_supply, urban_other
-- Emergency: fire, flood, accident, building_collapse, gas_leak, emergency_other
-- Health: health_hazard, epidemic, hospital_issue, health_other
-- Environment: air_pollution, water_pollution, noise_pollution, tree_cutting, environment_other
-- Power/electricity: power_outage, power_other
-- Catch-all: other
+Allowed category values — the "category" field in your JSON response must be EXACTLY one of these lowercase_underscore codes, with NO group name and NO prefix attached:
+murder, robbery, theft, rape, assault, threat, kidnapping, fraud, drug, vandalism, crime_other, road_damage, traffic_light, street_light, footpath, bridge_damage, drainage, garbage, public_property, water_supply, gas_supply, urban_other, fire, flood, accident, building_collapse, gas_leak, emergency_other, health_hazard, epidemic, hospital_issue, health_other, air_pollution, water_pollution, noise_pollution, tree_cutting, environment_other, power_outage, power_other, other
 
-⚠️ CRITICAL: category field must be one of the English names above. Do NOT use Bengali translations.
+⚠️ CRITICAL: The "category" value must be exactly one of the codes above, written exactly as shown (e.g. "murder", NOT "Crime: murder" or "Crime/murder"). Never prefix it with a group name.
 
 Pick the MOST SPECIFIC matching category. Use "other" only if nothing fits.
+Keep "reasoning" to a single short sentence (max 15 words) so the response stays short.
 Respond ONLY in valid JSON, no markdown, no extra text:
 {"category": "road_damage", "confidence": 90, "reasoning": "Brief explanation"}`;
 
     const response = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       messages: [{ role: "user", content: prompt }],
-      max_tokens: 150,
+      max_tokens: 300,
       temperature: 0.1,
+      // Keep GPT-OSS's internal reasoning out of message.content so it
+      // doesn't break JSON parsing
+      include_reasoning: false,
     });
 
     const raw = response.choices[0]?.message?.content ?? "";
     console.log("[detectCategory] Groq raw:", raw);
 
-    const cleaned = raw.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(cleaned);
+    const parsed = extractJson<{
+      category?: string;
+      confidence?: number;
+      reasoning?: string;
+    }>(raw);
+
+    if (!parsed) {
+      console.warn("[detectCategory] Could not extract JSON from response");
+      return fallback;
+    }
 
     // Validate response has required fields
     if (typeof parsed.category !== "string") {
@@ -114,12 +121,28 @@ Respond ONLY in valid JSON, no markdown, no extra text:
       return fallback;
     }
 
+    // Normalize in case the model prefixes the value with a group name
+    // (e.g. "Crime: murder" or "Crime/murder" instead of just "murder") —
+    // take the text after the last ":" or "/" and snake_case it
+    const normalizedCategory = parsed.category
+      .split(/[:/]/)
+      .pop()!
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, "_");
+
     // Reject if the model hallucinated a category outside the allowed list
     const category = VALID_CATEGORIES.includes(
-      parsed.category as DetectedCategory,
+      normalizedCategory as DetectedCategory,
     )
-      ? (parsed.category as DetectedCategory)
+      ? (normalizedCategory as DetectedCategory)
       : "other";
+
+    if (category === "other" && normalizedCategory !== "other") {
+      console.warn(
+        `[detectCategory] Unrecognized category "${parsed.category}" (normalized: "${normalizedCategory}"), defaulted to other`,
+      );
+    }
 
     // Validate and clamp confidence to 0-100
     const confidence =
