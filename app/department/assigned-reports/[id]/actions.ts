@@ -194,13 +194,22 @@ export async function updateReportStatus(
         reopened: "পুনরায় খোলা",
       };
 
-      await supabase.from("notifications").insert({
-        user_id: report.citizen_id,
-        title: "আপনার রিপোর্ট আপডেট হয়েছে",
-        body: `আপনার "${report.title}" রিপোর্ট এখন ${statusMap[newStatus]}।`,
-        type: "report_updated",
-        report_id: reportId,
-      });
+      const { error: notifError } = await supabase
+        .from("notifications")
+        .insert({
+          user_id: report.citizen_id,
+          title: "আপনার রিপোর্ট আপডেট হয়েছে",
+          body: `আপনার "${report.title}" রিপোর্ট এখন ${statusMap[newStatus]}।`,
+          type: "report_updated",
+          report_id: reportId,
+        });
+
+      if (notifError) {
+        console.error(
+          "[assigned-reports] Failed to insert citizen notification:",
+          notifError.message,
+        );
+      }
     }
 
     return { success: true, message: "স্থিতি সফলভাবে আপডেট করা হয়েছে" };

@@ -593,15 +593,24 @@ Respond in strict JSON format only, no extra text:
 
     if (report) {
       // Send an in-app notification — approved or rejected
-      await supabase.from("notifications").insert({
-        user_id: report.citizen_id,
-        type: aiResult.is_genuine ? "report_verified" : "report_updated",
-        title: aiResult.is_genuine
-          ? "Report Verified ✅"
-          : "Report Rejected ❌",
-        body: aiResult.verdict,
-        report_id: reportId,
-      });
+      const { error: notifError } = await supabase
+        .from("notifications")
+        .insert({
+          user_id: report.citizen_id,
+          type: aiResult.is_genuine ? "report_verified" : "report_updated",
+          title: aiResult.is_genuine
+            ? "Report Verified ✅"
+            : "Report Rejected ❌",
+          body: aiResult.verdict,
+          report_id: reportId,
+        });
+
+      if (notifError) {
+        console.error(
+          "[verifyReport] Failed to insert citizen notification:",
+          notifError.message,
+        );
+      }
     }
 
     return { success: true, result: aiResult };

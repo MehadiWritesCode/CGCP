@@ -245,13 +245,22 @@ export async function updateReportStatus(
         reopened: "পুনরায় খোলা",
       };
 
-      await supabase.from("notifications").insert({
-        user_id: reportData.citizen_id,
-        title: notificationTitle,
-        body: `আপনার "${reportData.title}" রিপোর্ট এখন ${statusMap[newStatus]}।`,
-        type: "report_updated",
-        report_id: reportId,
-      });
+      const { error: notifError } = await supabase
+        .from("notifications")
+        .insert({
+          user_id: reportData.citizen_id,
+          title: notificationTitle,
+          body: `আপনার "${reportData.title}" রিপোর্ট এখন ${statusMap[newStatus]}।`,
+          type: "report_updated",
+          report_id: reportId,
+        });
+
+      if (notifError) {
+        console.error(
+          "[department/dashboard] Failed to insert citizen notification:",
+          notifError.message,
+        );
+      }
     }
 
     return { success: true, message: "স্থিতি সফলভাবে আপডেট করা হয়েছে" };
