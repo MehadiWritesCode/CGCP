@@ -16,6 +16,7 @@ import {
   FileWarning,
   User,
   LogOut,
+  MessagesSquare,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -34,6 +35,11 @@ const navItems = [
   { label: "রিপোর্ট করুন", href: "/report/new", icon: FilePlus },
   { label: "আমার রিপোর্ট", href: "/report/history", icon: FileText },
   { label: "AI চ্যাটবট", href: "/chatbot", icon: MessageSquare },
+  {
+    label: "চ্যাট",
+    href: "/chat",
+    icon: MessagesSquare,
+  },
   { label: "বিজ্ঞপ্তি", href: "/notifications", icon: Bell },
   { label: "হাসপাতাল", href: "/services/hospitals", icon: Hospital },
   { label: "জরুরি সেবা", href: "/services/emergency", icon: Phone },

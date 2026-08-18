@@ -1,0 +1,198 @@
+"use client";
+
+import { useEffect, useState, useCallback, useRef } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { getConversationHistory, markMessagesRead } from "@/lib/chat/actions";
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderRole: string;
+  senderName: string;
+  content: string | null;
+  mediaUrl: string | null;
+  mediaType: string | null;
+  reportId: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+interface TypingUser {
+  userId: string;
+  isTyping: boolean;
+}
+
+/**
+ * Subscribes to realtime chat_messages + chat_typing_status for a single
+ * conversation. Also loads initial history and marks incoming messages read.
+ *
+ * currentUserId is needed so we can tell whose typing status to ignore
+ * (we don't show our own typing indicator back to ourselves).
+ */
+export function useChatMessages(
+  conversationId: string | null,
+  currentUserId: string | null,
+) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const supabase = createClient();
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  // Load initial history whenever the conversation changes
+  useEffect(() => {
+    if (!conversationId) {
+      setMessages([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+
+    getConversationHistory(conversationId).then((history) => {
+      if (!cancelled) {
+        setMessages(history);
+        setLoading(false);
+        // Mark anything from the other side as read on open
+        markMessagesRead(conversationId);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId]);
+
+  // Realtime subscription
+  useEffect(() => {
+    if (!conversationId) return;
+
+    // Clean up any previous channel before subscribing to a new one
+    if (channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+      channelRef.current = null;
+    }
+
+    const channel = supabase
+      .channel(`chat:${conversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "chat_messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            id: string;
+            conversation_id: string;
+            sender_id: string;
+            sender_role: string;
+            content: string | null;
+            media_url: string | null;
+            media_type: string | null;
+            report_id: string | null;
+            is_read: boolean;
+            created_at: string;
+          };
+
+          setMessages((prev) => {
+            // Avoid duplicates (e.g. optimistic insert + realtime echo)
+            if (prev.some((m) => m.id === row.id)) return prev;
+            return [
+              ...prev,
+              {
+                id: row.id,
+                conversationId: row.conversation_id,
+                senderId: row.sender_id,
+                senderRole: row.sender_role,
+                senderName: "", // filled in by caller if needed, or refetch
+                content: row.content,
+                mediaUrl: row.media_url,
+                mediaType: row.media_type,
+                reportId: row.report_id,
+                isRead: row.is_read,
+                createdAt: row.created_at,
+              },
+            ];
+          });
+
+          // If the message came from the other participant, mark it read
+          // immediately since the conversation is open right now
+          if (row.sender_id !== currentUserId) {
+            markMessagesRead(conversationId);
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "chat_messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const row = payload.new as { id: string; is_read: boolean };
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === row.id ? { ...m, isRead: row.is_read } : m,
+            ),
+          );
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "chat_typing_status",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            user_id: string;
+            is_typing: boolean;
+          } | null;
+          if (!row || row.user_id === currentUserId) return;
+
+          setTypingUsers((prev) => {
+            const others = prev.filter((t) => t.userId !== row.user_id);
+            return [
+              ...others,
+              { userId: row.user_id, isTyping: row.is_typing },
+            ];
+          });
+        },
+      )
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      supabase.removeChannel(channel);
+      channelRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId, currentUserId]);
+
+  const isAnyoneTyping = typingUsers.some((t) => t.isTyping);
+
+  // Optimistic append, used by ChatInput right after a successful send
+  const appendOptimisticMessage = useCallback((msg: ChatMessage) => {
+    setMessages((prev) => {
+      if (prev.some((m) => m.id === msg.id)) return prev;
+      return [...prev, msg];
+    });
+  }, []);
+
+  return {
+    messages,
+    loading,
+    isAnyoneTyping,
+    appendOptimisticMessage,
+  };
+}

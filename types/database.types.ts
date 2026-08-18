@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5";
+    PostgrestVersion: "14.15";
   };
   public: {
     Tables: {
@@ -56,6 +56,36 @@ export type Database = {
           resolved_reports?: number | null;
           snapshot_date?: string;
           total_reports?: number | null;
+        };
+        Relationships: [];
+      };
+      analyzed_posts: {
+        Row: {
+          clickbait_score: number | null;
+          created_at: string | null;
+          id: string;
+          is_harmful: boolean | null;
+          post_text: string | null;
+          session_id: string;
+          user_id: string;
+        };
+        Insert: {
+          clickbait_score?: number | null;
+          created_at?: string | null;
+          id: string;
+          is_harmful?: boolean | null;
+          post_text?: string | null;
+          session_id: string;
+          user_id: string;
+        };
+        Update: {
+          clickbait_score?: number | null;
+          created_at?: string | null;
+          id?: string;
+          is_harmful?: boolean | null;
+          post_text?: string | null;
+          session_id?: string;
+          user_id?: string;
         };
         Relationships: [];
       };
@@ -110,6 +140,127 @@ export type Database = {
         };
         Relationships: [];
       };
+      chat_conversations: {
+        Row: {
+          citizen_id: string;
+          created_at: string;
+          department_id: string;
+          id: string;
+          last_message_at: string | null;
+        };
+        Insert: {
+          citizen_id: string;
+          created_at?: string;
+          department_id: string;
+          id?: string;
+          last_message_at?: string | null;
+        };
+        Update: {
+          citizen_id?: string;
+          created_at?: string;
+          department_id?: string;
+          id?: string;
+          last_message_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chat_conversations_citizen_id_fkey";
+            columns: ["citizen_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chat_conversations_citizen_id_fkey";
+            columns: ["citizen_id"];
+            isOneToOne: false;
+            referencedRelation: "v_public_profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chat_conversations_department_id_fkey";
+            columns: ["department_id"];
+            isOneToOne: false;
+            referencedRelation: "departments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      chat_messages: {
+        Row: {
+          content: string | null;
+          conversation_id: string;
+          created_at: string;
+          id: string;
+          is_read: boolean;
+          media_type: string | null;
+          media_url: string | null;
+          report_id: string | null;
+          sender_id: string;
+          sender_role: string;
+        };
+        Insert: {
+          content?: string | null;
+          conversation_id: string;
+          created_at?: string;
+          id?: string;
+          is_read?: boolean;
+          media_type?: string | null;
+          media_url?: string | null;
+          report_id?: string | null;
+          sender_id: string;
+          sender_role: string;
+        };
+        Update: {
+          content?: string | null;
+          conversation_id?: string;
+          created_at?: string;
+          id?: string;
+          is_read?: boolean;
+          media_type?: string | null;
+          media_url?: string | null;
+          report_id?: string | null;
+          sender_id?: string;
+          sender_role?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "chat_conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chat_messages_report_id_fkey";
+            columns: ["report_id"];
+            isOneToOne: false;
+            referencedRelation: "reports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chat_messages_report_id_fkey";
+            columns: ["report_id"];
+            isOneToOne: false;
+            referencedRelation: "v_reports_masked";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chat_messages_sender_id_fkey";
+            columns: ["sender_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chat_messages_sender_id_fkey";
+            columns: ["sender_id"];
+            isOneToOne: false;
+            referencedRelation: "v_public_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       chat_sessions: {
         Row: {
           created_at: string;
@@ -151,6 +302,49 @@ export type Database = {
           },
           {
             foreignKeyName: "chat_sessions_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "v_public_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      chat_typing_status: {
+        Row: {
+          conversation_id: string;
+          is_typing: boolean;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          conversation_id: string;
+          is_typing?: boolean;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          conversation_id?: string;
+          is_typing?: boolean;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chat_typing_status_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "chat_conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chat_typing_status_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chat_typing_status_user_id_fkey";
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "v_public_profiles";
@@ -428,6 +622,30 @@ export type Database = {
           source_file?: string | null;
           source_url?: string | null;
           title?: string | null;
+        };
+        Relationships: [];
+      };
+      mood_tracking: {
+        Row: {
+          created_at: string | null;
+          date: string | null;
+          id: string;
+          mood_score: number | null;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string | null;
+          date?: string | null;
+          id: string;
+          mood_score?: number | null;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string | null;
+          date?: string | null;
+          id?: string;
+          mood_score?: number | null;
+          user_id?: string;
         };
         Relationships: [];
       };
@@ -932,6 +1150,39 @@ export type Database = {
           },
         ];
       };
+      sessions: {
+        Row: {
+          created_at: string | null;
+          end_time: string | null;
+          harmful_posts_count: number | null;
+          id: string;
+          posts_analyzed: number | null;
+          start_time: string | null;
+          total_screen_time: number | null;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string | null;
+          end_time?: string | null;
+          harmful_posts_count?: number | null;
+          id: string;
+          posts_analyzed?: number | null;
+          start_time?: string | null;
+          total_screen_time?: number | null;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string | null;
+          end_time?: string | null;
+          harmful_posts_count?: number | null;
+          id?: string;
+          posts_analyzed?: number | null;
+          start_time?: string | null;
+          total_screen_time?: number | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       spatial_ref_sys: {
         Row: {
           auth_name: string | null;
@@ -953,6 +1204,72 @@ export type Database = {
           proj4text?: string | null;
           srid?: number;
           srtext?: string | null;
+        };
+        Relationships: [];
+      };
+      user_settings: {
+        Row: {
+          auto_analyze: boolean | null;
+          created_at: string | null;
+          id: string;
+          user_id: string;
+        };
+        Insert: {
+          auto_analyze?: boolean | null;
+          created_at?: string | null;
+          id: string;
+          user_id: string;
+        };
+        Update: {
+          auto_analyze?: boolean | null;
+          created_at?: string | null;
+          id?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      users: {
+        Row: {
+          created_at: string | null;
+          id: string;
+          username: string | null;
+        };
+        Insert: {
+          created_at?: string | null;
+          id: string;
+          username?: string | null;
+        };
+        Update: {
+          created_at?: string | null;
+          id?: string;
+          username?: string | null;
+        };
+        Relationships: [];
+      };
+      weekly_reports: {
+        Row: {
+          created_at: string | null;
+          harmful_content_detected: number | null;
+          id: string;
+          total_posts_analyzed: number | null;
+          user_id: string;
+          week_start: string | null;
+        };
+        Insert: {
+          created_at?: string | null;
+          harmful_content_detected?: number | null;
+          id: string;
+          total_posts_analyzed?: number | null;
+          user_id: string;
+          week_start?: string | null;
+        };
+        Update: {
+          created_at?: string | null;
+          harmful_content_detected?: number | null;
+          id?: string;
+          total_posts_analyzed?: number | null;
+          user_id?: string;
+          week_start?: string | null;
         };
         Relationships: [];
       };

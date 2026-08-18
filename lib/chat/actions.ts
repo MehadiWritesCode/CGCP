@@ -1,0 +1,349 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+
+// ─────────────────────────────────────────────
+// TYPES
+// ─────────────────────────────────────────────
+interface ConversationSummary {
+  id: string;
+  citizenId: string;
+  citizenName: string;
+  departmentId: string;
+  departmentName: string;
+  departmentType: string;
+  lastMessageAt: string | null;
+  lastMessagePreview: string | null;
+  unreadCount: number;
+}
+
+interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderRole: string;
+  senderName: string;
+  content: string | null;
+  mediaUrl: string | null;
+  mediaType: string | null;
+  reportId: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+// ─────────────────────────────────────────────
+// Get or create a conversation between the current citizen and a department
+// ─────────────────────────────────────────────
+export async function getOrCreateConversation(departmentId: string) {
+  const supabase = await createClient();
+
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("Not authenticated");
+
+    // Try to find an existing conversation first
+    const { data: existing } = await supabase
+      .from("chat_conversations")
+      .select("id")
+      .eq("citizen_id", user.id)
+      .eq("department_id", departmentId)
+      .maybeSingle();
+
+    if (existing) {
+      return { success: true, conversationId: existing.id };
+    }
+
+    // None exists — create one
+    const { data: created, error } = await supabase
+      .from("chat_conversations")
+      .insert({
+        citizen_id: user.id,
+        department_id: departmentId,
+      })
+      .select("id")
+      .single();
+
+    if (error) throw error;
+
+    return { success: true, conversationId: created.id };
+  } catch (error) {
+    console.error("[chat] getOrCreateConversation failed:", error);
+    return { success: false, conversationId: null };
+  }
+}
+
+// ─────────────────────────────────────────────
+// Get all conversations for the current user (citizen OR department staff OR admin)
+// ─────────────────────────────────────────────
+export async function getMyConversations(): Promise<ConversationSummary[]> {
+  const supabase = await createClient();
+
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, department_id")
+      .eq("id", user.id)
+      .single();
+
+    if (!profile) return [];
+
+    let query = supabase
+      .from("chat_conversations")
+      .select("id, citizen_id, department_id, last_message_at")
+      .order("last_message_at", { ascending: false, nullsFirst: false });
+
+    if (profile.role === "citizen") {
+      query = query.eq("citizen_id", user.id);
+    } else if (profile.role === "admin") {
+      // admin sees all — no filter
+    } else if (profile.department_id) {
+      // department staff — only their department's conversations
+      query = query.eq("department_id", profile.department_id);
+    } else {
+      return [];
+    }
+
+    const { data: conversations, error } = await query;
+    if (error) throw error;
+    if (!conversations || conversations.length === 0) return [];
+
+    // Batch-fetch citizen names + department names
+    const citizenIds = [...new Set(conversations.map((c) => c.citizen_id))];
+    const departmentIds = [
+      ...new Set(conversations.map((c) => c.department_id)),
+    ];
+
+    const [{ data: citizens }, { data: departments }] = await Promise.all([
+      supabase.from("profiles").select("id, full_name").in("id", citizenIds),
+      supabase
+        .from("departments")
+        .select("id, name, type")
+        .in("id", departmentIds),
+    ]);
+
+    const citizenMap = new Map(citizens?.map((c) => [c.id, c.full_name]) || []);
+    const deptMap = new Map(
+      departments?.map((d) => [d.id, { name: d.name, type: d.type }]) || [],
+    );
+
+    // Last message preview + unread count per conversation
+    const conversationIds = conversations.map((c) => c.id);
+    const { data: recentMessages } = await supabase
+      .from("chat_messages")
+      .select("conversation_id, content, sender_id, is_read, created_at")
+      .in("conversation_id", conversationIds)
+      .order("created_at", { ascending: false });
+
+    const previewMap = new Map<string, string | null>();
+    const unreadMap = new Map<string, number>();
+
+    for (const msg of recentMessages || []) {
+      if (!previewMap.has(msg.conversation_id)) {
+        previewMap.set(msg.conversation_id, msg.content);
+      }
+      if (!msg.is_read && msg.sender_id !== user.id) {
+        unreadMap.set(
+          msg.conversation_id,
+          (unreadMap.get(msg.conversation_id) || 0) + 1,
+        );
+      }
+    }
+
+    return conversations.map((c) => {
+      const dept = deptMap.get(c.department_id);
+      return {
+        id: c.id,
+        citizenId: c.citizen_id,
+        citizenName: citizenMap.get(c.citizen_id) || "Unknown Citizen",
+        departmentId: c.department_id,
+        departmentName: dept?.name || "Unknown Department",
+        departmentType: dept?.type || "",
+        lastMessageAt: c.last_message_at,
+        lastMessagePreview: previewMap.get(c.id) || null,
+        unreadCount: unreadMap.get(c.id) || 0,
+      };
+    });
+  } catch (error) {
+    console.error("[chat] getMyConversations failed:", error);
+    return [];
+  }
+}
+
+// ─────────────────────────────────────────────
+// Get full message history for a conversation
+// ─────────────────────────────────────────────
+export async function getConversationHistory(
+  conversationId: string,
+): Promise<ChatMessage[]> {
+  const supabase = await createClient();
+
+  try {
+    const { data: messages, error } = await supabase
+      .from("chat_messages")
+      .select(
+        "id, conversation_id, sender_id, sender_role, content, media_url, media_type, report_id, is_read, created_at",
+      )
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true });
+
+    if (error) throw error;
+    if (!messages || messages.length === 0) return [];
+
+    const senderIds = [...new Set(messages.map((m) => m.sender_id))];
+    const { data: senders } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", senderIds);
+
+    const senderMap = new Map(senders?.map((s) => [s.id, s.full_name]) || []);
+
+    return messages.map((m) => ({
+      id: m.id,
+      conversationId: m.conversation_id,
+      senderId: m.sender_id,
+      senderRole: m.sender_role,
+      senderName: senderMap.get(m.sender_id) || "Unknown",
+      content: m.content,
+      mediaUrl: m.media_url,
+      mediaType: m.media_type,
+      reportId: m.report_id,
+      isRead: m.is_read,
+      createdAt: m.created_at,
+    }));
+  } catch (error) {
+    console.error("[chat] getConversationHistory failed:", error);
+    return [];
+  }
+}
+
+// ─────────────────────────────────────────────
+// Send a message in a conversation
+// ─────────────────────────────────────────────
+export async function sendMessage(
+  conversationId: string,
+  content: string,
+  options?: { mediaUrl?: string; mediaType?: string; reportId?: string },
+) {
+  const supabase = await createClient();
+
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("Not authenticated");
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (!profile) throw new Error("Profile not found");
+
+    const senderRole =
+      profile.role === "citizen"
+        ? "citizen"
+        : profile.role === "admin"
+          ? "admin"
+          : "department";
+
+    const { error: insertError } = await supabase.from("chat_messages").insert({
+      conversation_id: conversationId,
+      sender_id: user.id,
+      sender_role: senderRole,
+      content,
+      media_url: options?.mediaUrl || null,
+      media_type: options?.mediaType || null,
+      report_id: options?.reportId || null,
+    });
+
+    if (insertError) throw insertError;
+
+    // Bump last_message_at on the conversation so lists sort correctly
+    const { error: updateError } = await supabase
+      .from("chat_conversations")
+      .update({ last_message_at: new Date().toISOString() })
+      .eq("id", conversationId);
+
+    if (updateError) {
+      console.error(
+        "[chat] Failed to bump last_message_at:",
+        updateError.message,
+      );
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error("[chat] sendMessage failed:", error);
+    return { success: false };
+  }
+}
+
+// ─────────────────────────────────────────────
+// Mark all unread messages (from the other side) as read
+// ─────────────────────────────────────────────
+export async function markMessagesRead(conversationId: string) {
+  const supabase = await createClient();
+
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("Not authenticated");
+
+    const { error } = await supabase
+      .from("chat_messages")
+      .update({ is_read: true })
+      .eq("conversation_id", conversationId)
+      .neq("sender_id", user.id)
+      .eq("is_read", false);
+
+    if (error) throw error;
+
+    return { success: true };
+  } catch (error) {
+    console.error("[chat] markMessagesRead failed:", error);
+    return { success: false };
+  }
+}
+
+// ─────────────────────────────────────────────
+// Set / clear typing status for the current user in a conversation
+// ─────────────────────────────────────────────
+export async function setTypingStatus(
+  conversationId: string,
+  isTyping: boolean,
+) {
+  const supabase = await createClient();
+
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("Not authenticated");
+
+    const { error } = await supabase.from("chat_typing_status").upsert(
+      {
+        conversation_id: conversationId,
+        user_id: user.id,
+        is_typing: isTyping,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "conversation_id,user_id" },
+    );
+
+    if (error) throw error;
+
+    return { success: true };
+  } catch (error) {
+    console.error("[chat] setTypingStatus failed:", error);
+    return { success: false };
+  }
+}
