@@ -20,22 +20,17 @@ interface ConversationListProps {
   conversations: ConversationSummary[];
   selectedId: string | null;
   onSelect: (conversation: ConversationSummary) => void;
-  /** "citizen" shows department names as contact names; "staff" shows citizen names */
   viewAs: "citizen" | "staff";
   loading?: boolean;
 }
 
-/**
- * Normalizes text for search matching: lowercases, trims, and collapses
- * whitespace. Works fine for both Bangla and English since we're only
- * doing substring matching (no case folding needed for Bangla script).
- */
 function normalize(text: string): string {
   return text.toLowerCase().trim().replace(/\s+/g, " ");
 }
 
 function formatRelativeTime(iso: string | null): string {
   if (!iso) return "";
+
   const date = new Date(iso);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -43,8 +38,10 @@ function formatRelativeTime(iso: string | null): string {
 
   if (diffMin < 1) return "এখনই";
   if (diffMin < 60) return `${diffMin} মিনিট আগে`;
+
   const diffHr = Math.floor(diffMin / 60);
   if (diffHr < 24) return `${diffHr} ঘণ্টা আগে`;
+
   const diffDay = Math.floor(diffHr / 24);
   return `${diffDay} দিন আগে`;
 }
@@ -60,20 +57,24 @@ export function ConversationList({
 
   const filtered = useMemo(() => {
     const q = normalize(query);
+
     if (!q) return conversations;
+
     return conversations.filter((conv) => {
       const name =
         viewAs === "citizen" ? conv.departmentName : conv.citizenName;
+
       const haystack = normalize(
         `${name} ${conv.departmentType} ${conv.lastMessagePreview ?? ""}`,
       );
+
       return haystack.includes(q);
     });
   }, [conversations, query, viewAs]);
 
   if (loading) {
     return (
-      <div className="p-4 text-sm text-neutral-400 text-center">
+      <div className="flex items-center justify-center p-6 text-sm text-neutral-400">
         লোড হচ্ছে...
       </div>
     );
@@ -81,7 +82,7 @@ export function ConversationList({
 
   if (conversations.length === 0) {
     return (
-      <div className="p-6 text-sm text-neutral-400 text-center">
+      <div className="p-6 text-center text-sm text-neutral-400">
         {viewAs === "citizen"
           ? "এখনো কোনো চ্যাট শুরু হয়নি। কোনো department-এ বার্তা পাঠিয়ে শুরু করুন।"
           : "এখনো কোনো নাগরিক বার্তা পাঠায়নি।"}
@@ -90,11 +91,12 @@ export function ConversationList({
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0">
-      {/* Search box — matches Bangla or English, name / type / last message */}
-      <div className="px-3 py-2 border-b border-neutral-100 dark:border-neutral-800 shrink-0">
+    <div className="flex h-full min-h-0 flex-col bg-white">
+      {/* Search */}
+      <div className="shrink-0 border-b border-neutral-200 bg-white px-3 py-2">
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+
           <input
             type="text"
             value={query}
@@ -104,59 +106,75 @@ export function ConversationList({
                 ? "খুঁজুন... (Search department)"
                 : "খুঁজুন... (Search citizen)"
             }
-            className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-8 pr-8 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 placeholder:text-neutral-400"
+            className="w-full rounded-lg border border-neutral-200 bg-neutral-50 py-2 pl-8 pr-8 text-sm text-neutral-900 outline-none transition-all placeholder:text-neutral-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20"
           />
+
           {query && (
             <button
+              type="button"
               onClick={() => setQuery("")}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-600"
             >
-              <X className="w-4 h-4" />
+              <X className="h-4 w-4" />
             </button>
           )}
         </div>
       </div>
 
+      {/* No results */}
       {filtered.length === 0 ? (
-        <div className="p-6 text-sm text-neutral-400 text-center">
+        <div className="p-6 text-center text-sm text-neutral-400">
           কোনো ফলাফল পাওয়া যায়নি। (No results found)
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto">
+        /* Conversation list */
+        <div className="flex-1 overflow-y-auto bg-white">
           {filtered.map((conv) => {
             const displayName =
               viewAs === "citizen" ? conv.departmentName : conv.citizenName;
+
             const isSelected = conv.id === selectedId;
 
             return (
               <button
                 key={conv.id}
+                type="button"
                 onClick={() => onSelect(conv)}
                 className={cn(
-                  "w-full flex items-center gap-3 px-4 py-3 text-left border-b border-neutral-100 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:bg-neutral-100 dark:active:bg-neutral-800 transition-colors",
-                  isSelected && "bg-emerald-50 dark:bg-emerald-950",
+                  "flex w-full items-center gap-3 border-b border-neutral-100 px-4 py-3 text-left transition-colors hover:bg-neutral-50 active:bg-neutral-100",
+                  isSelected && "bg-emerald-50 hover:bg-emerald-50",
                 )}
               >
-                <div className="w-11 h-11 shrink-0 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-semibold">
+                {/* Avatar */}
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-semibold text-emerald-700">
                   {displayName.charAt(0)}
                 </div>
 
-                <div className="flex-1 min-w-0">
+                {/* Content */}
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-medium text-sm truncate">
+                    <p
+                      className={cn(
+                        "truncate text-sm font-medium",
+                        isSelected ? "text-emerald-900" : "text-neutral-900",
+                      )}
+                    >
                       {displayName}
                     </p>
-                    <span className="text-[11px] text-neutral-400 shrink-0">
+
+                    <span className="shrink-0 text-[11px] text-neutral-400">
                       {formatRelativeTime(conv.lastMessageAt)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 mt-0.5">
-                    <p className="text-xs text-neutral-500 truncate">
+
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <p className="truncate text-xs text-neutral-500">
                       {conv.lastMessagePreview || "কথোপকথন শুরু করুন"}
                     </p>
+
                     {conv.unreadCount > 0 && (
-                      <span className="shrink-0 bg-emerald-600 text-white text-[10px] font-semibold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                      <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-semibold text-white">
                         {conv.unreadCount}
                       </span>
                     )}

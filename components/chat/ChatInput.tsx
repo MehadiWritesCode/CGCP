@@ -1,191 +1,64 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
-import { Send, ImagePlus, X, Loader2 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { sendMessage, setTypingStatus } from "@/lib/chat/actions";
+import { useState } from "react";
+import { Send, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 
 interface ChatInputProps {
-  conversationId: string;
-  reportId?: string;
-  onMessageSent?: () => void;
+  onSendMessage: (message: string) => void;
+  isLoading?: boolean;
 }
 
-const TYPING_DEBOUNCE_MS = 2000;
-
-export function ChatInput({
-  conversationId,
-  reportId,
-  onMessageSent,
+export default function ChatInput({
+  onSendMessage,
+  isLoading,
 }: ChatInputProps) {
   const [text, setText] = useState("");
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isTypingRef = useRef(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const supabase = createClient();
 
-  const triggerTyping = useCallback(() => {
-    if (!isTypingRef.current) {
-      isTypingRef.current = true;
-      setTypingStatus(conversationId, true);
-    }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
 
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => {
-      isTypingRef.current = false;
-      setTypingStatus(conversationId, false);
-    }, TYPING_DEBOUNCE_MS);
-  }, [conversationId]);
+    if (!text.trim() || isLoading) return;
 
-  const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setText(e.target.value);
-    if (e.target.value.trim().length > 0) {
-      triggerTyping();
-    }
-  };
-
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setSelectedImage(file);
-    setImagePreview(URL.createObjectURL(file));
-  };
-
-  const clearImage = () => {
-    setSelectedImage(null);
-    setImagePreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const uploadImage = async (file: File): Promise<string | null> => {
-    const ext = file.name.split(".").pop();
-    const path = `${conversationId}/${Date.now()}.${ext}`;
-
-    const { error } = await supabase.storage
-      .from("chat-media")
-      .upload(path, file, { cacheControl: "3600", upsert: false });
-
-    if (error) {
-      console.error("[chat] Image upload failed:", error.message);
-      return null;
-    }
-
-    const { data } = supabase.storage.from("chat-media").getPublicUrl(path);
-    return data.publicUrl;
-  };
-
-  const handleSend = async () => {
-    const trimmed = text.trim();
-    if (!trimmed && !selectedImage) return;
-
-    setSending(true);
-
-    // Stop typing indicator immediately on send
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    isTypingRef.current = false;
-    setTypingStatus(conversationId, false);
-
-    try {
-      let mediaUrl: string | undefined;
-      let mediaType: string | undefined;
-
-      if (selectedImage) {
-        const uploadedUrl = await uploadImage(selectedImage);
-        if (uploadedUrl) {
-          mediaUrl = uploadedUrl;
-          mediaType = "image";
-        }
-      }
-
-      const result = await sendMessage(conversationId, trimmed, {
-        mediaUrl,
-        mediaType,
-        reportId,
-      });
-
-      if (result.success) {
-        setText("");
-        clearImage();
-        onMessageSent?.();
-      }
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
+    onSendMessage(text);
+    setText("");
   };
 
   return (
-    <div className="border-t border-neutral-200 dark:border-neutral-700 p-2">
-      {imagePreview && (
-        <div className="relative inline-block mb-2 ml-1">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={imagePreview}
-            alt="Selected"
-            className="h-20 w-20 object-cover rounded-lg border border-neutral-300"
-          />
-          <button
-            onClick={clearImage}
-            className="absolute -top-1.5 -right-1.5 bg-neutral-900 text-white rounded-full p-0.5"
-            aria-label="ছবি সরান"
-          >
-            <X className="w-3 h-3" />
-          </button>
-        </div>
-      )}
+    <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white p-3 sm:p-4">
+      <form
+        onSubmit={handleSubmit}
+        className="mx-auto flex max-w-4xl items-center gap-2"
+      >
+        {/* Attachment */}
+        <button
+          type="button"
+          className="rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          title="Attach file"
+        >
+          <Paperclip className="h-5 w-5" />
+        </button>
 
-      <div className="flex items-end gap-2">
+        {/* Input */}
         <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={handleImageSelect}
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={sending}
-        >
-          <ImagePlus className="w-5 h-5" />
-        </Button>
-
-        <Textarea
+          type="text"
           value={text}
-          onChange={handleTextChange}
-          onKeyDown={handleKeyDown}
-          placeholder="একটি বার্তা লিখুন..."
-          rows={1}
-          className="min-h-[40px] max-h-32 resize-none flex-1"
-          disabled={sending}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Type your message..."
+          disabled={isLoading}
+          className="flex-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 transition-all focus:border-slate-300 focus:bg-white focus:ring-2 focus:ring-slate-200 disabled:cursor-not-allowed disabled:opacity-60"
         />
 
+        {/* Send */}
         <Button
-          type="button"
+          type="submit"
           size="icon"
-          onClick={handleSend}
-          disabled={sending || (!text.trim() && !selectedImage)}
+          disabled={!text.trim() || isLoading}
+          className="shrink-0 rounded-full bg-slate-900 text-white transition-transform hover:bg-slate-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {sending ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Send className="w-4 h-4" />
-          )}
+          <Send className="h-4 w-4" />
         </Button>
-      </div>
+      </form>
     </div>
   );
 }
