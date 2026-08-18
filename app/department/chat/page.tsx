@@ -8,6 +8,7 @@ import {
   type ConversationSummary,
 } from "@/components/chat/ConversationList";
 import { ChatWindow } from "@/components/chat/ChatWindow";
+import { cn } from "@/lib/utils";
 
 export default function DepartmentChatPage() {
   const [userId, setUserId] = useState<string | null>(null);
@@ -46,10 +47,19 @@ export default function DepartmentChatPage() {
   }, [refreshConversations]);
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] border border-neutral-200 dark:border-neutral-700 rounded-xl overflow-hidden">
-      {/* Left panel: citizen conversation list */}
-      <div className="w-full sm:w-80 shrink-0 border-r border-neutral-200 dark:border-neutral-700 flex flex-col">
-        <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-700">
+    // h-[100dvh] on mobile avoids the 100vh address-bar jump; on >=sm we
+    // subtract the fixed top navbar (4rem). w-full + overflow-hidden so
+    // this never grows wider than its parent shell and pushes layout.
+    <div className="flex h-[100dvh] sm:h-[calc(100vh-4rem)] w-full overflow-hidden sm:border sm:border-neutral-200 sm:rounded-xl">
+      {/* Left panel: citizen conversation list. Hidden on mobile once a
+          chat is open; ChatWindow's back button returns here. */}
+      <div
+        className={cn(
+          "w-full sm:w-80 shrink-0 border-r border-neutral-200 flex-col min-h-0",
+          selected ? "hidden sm:flex" : "flex",
+        )}
+      >
+        <div className="px-4 py-3 border-b border-neutral-200 shrink-0">
           <h2 className="font-semibold text-sm">ইনবক্স</h2>
           <p className="text-xs text-neutral-400">নাগরিকদের বার্তা</p>
         </div>
@@ -63,20 +73,30 @@ export default function DepartmentChatPage() {
         />
       </div>
 
-      {/* Right panel: chat window */}
-      <div className="flex-1 hidden sm:flex">
-        {selected && userId ? (
-          <ChatWindow
-            conversationId={selected.id}
-            currentUserId={userId}
-            headerTitle={selected.citizenName}
-            headerSubtitle="নাগরিক"
-          />
-        ) : (
-          <div className="flex-1 flex items-center justify-center text-sm text-neutral-400">
-            একটি চ্যাট নির্বাচন করুন
-          </div>
+      {/* Right panel: chat window. Full-width takeover on mobile; on
+          larger screens the panel is capped at max-w-3xl and centered so
+          it doesn't stretch into a huge empty void on wide monitors. */}
+      <div
+        className={cn(
+          "flex-1 min-h-0 min-w-0 justify-center bg-neutral-100",
+          selected ? "flex" : "hidden sm:flex",
         )}
+      >
+        <div className="w-full max-w-3xl h-full min-h-0 flex flex-col">
+          {selected && userId ? (
+            <ChatWindow
+              conversationId={selected.id}
+              currentUserId={userId}
+              headerTitle={selected.citizenName}
+              headerSubtitle="নাগরিক"
+              onBack={() => setSelected(null)}
+            />
+          ) : (
+            <div className="flex-1 flex items-center justify-center text-sm text-neutral-400 text-center px-6">
+              একটি চ্যাট নির্বাচন করুন
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
