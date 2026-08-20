@@ -11,7 +11,40 @@ export function StatusUpdateForm({
   status,
   onAction,
 }: StatusUpdateFormProps) {
-  if (status !== "assigned" && status !== "in_progress") return null;
+  // DEBUG: check incoming props — verify reportId isn't empty and status is expected
+  console.log("[StatusUpdateForm] props:", { reportId, status });
+
+  const allowedStatuses = ["assigned", "in_progress", "reopened"];
+
+  if (!allowedStatuses.includes(status)) {
+    console.log(
+      `[StatusUpdateForm] status "${status}" not in allowedStatuses, returning null (form not rendered).`,
+    );
+    return null;
+  }
+
+  // DEBUG: wrapper to log FormData on submit
+  async function handleAction(formData: FormData) {
+    const debugData = {
+      reportId: formData.get("reportId"),
+      newStatus: formData.get("newStatus"),
+      note: formData.get("note"),
+    };
+    console.log("[StatusUpdateForm] submitting formData:", debugData);
+
+    if (!debugData.newStatus) {
+      console.error(
+        "[StatusUpdateForm] newStatus is empty! Check the select element's name/value.",
+      );
+    }
+
+    try {
+      await onAction(formData);
+      console.log("[StatusUpdateForm] onAction completed successfully");
+    } catch (err) {
+      console.error("[StatusUpdateForm] onAction threw an error:", err);
+    }
+  }
 
   return (
     <Card>
@@ -19,7 +52,14 @@ export function StatusUpdateForm({
         <CardTitle>স্থিতি আপডেট করুন</CardTitle>
       </CardHeader>
       <CardContent>
-        <form action={onAction} className="space-y-4">
+        {/* DEBUG: shows current status in UI, remove before production */}
+        {process.env.NODE_ENV !== "production" && (
+          <p className="text-xs text-gray-400 mb-2">
+            [debug] current status: <code>{status}</code>
+          </p>
+        )}
+
+        <form action={handleAction} className="space-y-4">
           <input type="hidden" name="reportId" value={reportId} />
 
           <div>
@@ -39,6 +79,13 @@ export function StatusUpdateForm({
               )}
               {status === "in_progress" && (
                 <>
+                  <option value="in_progress">চলমান</option>
+                  <option value="resolved">সমাধান হয়েছে</option>
+                </>
+              )}
+              {status === "reopened" && (
+                <>
+                  <option value="reopened">পুনরায় খোলা</option>
                   <option value="in_progress">চলমান</option>
                   <option value="resolved">সমাধান হয়েছে</option>
                 </>
