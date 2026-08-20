@@ -3,6 +3,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { Database } from "@/types/database.types";
+import { sendPushToUser } from "@/lib/push/send";
 
 type ReportStatus = Database["public"]["Enums"]["report_status"];
 
@@ -260,6 +261,14 @@ export async function updateReportStatus(
           "[department/dashboard] Failed to insert citizen notification:",
           notifError.message,
         );
+      }
+
+      if (!notifError) {
+        await sendPushToUser(reportData.citizen_id, {
+          title: notificationTitle,
+          body: `আপনার "${reportData.title}" রিপোর্ট এখন ${statusMap[newStatus]}।`,
+          url: `/report/${reportId}`,
+        });
       }
     }
 

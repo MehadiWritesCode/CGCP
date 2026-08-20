@@ -8,6 +8,7 @@ import * as exifr from "exifr";
 import { checkDuplicateWithAI } from "./duplicate";
 import { detectCategoryAction } from "./detectCategory";
 import { extractJson } from "@/lib/groq-json";
+import { sendPushToUser } from "@/lib/push/send";
 
 // Define the shape of data we update in the reports table
 type ReportUpdateData = TablesUpdate<"reports"> & {
@@ -610,6 +611,16 @@ Respond in strict JSON format only, no extra text:
           "[verifyReport] Failed to insert citizen notification:",
           notifError.message,
         );
+      }
+
+      if (!notifError) {
+        await sendPushToUser(report.citizen_id, {
+          title: aiResult.is_genuine
+            ? "Report Verified ✅"
+            : "Report Rejected ❌",
+          body: aiResult.verdict,
+          url: `/report/${reportId}`,
+        });
       }
     }
 

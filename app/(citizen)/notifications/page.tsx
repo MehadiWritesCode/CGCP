@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { Topbar } from "@/components/citizen/Topbar";
 import { NotificationList } from "@/components/citizen/notification/NotificationList";
+import { PushSubscribeButton } from "@/components/citizen/notification/PushSubscribeButton";
 
 import {
   fetchUserNotifications,
@@ -45,7 +46,7 @@ export default async function NotificationsPage() {
           </div>
           <MarkAllReadButton userId={user.id} unreadCount={unreadCount} />
         </div>
-
+        <PushSubscribeButton />
         <NotificationList notifications={notifications} />
       </main>
     </div>

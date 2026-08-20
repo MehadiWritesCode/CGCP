@@ -16,6 +16,7 @@ import {
   X,
   BarChart3,
   Clock,
+  MessageSquare,
 } from "lucide-react";
 import Image from "next/image";
 
@@ -57,6 +58,12 @@ export default function DepartmentLayout({
       href: "/department/team",
       icon: Users,
       active: pathname === "/department/team",
+    },
+    {
+      label: "চ্যাট",
+      href: "/department/chat",
+      icon: MessageSquare,
+      active: pathname === "/department/chat",
     },
     {
       label: "বিশ্লেষণ",
