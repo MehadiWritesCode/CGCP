@@ -97,9 +97,12 @@ export function BottomNav() {
 
   return (
     <>
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-100 pb-safe">
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-100"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      >
         <div
-          className="flex items-center px-2 py-1.5 overflow-x-auto gap-1"
+          className="h-16 flex items-center px-2 overflow-x-auto gap-1"
           style={{
             msOverflowStyle: "none",
             scrollbarWidth: "none",

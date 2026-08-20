@@ -47,16 +47,19 @@ export default function DepartmentChatPage() {
   }, [refreshConversations]);
 
   return (
-    // h-[100dvh] on mobile avoids the 100vh address-bar jump; on >=sm we
-    // subtract the fixed top navbar (4rem). w-full + overflow-hidden so
-    // this never grows wider than its parent shell and pushes layout.
-    <div className="flex h-[100dvh] sm:h-[calc(100vh-4rem)] w-full overflow-hidden sm:border sm:border-neutral-200 sm:rounded-xl">
+    // Below md, this layout has a fixed 57px mobile header AND a fixed
+    // 4rem bottom nav, both of which were overlapping this h-[100dvh]
+    // panel — hiding the chat input behind the bottom nav. Subtract both
+    // explicitly, and use the same md breakpoint the layout's own Mobile
+    // Header/Sidebar/BottomNav use (was mismatched at sm before). At
+    // >=md the fixed bars are replaced by the ~4rem desktop topbar.
+    <div className="flex h-[calc(100dvh-57px-4rem-env(safe-area-inset-bottom))] md:h-[calc(100vh-4rem)] w-full overflow-hidden md:border md:border-neutral-200 md:rounded-xl">
       {/* Left panel: citizen conversation list. Hidden on mobile once a
           chat is open; ChatWindow's back button returns here. */}
       <div
         className={cn(
-          "w-full sm:w-80 shrink-0 border-r border-neutral-200 flex-col min-h-0",
-          selected ? "hidden sm:flex" : "flex",
+          "w-full md:w-80 shrink-0 border-r border-neutral-200 flex-col min-h-0",
+          selected ? "hidden md:flex" : "flex",
         )}
       >
         <div className="px-4 py-3 border-b border-neutral-200 shrink-0">
@@ -79,7 +82,7 @@ export default function DepartmentChatPage() {
       <div
         className={cn(
           "flex-1 min-h-0 min-w-0 justify-center bg-neutral-100",
-          selected ? "flex" : "hidden sm:flex",
+          selected ? "flex" : "hidden md:flex",
         )}
       >
         <div className="w-full max-w-3xl h-full min-h-0 flex flex-col">
