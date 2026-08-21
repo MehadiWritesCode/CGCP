@@ -17,6 +17,7 @@ type ReportUpdateData = TablesUpdate<"reports"> & {
   ai_confidence_score: number;
   ai_verdict: string;
   ai_checked_at: string;
+  matched_report_id?: string | null;
 };
 
 // Define the shape of data we update in the report_media table
@@ -420,7 +421,9 @@ Respond in strict JSON format only, no extra text:
 
     console.log("Text verification result:", aiResult);
 
-    // ── STEP 1.5: AI Duplicate Check ──
+    // citizen click through to see which report their submission matched.
+    let matchedReportId: string | null = null;
+
     if (aiResult.is_genuine) {
       console.log("Running duplicate check...");
 
@@ -439,6 +442,7 @@ Respond in strict JSON format only, no extra text:
         aiResult.is_genuine = false;
         aiResult.confidence_score = 20;
         aiResult.verdict = `Duplicate report detected (${duplicateCheck.similarityScore}% match): ${duplicateCheck.reasoning}`;
+        matchedReportId = duplicateCheck.matchedReportId;
       }
     }
 
@@ -562,10 +566,9 @@ Respond in strict JSON format only, no extra text:
       ai_confidence_score: aiResult.confidence_score,
       ai_verdict: aiResult.verdict,
       ai_checked_at: new Date().toISOString(),
-      // Save the AI-detected category back to the report
       sub_category: detectedCategory,
-      // Set status based on whether AI approved or rejected the report
       status: aiResult.is_genuine ? "ai_verified" : "ai_rejected",
+      matched_report_id: matchedReportId,
     };
 
     // If report passed and a department was found, assign it immediately

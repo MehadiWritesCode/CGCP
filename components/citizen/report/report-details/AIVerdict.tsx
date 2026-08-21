@@ -1,10 +1,16 @@
 // components/citizen/report-details/AIVerdict.tsx
+import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import type { ReportDetail } from "@/lib/schemas/citizen/report-details";
 
 interface AIVerdictProps {
   report: Pick<
     ReportDetail,
-    "ai_verdict" | "ai_verified" | "ai_confidence_score" | "ai_checked_at"
+    | "ai_verdict"
+    | "ai_verified"
+    | "ai_confidence_score"
+    | "ai_checked_at"
+    | "matched_report"
   >;
 }
 
@@ -69,6 +75,24 @@ export function AIVerdict({ report }: AIVerdictProps) {
       <p className={`text-sm leading-relaxed ${styles.body}`}>
         {report.ai_verdict}
       </p>
+
+      {report.matched_report && (
+        <Link
+          href={`/report/${report.matched_report.id}`}
+          className="flex items-center justify-between gap-2 bg-white/70 hover:bg-white border border-red-200 rounded-lg px-3 py-2 transition-colors"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] text-gray-400">মূল রিপোর্ট</p>
+            <p className="text-sm font-medium text-gray-800 truncate">
+              {report.matched_report.title}
+            </p>
+            <p className="text-[11px] text-gray-400">
+              রিপোর্টকারী: {report.matched_report.reporter_name}
+            </p>
+          </div>
+          <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
+        </Link>
+      )}
 
       {report.ai_checked_at && (
         <p className="text-[11px] text-gray-400">

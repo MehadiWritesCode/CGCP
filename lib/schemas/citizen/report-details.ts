@@ -98,6 +98,14 @@ export const DepartmentSchema = z.object({
   head_phone: z.string().nullable(),
 });
 
+export const MatchedReportSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  status: ReportStatusSchema,
+  is_anonymous: z.boolean(),
+  reporter_name: z.string(),
+});
+
 export const ReportDetailSchema = z.object({
   id: z.string().uuid(),
   title: z.string(),
@@ -118,6 +126,7 @@ export const ReportDetailSchema = z.object({
   ai_verified: z.boolean().nullable(),
   ai_confidence_score: z.number().nullable(),
   ai_checked_at: z.string().nullable(),
+  matched_report: MatchedReportSchema.nullable(),
   resolution_note: z.string().nullable(),
   assigned_at: z.string().nullable(),
   resolved_at: z.string().nullable(),
@@ -136,5 +145,6 @@ export type ReportDetail = z.infer<typeof ReportDetailSchema>;
 export type ReportMedia = z.infer<typeof ReportMediaSchema>;
 export type ReportUpdate = z.infer<typeof ReportUpdateSchema>;
 export type Department = z.infer<typeof DepartmentSchema>;
+export type MatchedReport = z.infer<typeof MatchedReportSchema>;
 export type ReopenReportInput = z.infer<typeof ReopenReportSchema>;
 export type ToggleUpvoteInput = z.infer<typeof ToggleUpvoteSchema>;

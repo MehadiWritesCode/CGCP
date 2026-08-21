@@ -1061,6 +1061,7 @@ export type Database = {
           latitude: number | null;
           location: unknown;
           longitude: number | null;
+          matched_report_id: string | null;
           resolution_note: string | null;
           resolved_at: string | null;
           resolved_by: string | null;
@@ -1094,6 +1095,7 @@ export type Database = {
           latitude?: number | null;
           location?: unknown;
           longitude?: number | null;
+          matched_report_id?: string | null;
           resolution_note?: string | null;
           resolved_at?: string | null;
           resolved_by?: string | null;
@@ -1127,6 +1129,7 @@ export type Database = {
           latitude?: number | null;
           location?: unknown;
           longitude?: number | null;
+          matched_report_id?: string | null;
           resolution_note?: string | null;
           resolved_at?: string | null;
           resolved_by?: string | null;
@@ -1174,6 +1177,20 @@ export type Database = {
             columns: ["citizen_id"];
             isOneToOne: false;
             referencedRelation: "v_public_profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reports_matched_report_id_fkey";
+            columns: ["matched_report_id"];
+            isOneToOne: false;
+            referencedRelation: "reports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reports_matched_report_id_fkey";
+            columns: ["matched_report_id"];
+            isOneToOne: false;
+            referencedRelation: "v_reports_masked";
             referencedColumns: ["id"];
           },
           {
@@ -1810,6 +1827,8 @@ export type Database = {
         Returns: boolean;
       };
       geomfromewkt: { Args: { "": string }; Returns: unknown };
+      get_my_department: { Args: never; Returns: string };
+      get_my_role: { Args: never; Returns: string };
       gettransactionid: { Args: never; Returns: unknown };
       increment_report_view: {
         Args: { report_id: string };
@@ -1880,6 +1899,7 @@ export type Database = {
           latitude: number | null;
           location: unknown;
           longitude: number | null;
+          matched_report_id: string | null;
           resolution_note: string | null;
           resolved_at: string | null;
           resolved_by: string | null;
