@@ -50,6 +50,8 @@ export async function getAssignedReports(
         "id, title, sub_category, status, created_at, citizen_id, is_anonymous, is_emergency, upvote_count",
       )
       .eq("assigned_dept_id", profile.department_id)
+      .order("is_emergency", { ascending: false })
+      .order("upvote_count", { ascending: false })
       .order("created_at", { ascending: false });
 
     if (status) {

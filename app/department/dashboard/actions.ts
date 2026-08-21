@@ -81,9 +81,11 @@ export async function getDepartmentStats(): Promise<DepartmentStats | null> {
     const { data: allReports } = await supabase
       .from("reports")
       .select(
-        "id, title, sub_category, status, created_at, resolved_at, citizen_id",
+        "id, title, sub_category, status, created_at, resolved_at, citizen_id, is_emergency, upvote_count",
       )
       .eq("assigned_dept_id", profile.department_id)
+      .order("is_emergency", { ascending: false })
+      .order("upvote_count", { ascending: false })
       .order("created_at", { ascending: false });
 
     // Get citizen names for reports

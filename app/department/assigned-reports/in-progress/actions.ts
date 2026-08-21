@@ -26,6 +26,8 @@ export async function getInProgressReports() {
       )
       .eq("assigned_dept_id", profile.department_id)
       .eq("status", "in_progress")
+      .order("is_emergency", { ascending: false })
+      .order("upvote_count", { ascending: false })
       .order("updated_at", { ascending: false });
 
     if (!reports) return [];
