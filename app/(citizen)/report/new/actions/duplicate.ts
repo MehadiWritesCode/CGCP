@@ -108,8 +108,12 @@ export async function checkDuplicateWithAI(params: {
     reasoning: "No duplicates found",
   };
 
+  console.log(
+    `[checkDuplicateWithAI] START reportId=${params.reportId} category=${params.category} lat=${params.latitude} lon=${params.longitude}`,
+  );
+
   try {
-    const { data: allReports } = await supabase
+    const { data: allReports, error: fetchError } = await supabase
       .from("reports")
       .select("id, title, description, latitude, longitude, created_at")
       .eq("sub_category", params.category)
@@ -120,7 +124,24 @@ export async function checkDuplicateWithAI(params: {
         new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
       );
 
-    if (!allReports || allReports.length === 0) return defaultResult;
+    if (fetchError) {
+      console.error(
+        "[checkDuplicateWithAI] DB fetch error:",
+        fetchError.message,
+      );
+      return defaultResult;
+    }
+
+    console.log(
+      `[checkDuplicateWithAI] Fetched ${allReports?.length ?? 0} same-category verified reports (last 30 days)`,
+    );
+
+    if (!allReports || allReports.length === 0) {
+      console.log(
+        "[checkDuplicateWithAI] No candidate reports found, skipping AI call",
+      );
+      return defaultResult;
+    }
 
     const nearbyReports = allReports.filter((r) => {
       if (r.latitude == null || r.longitude == null) return false;
@@ -133,10 +154,15 @@ export async function checkDuplicateWithAI(params: {
       return dist <= 1;
     });
 
+    console.log(
+      `[checkDuplicateWithAI] ${nearbyReports.length} of those are within 1km`,
+      nearbyReports.map((r) => ({ id: r.id, title: r.title })),
+    );
+
     if (nearbyReports.length === 0) return defaultResult;
 
     console.log(
-      `Found ${nearbyReports.length} nearby reports, sending to Groq...`,
+      `[checkDuplicateWithAI] Sending ${Math.min(nearbyReports.length, 8)} candidates to Groq...`,
     );
 
     const prompt = `You are verifying citizen reports from Bangladesh for duplicates.
@@ -188,7 +214,7 @@ Respond ONLY in strict JSON, no extra text:
     });
 
     const rawText = response.choices[0]?.message?.content ?? "";
-    console.log("Groq duplicate check response:", rawText);
+    console.log("[checkDuplicateWithAI] Groq raw response:", rawText);
 
     const parsed = extractJson<{
       comparisons: AIComparison[];
@@ -199,26 +225,58 @@ Respond ONLY in strict JSON, no extra text:
 
     if (!parsed) {
       console.warn(
-        "[checkDuplicateWithAI] Could not extract JSON from response",
+        "[checkDuplicateWithAI] Could not extract JSON from Groq response, treating as no-duplicate",
       );
       return defaultResult;
     }
 
+    console.log(
+      `[checkDuplicateWithAI] Parsed result: topMatchId=${parsed.topMatchId} topMatchScore=${parsed.topMatchScore} comparisons=${parsed.comparisons?.length ?? 0}`,
+    );
+
     if (parsed.topMatchScore >= 70) {
+      // Guard against LLM hallucination: only trust topMatchId if it's
+      // actually one of the candidate reports we sent. Otherwise a
+      // hallucinated UUID would fail the FK constraint on `reports`
+      // (matched_report_id) and silently break the whole verification
+      // update, or worse, point to a totally unrelated report.
+      const validMatch = nearbyReports.find((r) => r.id === parsed.topMatchId);
+
+      if (!validMatch) {
+        console.warn(
+          `[checkDuplicateWithAI] AI returned topMatchId="${parsed.topMatchId}" which is not in the candidate list — ignoring, treating as no-duplicate`,
+          { candidateIds: nearbyReports.map((r) => r.id) },
+        );
+        return defaultResult;
+      }
+
+      const reasoning =
+        parsed.comparisons?.find(
+          (c: AIComparison) => c.reportId === parsed.topMatchId,
+        )?.reasoning ?? "High similarity detected";
+
+      console.log(
+        `[checkDuplicateWithAI] DUPLICATE confirmed: matchedReportId=${parsed.topMatchId} score=${parsed.topMatchScore} reason="${reasoning}"`,
+      );
+
       return {
         isDuplicate: true,
         similarityScore: parsed.topMatchScore,
         matchedReportId: parsed.topMatchId,
-        reasoning:
-          parsed.comparisons.find(
-            (c: AIComparison) => c.reportId === parsed.topMatchId,
-          )?.reasoning ?? "High similarity detected",
+        reasoning,
       };
     }
 
+    console.log(
+      `[checkDuplicateWithAI] topMatchScore=${parsed.topMatchScore} below threshold (70), not a duplicate`,
+    );
+
     return defaultResult;
   } catch (err) {
-    console.error("checkDuplicateWithAI error:", err);
+    console.error(
+      "[checkDuplicateWithAI] Unexpected error:",
+      err instanceof Error ? err.message : err,
+    );
     return defaultResult;
   }
 }
