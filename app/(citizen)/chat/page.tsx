@@ -11,8 +11,9 @@ import {
   type ConversationSummary,
 } from "@/components/chat/ConversationList";
 import { ChatWindow } from "@/components/chat/ChatWindow";
-import { Building2, Search, X } from "lucide-react";
+import { Building2, ChevronLeft, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 
 interface DepartmentOption {
   id: string;
@@ -29,6 +30,7 @@ export default function CitizenChatPage() {
   const [showNewChat, setShowNewChat] = useState(false);
   const [deptQuery, setDeptQuery] = useState("");
   const supabase = createClient();
+  const router = useRouter();
 
   const refreshConversations = useCallback(async () => {
     const data = await getMyConversations();
@@ -104,7 +106,16 @@ export default function CitizenChatPage() {
         )}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-200 shrink-0">
-          <h2 className="font-semibold text-sm">সাহায্য কেন্দ্র</h2>
+          <div className="flex items-center gap-1 min-w-0">
+            <button
+              onClick={() => router.back()}
+              aria-label="ফিরে যান"
+              className="md:hidden -ml-1.5 p-1.5 rounded-full hover:bg-neutral-100 text-neutral-600 shrink-0"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <h2 className="font-semibold text-sm truncate">সাহায্য কেন্দ্র</h2>
+          </div>
           <button
             onClick={() => setShowNewChat((s) => !s)}
             className="text-xs text-emerald-600 font-medium shrink-0"
