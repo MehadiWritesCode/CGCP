@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Loader2, AlertTriangle, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
+import { NearbyReportsMap } from "./NearbyReportsMap";
 import {
   reportSchema,
   type ReportFormData,
@@ -139,6 +139,13 @@ export function NewReportForm({ profileLocation }: NewReportFormProps) {
               gpsLocation={gpsLocation}
               onGpsLocation={(loc) => setGpsLocation(loc)}
             />
+
+            {gpsLocation && (
+              <NearbyReportsMap
+                latitude={gpsLocation.lat}
+                longitude={gpsLocation.lng}
+              />
+            )}
 
             <MediaSection files={mediaFiles} onChange={setMediaFiles} />
 

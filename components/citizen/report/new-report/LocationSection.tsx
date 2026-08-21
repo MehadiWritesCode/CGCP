@@ -26,6 +26,7 @@ export function LocationSection({
   onGpsLocation,
 }: LocationSectionProps) {
   const [locating, setLocating] = useState(false);
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const {
     register,
     setValue,
@@ -64,16 +65,22 @@ export function LocationSection({
       (pos) => {
         onGpsLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         toast.success("GPS অবস্থান পাওয়া গেছে");
+        setPermissionDenied(false);
         setLocating(false);
       },
       (err) => {
-        const msg =
-          err.code === 1
-            ? "অবস্থানের অনুমতি দেননি"
-            : err.code === 2
+        if (err.code === 1) {
+          setPermissionDenied(true);
+          toast.error(
+            "অবস্থানের অনুমতি দেননি। ব্রাউজারের ঠিকানা বার-এর 🔒 আইকনে ক্লিক করে Location 'Allow' করুন, তারপর আবার চেষ্টা করুন। অথবা নিচে ম্যানুয়ালি ঠিকানা লিখুন।",
+          );
+        } else {
+          const msg =
+            err.code === 2
               ? "অবস্থান নির্ণয় করা যায়নি"
               : "অবস্থান নিতে অনেক সময় লাগছে";
-        toast.error(msg);
+          toast.error(msg);
+        }
         setLocating(false);
       },
       { timeout: 10000 },
@@ -140,6 +147,17 @@ export function LocationSection({
             ? `${gpsLocation.lat.toFixed(5)}, ${gpsLocation.lng.toFixed(5)}`
             : "GPS অবস্থান নিন (ঐচ্ছিক)"}
       </button>
+
+      {permissionDenied && !gpsLocation && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 leading-relaxed">
+          <p className="font-semibold">অবস্থানের অনুমতি দেননি</p>
+          <p className="mt-0.5 text-amber-700">
+            ব্রাউজারের ঠিকানা বার-এর 🔒 আইকনে ক্লিক করে Location{" "}
+            <span className="font-medium">&quot;Allow&quot;</span> করুন, তারপর
+            আবার চেষ্টা করুন। অথবা নিচে ম্যানুয়ালি ঠিকানা লিখুন।
+          </p>
+        </div>
+      )}
 
       <Field label="বিভাগ" required error={errors.division?.message}>
         <Select

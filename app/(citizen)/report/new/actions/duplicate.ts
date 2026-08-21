@@ -31,23 +31,29 @@ function calculateDistance(
 export async function getNearbyReports(params: {
   latitude: number;
   longitude: number;
-  category: string;
+  category?: string;
   radiusKm?: number;
 }) {
   const supabase = await createClient();
   const radius = params.radiusKm ?? 0.5;
 
   try {
-    const { data: allReports, error } = await supabase
+    let query = supabase
       .from("reports")
-      .select("id, title, description, latitude, longitude, created_at")
-
-      .eq("sub_category", params.category)
+      .select(
+        "id, title, description, sub_category, status, latitude, longitude, created_at",
+      )
       .eq("status", "ai_verified")
       .gt(
         "created_at",
         new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
       );
+
+    if (params.category) {
+      query = query.eq("sub_category", params.category);
+    }
+
+    const { data: allReports, error } = await query;
 
     if (error || !allReports) return [];
 
@@ -71,7 +77,11 @@ export async function getNearbyReports(params: {
         id: r.id,
         title: r.title,
         description: r.description,
+        category: r.sub_category,
+        status: r.status,
         createdAt: r.created_at,
+        latitude: r.latitude!,
+        longitude: r.longitude!,
         distanceKm: calculateDistance(
           params.latitude,
           params.longitude,
