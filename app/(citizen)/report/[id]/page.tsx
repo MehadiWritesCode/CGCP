@@ -16,6 +16,7 @@ import {
   UpvoteButton,
   ReopenButton,
   ShareButton,
+  DownloadPdfButton,
 } from "@/components/citizen/report/report-details";
 
 interface Props {
@@ -59,6 +60,7 @@ export default async function ReportDetailPage({ params }: Props) {
             />
           )}
           <ShareButton reportId={report.id} title={report.title} />
+          <DownloadPdfButton reportId={report.id} />
         </div>
 
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">

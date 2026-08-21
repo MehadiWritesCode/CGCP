@@ -36,7 +36,7 @@ const navItems = [
   { label: "আমার রিপোর্ট", href: "/report/history", icon: FileText },
   { label: "AI চ্যাটবট", href: "/chatbot", icon: MessageSquare },
   {
-    label: "চ্যাট",
+    label: "যোগাযোগ",
     href: "/chat",
     icon: MessagesSquare,
   },

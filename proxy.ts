@@ -65,8 +65,10 @@ export async function proxy(request: NextRequest) {
     "/map",
   ];
 
-  const isPublic = publicPaths.some(
-    (p) => pathname === p || pathname.startsWith(p),
+  const isPublic = publicPaths.some((p) =>
+    p === "/"
+      ? pathname === "/"
+      : pathname === p || pathname.startsWith(p + "/"),
   );
 
   if (!user && !isPublic) {
