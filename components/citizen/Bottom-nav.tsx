@@ -1,5 +1,5 @@
 "use client";
-
+import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -98,17 +98,14 @@ function NavLink({
   );
 }
 
-function NavSheetTrigger({
-  label,
-  icon: Icon,
-  active,
-}: {
-  label: string;
-  icon: typeof LayoutDashboard;
-  active: boolean;
-}) {
+const NavSheetTrigger = React.forwardRef<
+  HTMLButtonElement,
+  { label: string; icon: typeof LayoutDashboard; active: boolean }
+>(({ label, icon: Icon, active, ...props }, ref) => {
   return (
     <button
+      ref={ref}
+      {...props}
       className={cn(
         "flex flex-col items-center gap-1 py-1.5 w-full rounded-xl transition-all duration-150 active:scale-90 outline-none",
         active ? "bg-green-50" : "bg-transparent",
@@ -130,7 +127,8 @@ function NavSheetTrigger({
       </span>
     </button>
   );
-}
+});
+NavSheetTrigger.displayName = "NavSheetTrigger";
 
 function SheetRow({
   href,
