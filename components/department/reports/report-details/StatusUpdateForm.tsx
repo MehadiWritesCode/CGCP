@@ -23,28 +23,28 @@ export function StatusUpdateForm({
     return null;
   }
 
-  // DEBUG: wrapper to log FormData on submit
-  async function handleAction(formData: FormData) {
-    const debugData = {
-      reportId: formData.get("reportId"),
-      newStatus: formData.get("newStatus"),
-      note: formData.get("note"),
-    };
-    console.log("[StatusUpdateForm] submitting formData:", debugData);
+  // // DEBUG: wrapper to log FormData on submit
+  // async function handleAction(formData: FormData) {
+  //   const debugData = {
+  //     reportId: formData.get("reportId"),
+  //     newStatus: formData.get("newStatus"),
+  //     note: formData.get("note"),
+  //   };
+  //   console.log("[StatusUpdateForm] submitting formData:", debugData);
 
-    if (!debugData.newStatus) {
-      console.error(
-        "[StatusUpdateForm] newStatus is empty! Check the select element's name/value.",
-      );
-    }
+  //   if (!debugData.newStatus) {
+  //     console.error(
+  //       "[StatusUpdateForm] newStatus is empty! Check the select element's name/value.",
+  //     );
+  //   }
 
-    try {
-      await onAction(formData);
-      console.log("[StatusUpdateForm] onAction completed successfully");
-    } catch (err) {
-      console.error("[StatusUpdateForm] onAction threw an error:", err);
-    }
-  }
+  //   try {
+  //     await onAction(formData);
+  //     console.log("[StatusUpdateForm] onAction completed successfully");
+  //   } catch (err) {
+  //     console.error("[StatusUpdateForm] onAction threw an error:", err);
+  //   }
+  // }
 
   return (
     <Card>
@@ -59,7 +59,7 @@ export function StatusUpdateForm({
           </p>
         )}
 
-        <form action={handleAction} className="space-y-4">
+        <form action={onAction} className="space-y-4">
           <input type="hidden" name="reportId" value={reportId} />
 
           <div>
