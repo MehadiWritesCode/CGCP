@@ -43,7 +43,12 @@ export async function getNearbyReports(params: {
       .select(
         "id, title, description, sub_category, status, latitude, longitude, created_at",
       )
-      .eq("status", "ai_verified")
+      // CHANGED (today): was -> .eq("status", "ai_verified")
+      // Reason: verifyReport.ts moves status from "ai_verified" to "assigned"
+      // immediately after a department is found, so almost no report ever
+      // stays at "ai_verified" for long. The ai_verified boolean column
+      // stays true regardless of status, so we check that instead.
+      .eq("ai_verified", true)
       .gt(
         "created_at",
         new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
@@ -55,9 +60,19 @@ export async function getNearbyReports(params: {
 
     const { data: allReports, error } = await query;
 
-    if (error || !allReports) return [];
+    // ADDED: log query failure / candidate count so production logs make it
+    // easy to tell whether the issue is in the query or the distance filter
+    if (error) {
+      console.error("[getNearbyReports] DB query error:", error.message);
+      return [];
+    }
+    console.log(
+      `[getNearbyReports] Fetched ${allReports?.length ?? 0} ai_verified candidates (category=${params.category ?? "any"})`,
+    );
 
-    return allReports
+    if (!allReports) return [];
+
+    const result = allReports
       .filter((r) => {
         if (r.latitude == null || r.longitude == null) return false;
         const dist = calculateDistance(
@@ -89,6 +104,13 @@ export async function getNearbyReports(params: {
           r.longitude!,
         ),
       }));
+
+    // ADDED: log how many candidates survived the radius filter
+    console.log(
+      `[getNearbyReports] ${result.length} report(s) within ${radius}km`,
+    );
+
+    return result;
   } catch (err) {
     console.error("getNearbyReports error:", err);
     return [];
@@ -127,7 +149,12 @@ export async function checkDuplicateWithAI(params: {
       .from("reports")
       .select("id, title, description, latitude, longitude, created_at")
       .eq("sub_category", params.category)
-      .eq("status", "ai_verified")
+      // CHANGED (today): was -> .eq("status", "ai_verified")
+      // Reason: same bug as above — "ai_verified" status is transient, so a
+      // previously verified report (already moved to "assigned" /
+      // "in_progress" etc.) never showed up as a candidate. Checking the
+      // ai_verified boolean instead works regardless of current status.
+      .eq("ai_verified", true)
       .neq("id", params.reportId)
       .gt(
         "created_at",
@@ -143,7 +170,7 @@ export async function checkDuplicateWithAI(params: {
     }
 
     console.log(
-      `[checkDuplicateWithAI] Fetched ${allReports?.length ?? 0} same-category verified reports (last 30 days)`,
+      `[checkDuplicateWithAI] Fetched ${allReports?.length ?? 0} same-category ai_verified reports (last 30 days)`,
     );
 
     if (!allReports || allReports.length === 0) {
@@ -213,15 +240,27 @@ Respond ONLY in strict JSON, no extra text:
   "topMatchScore": 85
 }`;
 
-    const response = await groq.chat.completions.create({
-      model: "openai/gpt-oss-120b",
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 600,
-      temperature: 0.1,
-      // Keep GPT-OSS's internal reasoning out of message.content so it
-      // doesn't break JSON parsing
-      include_reasoning: false,
-    });
+    let response;
+    try {
+      response = await groq.chat.completions.create({
+        model: "openai/gpt-oss-120b",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 600,
+        temperature: 0.1,
+        // Keep GPT-OSS's internal reasoning out of message.content so it
+        // doesn't break JSON parsing
+        include_reasoning: false,
+      });
+    } catch (groqErr) {
+      // ADDED: catch the Groq API call itself separately (bad key, rate
+      // limit, network) so logs make clear whether the failure is at the
+      // Groq call or later at JSON parsing
+      console.error(
+        "[checkDuplicateWithAI] Groq API call failed:",
+        groqErr instanceof Error ? groqErr.message : groqErr,
+      );
+      return defaultResult;
+    }
 
     const rawText = response.choices[0]?.message?.content ?? "";
     console.log("[checkDuplicateWithAI] Groq raw response:", rawText);
