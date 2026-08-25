@@ -5,6 +5,8 @@ import { buildReportHtml } from "@/lib/pdf/ReportPdfTemplate";
 import { generateReportPdfHtml } from "@/lib/pdf/GenerateReportPdf";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 interface RouteParams {
   params: Promise<{ id: string }>;

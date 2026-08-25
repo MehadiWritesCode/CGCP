@@ -9,6 +9,10 @@ const withSerwist = withSerwistInit({
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  outputFileTracingIncludes: {
+    "/**": ["./public/fonts/**/*.ttf", "./public/logo.png"],
+  },
   images: {
     remotePatterns: [
       {

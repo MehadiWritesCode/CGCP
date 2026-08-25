@@ -1,15 +1,14 @@
-// lib/pdf/generateReportPdf.ts
-import puppeteer from "puppeteer";
+import { getBrowser } from "./browser";
 
 export async function generateReportPdfHtml(html: string): Promise<Buffer> {
-  const browser = await puppeteer.launch({
-    headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox"],
-  });
+  const browser = await getBrowser();
+  const page = await browser.newPage();
 
   try {
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "load" });
+    await page.setContent(html, {
+      waitUntil: "networkidle0" as "load" | "domcontentloaded",
+      timeout: 20000,
+    });
 
     const pdfBuffer = await page.pdf({
       format: "A4",
@@ -19,6 +18,6 @@ export async function generateReportPdfHtml(html: string): Promise<Buffer> {
 
     return Buffer.from(pdfBuffer);
   } finally {
-    await browser.close();
+    await page.close();
   }
 }

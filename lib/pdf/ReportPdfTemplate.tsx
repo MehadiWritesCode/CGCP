@@ -17,18 +17,25 @@ function getFontBase64(weight: "regular" | "bold"): string {
   if (cacheVar) return cacheVar;
 
   try {
-    const fileName =
-      weight === "regular"
-        ? "NotoSansBengali-Regular.ttf"
-        : "NotoSansBengali-Bold.ttf";
+    // Regular font সবসময় load করুন (Bold না পেলেও)
+    const fileName = "NotoSansBengali-Regular.ttf";
     const fontPath = path.join(process.cwd(), "public/fonts", fileName);
+
+    if (!fs.existsSync(fontPath)) {
+      console.warn(`[Font Error] Font file not found at: ${fontPath}`);
+      return "";
+    }
+
     const buffer = fs.readFileSync(fontPath);
     const base64 = buffer.toString("base64");
+
+    // Cache করুন
     if (weight === "regular") fontRegularBase64 = base64;
     else fontBoldBase64 = base64;
+
     return base64;
   } catch (err) {
-    console.warn(`[Font Error] Could not load ${weight} font`, err);
+    console.warn(`[Font Error] Could not load font`, err);
     return "";
   }
 }
@@ -235,15 +242,16 @@ export function buildReportHtml({
 <meta charset="UTF-8" />
 <style>
   @font-face {
-    font-family: 'NotoSansBengali';
-    src: url(data:font/ttf;base64,${fontRegular}) format('truetype');
-    font-weight: normal;
-  }
-  @font-face {
-    font-family: 'NotoSansBengali';
-    src: url(data:font/ttf;base64,${fontBold}) format('truetype');
-    font-weight: bold;
-  }
+  font-family: 'NotoSansBengali';
+  src: url(data:font/ttf;base64,${fontRegular}) format('truetype');
+  font-weight: normal;
+}
+@font-face {
+  font-family: 'NotoSansBengali';
+  src: url(data:font/ttf;base64,${fontRegular}) format('truetype');
+  font-weight: bold;
+  font-synthesis: weight;
+}
 
   * { box-sizing: border-box; }
 
