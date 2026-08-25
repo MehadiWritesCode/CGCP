@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { Database } from "@/types/database.types";
+import { sendPushToUser } from "@/lib/push/send";
 
 type ReportStatus = Database["public"]["Enums"]["report_status"];
 
@@ -194,12 +195,15 @@ export async function updateReportStatus(
         reopened: "পুনরায় খোলা",
       };
 
+      const notificationTitle = "আপনার রিপোর্ট আপডেট হয়েছে";
+      const notificationBody = `আপনার "${report.title}" রিপোর্ট এখন ${statusMap[newStatus]}।`;
+
       const { error: notifError } = await supabase
         .from("notifications")
         .insert({
           user_id: report.citizen_id,
-          title: "আপনার রিপোর্ট আপডেট হয়েছে",
-          body: `আপনার "${report.title}" রিপোর্ট এখন ${statusMap[newStatus]}।`,
+          title: notificationTitle,
+          body: notificationBody,
           type: "report_updated",
           report_id: reportId,
         });
@@ -209,6 +213,12 @@ export async function updateReportStatus(
           "[assigned-reports] Failed to insert citizen notification:",
           notifError.message,
         );
+      } else {
+        await sendPushToUser(report.citizen_id, {
+          title: notificationTitle,
+          body: notificationBody,
+          url: `/report/${reportId}`,
+        });
       }
     }
 
