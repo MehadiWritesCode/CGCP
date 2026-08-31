@@ -35,3 +35,5 @@ Lets a citizen file a complaint **about how a department handled something** —
 
 ## Notes
 - These four tools have noticeably different caching/architecture strategies suited to their data: complaints (private, always fresh), bazar-dor (public, 5-min cache), emergency (fully static, no data layer), hospitals (paginated + PostGIS-style RPC for geo search). Worth keeping in mind if extending any of them — the caching pattern isn't uniform across the app, it's chosen per use case.
+- **`app/services/layout.tsx`** (the shared header for all `/services/*` pages) has a `routeMeta` entry for `/services/exam-results` ("পরীক্ষার ফলাফল") — matching the "Exam result checker" feature listed in the main `README.md` — but no `app/services/exam-results/` folder exists yet. Currently this is a dead route: the header would render correctly if visited, but there's no `page.tsx` behind it, so it 404s. Treat as a known gap, not a bug to hunt for elsewhere.
+- The weather widget (`components/services/weather/`) is a related but separate case — fully built, not just missing a route. See `Z_DOCS/services/WEATHER.md`.

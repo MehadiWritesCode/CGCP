@@ -24,22 +24,37 @@ The CGCP chatbot helps citizens get clear, accurate answers about civic topics i
 
 ## Project Structure
 
+> ⚠️ Updated — the structure below reflects the actual files in the repo. The previous version of this doc referenced `actions/chat.ts` and `components/chatbot/ChatInterface.tsx`, which don't exist under those paths; corrected here.
+
 ```
 app/
 └── chatbot/
-    └── page.tsx              # Chatbot page entry point
+    ├── page.tsx               # Chatbot page entry point
+    └── actions.ts             # Server action: sendChatMessage() (+ getEmbedding, retrieveLawContext)
 
-components/
-└── chatbot/
-    └── ChatInterface.tsx     # Main chat UI component (not shown here)
+app/api/tts/route.ts           # Text-to-speech proxy used for voice output (see "Voice Support" below)
+
+components/chatbot/
+    ├── InputBar.tsx            # Message input + voice-input (SpeechRecognition) button
+    └── MessageList.tsx         # Renders messages + voice-output (calls /api/tts) playback controls
 
 lib/
 └── supabase/
-    └── client.ts             # Supabase client setup
-
-actions/
-└── chat.ts                   # Server action: sendChatMessage()
+    └── client.ts               # Supabase client setup
 ```
+
+---
+
+## Voice Support
+
+The README lists "Voice support for uneducated/illiterate users (Web Speech API)" as a chatbot feature. In practice this is two independent, differently-implemented pieces — worth knowing since they don't share code:
+
+- **Voice input** (`components/chatbot/InputBar.tsx`) — uses the browser's native `SpeechRecognition` (or `webkitSpeechRecognition`) API directly, client-side only, no server round-trip. This *is* the Web Speech API the README refers to.
+- **Voice output** (`components/chatbot/MessageList.tsx`) — does **not** use the Web Speech API's `speechSynthesis`. Instead it hits `GET /api/tts?text=...`, a server route (`app/api/tts/route.ts`) that proxies to Google Translate's undocumented TTS endpoint (`translate.google.com/translate_tts`) with `tl=bn` (Bengali) and streams back an MP3, cached for 1 hour via `Cache-Control`. Message text is chunked before being sent to this route (see the `chunks[idx]` usage) — likely to stay under a URL-length or per-request text limit that endpoint imposes. There's also a "silent" priming call (`/api/tts?text=.`) fired early, likely a workaround for browsers that block the first `Audio.play()` call without prior user-gesture-triggered audio activity.
+
+**Things worth knowing:**
+- This TTS route depends on an **unofficial, undocumented Google endpoint** — it can rate-limit, break, or get blocked without notice since it isn't a supported public API. There's no fallback to the browser's own `speechSynthesis` if it fails.
+- No API key or auth is required to call `/api/tts` — it's open to anyone hitting the route directly, not just from within the chatbot UI, which means it could be used as a free, unauthenticated TTS proxy by anyone who finds the endpoint.
 
 ---
 

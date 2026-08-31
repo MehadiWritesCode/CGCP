@@ -48,12 +48,27 @@ Each file below explains one flow: what it does, how the code works, and things 
 
 - **DEPARTMENT.md** — how department staff (police/urban_local/fire_service/health/education) receive and manage reports assigned to them, update statuses, manage their team
 
+## Services (`Z_DOCS/services/`)
+
+- **WEATHER.md** — ⚠️ a fully-built OpenWeatherMap widget (current/hourly/daily/AQI + Bengali localization) that isn't mounted to any route yet; documented as a known gap, not a working feature
+
 ## Platform-wide (`Z_DOCS/`)
 
 - **PROXY.md** — the middleware: auth gating, role-based route protection, redirect logic for every request
-- **CHATBOT.md** — AI chatbot with legal RAG (Groq + pgvector)
+- **CHATBOT.md** — AI chatbot with legal RAG (Groq + pgvector); also documents voice input/output, including the `/api/tts` route
+- **CHAT.md** — direct 1-to-1 real-time messaging between a citizen and a department's staff (separate system from the AI chatbot above)
+- **PUSH_NOTIFICATIONS.md** — browser web-push (VAPID/service-worker), currently triggered only on report lifecycle events
 - **PUBLIC_STATS.md** — public no-auth statistics dashboard
-- **MAP.md** — ⚠️ documents that this feature is currently just a placeholder page, despite `leaflet` being in `package.json`
+- **MAP.md** — interactive map: search, routing, nearby reports, POI layers, crime heatmap (implemented — despite an earlier note in this README calling it a placeholder)
+
+## Citizen — additional (`Z_DOCS/citizen/`)
+
+- **REPORT_PDF.md** — single-report PDF export via server-side Puppeteer, with embedded Bengali font support
+
+## Known gaps / dead code (see linked docs for details)
+
+- `/services/exam-results` — a route referenced in `app/services/layout.tsx`'s header config, but no page exists behind it yet (see **SERVICES.md**)
+- Weather widget — built, not routed (see **WEATHER.md**)
 
 ## Not yet documented
 
