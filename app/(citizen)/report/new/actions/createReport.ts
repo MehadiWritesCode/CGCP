@@ -104,6 +104,7 @@ export async function createReportAction(formData: FormData) {
     division: data.division,
     latitude: lat ? parseFloat(lat as string) : 0,
     longitude: lng ? parseFloat(lng as string) : 0,
+    address: data.address,
   });
 
   redirect(`/report/${report.id}`);

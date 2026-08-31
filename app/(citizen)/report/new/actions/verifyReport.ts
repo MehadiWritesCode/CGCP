@@ -29,6 +29,9 @@ const groq = new Groq({ apiKey: process.env.GROQ_API_KEY! });
 // Initialize Gemini client for image verification
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
+const TEXT_VERIFY_MAX_TOKENS = 400;
+const TEXT_VERIFY_MAX_RETRIES = 2;
+
 // Map each report category to the correct government department type
 const categoryToDept: Record<
   string,
@@ -76,7 +79,7 @@ const categoryToDept: Record<
   other: "urban_local",
 };
 
-// Input params needed to verify a report
+// ✅ Input params needed to verify a report
 // NOTE: category is intentionally absent — AI detects it automatically
 interface VerifyParams {
   reportId: string;
@@ -86,6 +89,7 @@ interface VerifyParams {
   division: string | null;
   latitude: number;
   longitude: number;
+  address?: string | null; // ✅ নতুন parameter - address field থেকে আসবে
 }
 
 // Shape of the result after checking one image
@@ -105,6 +109,18 @@ interface MetadataResult {
   suspiciousMetadata: boolean;
   flags: string[];
 }
+
+interface TextVerifyResult {
+  is_genuine: boolean;
+  confidence_score: number;
+  verdict: string;
+}
+
+const TEXT_VERIFY_UNAVAILABLE: TextVerifyResult = {
+  is_genuine: false,
+  confidence_score: 0,
+  verdict: "__TEXT_VERIFY_UNAVAILABLE__",
+};
 
 // ─────────────────────────────────────────────
 // STEP A: Check image metadata (EXIF) for edit clues
@@ -334,13 +350,63 @@ manipulationScore scale: 0 = definitely real, 100 = definitely fake/manipulated`
   }
 }
 
+async function verifyTextWithGroq(prompt: string): Promise<TextVerifyResult> {
+  for (let attempt = 1; attempt <= TEXT_VERIFY_MAX_RETRIES; attempt++) {
+    try {
+      const response = await groq.chat.completions.create({
+        model: "openai/gpt-oss-120b",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: TEXT_VERIFY_MAX_TOKENS,
+        temperature: 0.1,
+        include_reasoning: false,
+      });
+
+      const choice = response.choices[0];
+      const text = choice?.message?.content ?? "";
+      const truncated = choice?.finish_reason === "length";
+
+      console.log(`Groq raw response (attempt ${attempt}):`, text);
+      if (truncated) {
+        console.warn(
+          `⚠️ [verifyReport] Groq text-verify truncated on attempt ${attempt}/${TEXT_VERIFY_MAX_RETRIES}`,
+        );
+      }
+
+      const parsed = extractJson<{
+        is_genuine?: boolean;
+        confidence_score?: number;
+        verdict?: string;
+      }>(text);
+
+      if (!parsed) {
+        console.warn(
+          `[verifyReport] Could not extract JSON (attempt ${attempt}/${TEXT_VERIFY_MAX_RETRIES})`,
+        );
+        continue;
+      }
+
+      return {
+        is_genuine: Boolean(parsed.is_genuine),
+        confidence_score: Number(parsed.confidence_score) || 70,
+        verdict: String(parsed.verdict) || "Verification complete",
+      };
+    } catch (err) {
+      console.error(
+        `[verifyReport] Groq call failed (attempt ${attempt}/${TEXT_VERIFY_MAX_RETRIES}):`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+  return TEXT_VERIFY_UNAVAILABLE;
+}
+
 // ─────────────────────────────────────────────
 // MAIN FUNCTION: Verify a full report (text + images)
 // ─────────────────────────────────────────────
 export async function verifyReportAction(params: VerifyParams) {
   console.log("AI verification started for report:", params.reportId);
 
-  const { reportId, title, description, district, division } = params;
+  const { reportId, title, description, district, division, address } = params;
 
   try {
     // Create a Supabase server client for DB operations
@@ -371,60 +437,26 @@ Your tasks:
 Respond in strict JSON format only, no extra text:
 {"is_genuine": true, "confidence_score": 85, "verdict": "Report appears to be genuine"}`;
 
-    // Default text result — used if Groq call fails OR JSON parsing fails,
-    // so a Groq outage/bad key never leaves the report stuck at "pending"
-    let aiResult = {
-      is_genuine: true,
-      confidence_score: 70,
-      verdict: "AI verification complete (fallback — text check unavailable)",
-    };
+    const textResult = await verifyTextWithGroq(prompt);
 
-    try {
-      // Call Groq with low temperature so results are consistent
-      const response = await groq.chat.completions.create({
-        model: "openai/gpt-oss-120b",
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 150,
-        temperature: 0.1,
-        // Keep GPT-OSS's internal reasoning out of message.content so it
-        // doesn't break JSON parsing
-        include_reasoning: false,
-      });
+    const textVerifyUnavailable =
+      textResult.verdict === TEXT_VERIFY_UNAVAILABLE.verdict;
 
-      const text = response.choices[0]?.message?.content ?? "";
-      console.log("Groq raw response:", text);
-
-      const parsed = extractJson<{
-        is_genuine?: boolean;
-        confidence_score?: number;
-        verdict?: string;
-      }>(text);
-
-      if (!parsed) {
-        throw new Error("Could not extract JSON from Groq response");
-      }
-
-      aiResult = {
-        is_genuine: Boolean(parsed.is_genuine),
-        confidence_score: Number(parsed.confidence_score) || 70,
-        verdict: String(parsed.verdict) || "Verification complete",
-      };
-    } catch (err) {
-      // Groq call itself failed (bad/missing key, rate limit, network) OR
-      // JSON parsing failed — keep default values and continue instead of
-      // letting this bubble up and abort the whole verification flow
-      console.error(
-        "[verifyReport] Groq text verification failed, using fallback:",
-        err instanceof Error ? err.message : err,
-      );
-    }
+    const aiResult: TextVerifyResult = textVerifyUnavailable
+      ? {
+          is_genuine: false,
+          confidence_score: 0,
+          verdict:
+            "Automated text verification unavailable after retries — flagged for manual admin review",
+        }
+      : textResult;
 
     console.log("Text verification result:", aiResult);
 
     // citizen click through to see which report their submission matched.
     let matchedReportId: string | null = null;
 
-    if (aiResult.is_genuine) {
+    if (aiResult.is_genuine && !textVerifyUnavailable) {
       console.log("Running duplicate check...");
 
       const duplicateCheck = await checkDuplicateWithAI({
@@ -432,8 +464,7 @@ Respond in strict JSON format only, no extra text:
         title,
         description,
         category: detectedCategory,
-        latitude: params.latitude,
-        longitude: params.longitude,
+        address: address, // ✅ নতুন - address field থেকে
       });
 
       console.log("Duplicate check result:", duplicateCheck);
@@ -447,7 +478,7 @@ Respond in strict JSON format only, no extra text:
     }
 
     // ── STEP 2: Verify images only if text passed ──
-    if (aiResult.is_genuine) {
+    if (aiResult.is_genuine && !textVerifyUnavailable) {
       // Fetch all images attached to this report from the database
       const { data: mediaFiles } = await supabase
         .from("report_media")
@@ -513,11 +544,7 @@ Respond in strict JSON format only, no extra text:
     const deptType = categoryToDept[detectedCategory] ?? "urban_local";
 
     // Prefer a department that actually covers the report's location.
-    // 1) Try an exact match on district (most specific)
-    // 2) Fall back to a match on division (broader area)
-    // 3) Fall back to any active department of the right type, so a
-    //    report never goes unassigned just because no department row
-    //    has district/division data filled in yet
+
     let dept: { id: string } | null = null;
 
     if (district) {
@@ -561,18 +588,24 @@ Respond in strict JSON format only, no extra text:
     console.log("Matched department:", dept);
 
     // ── STEP 4: Update the report row with AI results ──
+    const status: ReportUpdateData["status"] = textVerifyUnavailable
+      ? "pending"
+      : aiResult.is_genuine
+        ? "ai_verified"
+        : "ai_rejected";
+
     const updateData: ReportUpdateData = {
-      ai_verified: aiResult.is_genuine,
+      ai_verified: !textVerifyUnavailable && aiResult.is_genuine,
       ai_confidence_score: aiResult.confidence_score,
       ai_verdict: aiResult.verdict,
       ai_checked_at: new Date().toISOString(),
       sub_category: detectedCategory,
-      status: aiResult.is_genuine ? "ai_verified" : "ai_rejected",
+      status,
       matched_report_id: matchedReportId,
     };
 
     // If report passed and a department was found, assign it immediately
-    if (aiResult.is_genuine && dept) {
+    if (!textVerifyUnavailable && aiResult.is_genuine && dept) {
       updateData.assigned_dept_id = dept.id;
       updateData.assigned_at = new Date().toISOString();
       updateData.status = "assigned";
@@ -596,15 +629,19 @@ Respond in strict JSON format only, no extra text:
       .single();
 
     if (report) {
-      // Send an in-app notification — approved or rejected
+      const notifTitle = textVerifyUnavailable
+        ? "Report Received — Under Review ⏳"
+        : aiResult.is_genuine
+          ? "Report Verified ✅"
+          : "Report Rejected ❌";
+
+      // Send an in-app notification — approved, rejected, or pending review
       const { error: notifError } = await supabase
         .from("notifications")
         .insert({
           user_id: report.citizen_id,
           type: aiResult.is_genuine ? "report_verified" : "report_updated",
-          title: aiResult.is_genuine
-            ? "Report Verified ✅"
-            : "Report Rejected ❌",
+          title: notifTitle,
           body: aiResult.verdict,
           report_id: reportId,
         });
@@ -618,9 +655,7 @@ Respond in strict JSON format only, no extra text:
 
       if (!notifError) {
         await sendPushToUser(report.citizen_id, {
-          title: aiResult.is_genuine
-            ? "Report Verified ✅"
-            : "Report Rejected ❌",
+          title: notifTitle,
           body: aiResult.verdict,
           url: `/report/${reportId}`,
         });

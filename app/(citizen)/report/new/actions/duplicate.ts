@@ -4,157 +4,246 @@ import { createClient } from "@/lib/supabase/server";
 import Groq from "groq-sdk";
 import { extractJson } from "@/lib/groq-json";
 
-// Typed shape of AI comparison result from Groq
+const groq = new Groq({ apiKey: process.env.GROQ_API_KEY! });
+
+// ============================================================
+// Config
+// ============================================================
+const MAX_CANDIDATES = 8; // cap how many reports we send to the LLM per call
+const DUPLICATE_THRESHOLD = 60;
+const GROQ_MODEL = "openai/gpt-oss-120b";
+const GROQ_MAX_TOKENS = 3000; // generous headroom so 8 candidates never truncate
+const GROQ_MAX_RETRIES = 2; // retries only for truncation / malformed JSON
+
+// Slim comparison shape — no per-item reasoning to keep tokens low.
+// We only ask the model for a single reasoning string for the top match.
 interface AIComparison {
   reportId: string;
   similarityScore: number;
+}
+
+interface AIDuplicateResponse {
+  comparisons: AIComparison[];
+  isDuplicate: boolean;
+  topMatchId: string | null;
+  topMatchScore: number;
+  topMatchReasoning: string;
+}
+
+interface DuplicateResult {
+  isDuplicate: boolean;
+  similarityScore: number;
+  matchedReportId: string | null;
   reasoning: string;
 }
 
-function calculateDistance(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
-}
+const defaultResult: DuplicateResult = {
+  isDuplicate: false,
+  similarityScore: 0,
+  matchedReportId: null,
+  reasoning: "No duplicates found",
+};
 
+// ============================================================
+// FUNCTION 1: Get Nearby Reports (Deprecated - kept for compatibility)
+// ============================================================
 export async function getNearbyReports(params: {
   latitude: number;
   longitude: number;
   category?: string;
   radiusKm?: number;
 }) {
-  const supabase = await createClient();
-  const radius = params.radiusKm ?? 0.5;
-
-  try {
-    let query = supabase
-      .from("reports")
-      .select(
-        "id, title, description, sub_category, status, latitude, longitude, created_at",
-      )
-      // CHANGED (today): was -> .eq("status", "ai_verified")
-      // Reason: verifyReport.ts moves status from "ai_verified" to "assigned"
-      // immediately after a department is found, so almost no report ever
-      // stays at "ai_verified" for long. The ai_verified boolean column
-      // stays true regardless of status, so we check that instead.
-      .eq("ai_verified", true)
-      .gt(
-        "created_at",
-        new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-      );
-
-    if (params.category) {
-      query = query.eq("sub_category", params.category);
-    }
-
-    const { data: allReports, error } = await query;
-
-    // ADDED: log query failure / candidate count so production logs make it
-    // easy to tell whether the issue is in the query or the distance filter
-    if (error) {
-      console.error("[getNearbyReports] DB query error:", error.message);
-      return [];
-    }
-    console.log(
-      `[getNearbyReports] Fetched ${allReports?.length ?? 0} ai_verified candidates (category=${params.category ?? "any"})`,
-    );
-
-    if (!allReports) return [];
-
-    const result = allReports
-      .filter((r) => {
-        if (r.latitude == null || r.longitude == null) return false;
-        const dist = calculateDistance(
-          params.latitude,
-          params.longitude,
-          r.latitude,
-          r.longitude,
-        );
-        return dist <= radius;
-      })
-      .sort(
-        (a, b) =>
-          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-      )
-      .slice(0, 5)
-      .map((r) => ({
-        id: r.id,
-        title: r.title,
-        description: r.description,
-        category: r.sub_category,
-        status: r.status,
-        createdAt: r.created_at,
-        latitude: r.latitude!,
-        longitude: r.longitude!,
-        distanceKm: calculateDistance(
-          params.latitude,
-          params.longitude,
-          r.latitude!,
-          r.longitude!,
-        ),
-      }));
-
-    // ADDED: log how many candidates survived the radius filter
-    console.log(
-      `[getNearbyReports] ${result.length} report(s) within ${radius}km`,
-    );
-
-    return result;
-  } catch (err) {
-    console.error("getNearbyReports error:", err);
-    return [];
-  }
+  console.warn(
+    "⚠️ getNearbyReports called - GPS-based detection is deprecated, using address-based instead",
+  );
+  return [];
 }
 
+// ============================================================
+// Helper: normalize an address string for comparison
+// ============================================================
+function normalizeAddress(addr: string): string {
+  return addr
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/[.,;:!?()'"]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// ============================================================
+// Helper: does a candidate report's address match the new report's?
+// Bidirectional substring match on normalized strings.
+// ============================================================
+function isSameLocation(candidateAddr: string, newAddr: string): boolean {
+  const a = normalizeAddress(candidateAddr);
+  const b = normalizeAddress(newAddr);
+  if (!a || !b) return false;
+  return a.includes(b) || b.includes(a);
+}
+
+// ============================================================
+// Helper: build the Groq prompt (kept short — no per-item reasoning
+// requested, which is what was blowing past max_tokens before)
+// ============================================================
+interface CandidateReport {
+  id: string;
+  title: string;
+  description: string;
+  address: string | null;
+  created_at: string;
+  status: string;
+}
+
+function buildPrompt(params: {
+  title: string;
+  description: string;
+  address: string;
+  category: string;
+  candidates: CandidateReport[];
+}): string {
+  const { title, description, address, category, candidates } = params;
+
+  return `আপনি বাংলাদেশের নাগরিক রিপোর্ট যাচাই করছেন। নতুন এবং বিদ্যমান রিপোর্টগুলি তুলনা করুন।
+
+**নতুন রিপোর্ট:**
+- শিরোনাম: ${title}
+- বর্ণনা: ${description}
+- অবস্থান: ${address}
+- ক্যাটাগরি: ${category}
+
+**বিদ্যমান যাচাইকৃত রিপোর্ট (একই বা কাছাকাছি অবস্থানে, গত ৩০ দিন):**
+${candidates
+  .map(
+    (r, i) => `
+${i + 1}. ID: ${r.id}
+   শিরোনাম: "${r.title}"
+   বর্ণনা: "${r.description}"
+   অবস্থান: "${r.address ?? "অজানা"}"
+   তারিখ: ${new Date(r.created_at).toLocaleDateString("bn-BD")}
+   অবস্থা: ${r.status}
+`,
+  )
+  .join("\n")}
+
+**নির্দেশনা:**
+একই ঘটনা কিনা তা দেখুন - শিরোনাম, বর্ণনা এবং অবস্থান অনুযায়ী।
+
+প্রতিটি বিদ্যমান রিপোর্টের জন্য সাদৃশ্য স্কোর (০-১০০) নির্ধারণ করুন:
+- ০-৫০: সম্পূর্ণ ভিন্ন ঘটনা
+- ৫১-৬৯: সম্পর্কিত কিন্তু সম্ভবত ভিন্ন
+- ৭০-১০০: একই ঘটনা (সম্ভাব্য ডুপ্লিকেট)
+
+শুধুমাত্র "topMatchReasoning" ফিল্ডে ব্যাখ্যা দিন (সর্বোচ্চ ১৫ শব্দ)। অন্য কোনো reasoning ফিল্ড লিখবেন না — এটা response সংক্ষিপ্ত রাখতে সাহায্য করবে।
+
+**শুধুমাত্র এই কম্প্যাক্ট JSON ফর্ম্যাটে উত্তর দিন, অন্য কিছু নয় — কোনো markdown, কোনো code fence না:**
+{"comparisons":[{"reportId":"uuid","similarityScore":85}],"isDuplicate":true,"topMatchId":"uuid-or-null","topMatchScore":85,"topMatchReasoning":"সংক্ষিপ্ত কারণ"}`;
+}
+
+// ============================================================
+// Helper: single Groq call with truncation detection
+// ============================================================
+async function callGroqForDuplicates(
+  prompt: string,
+): Promise<{ parsed: AIDuplicateResponse | null; truncated: boolean }> {
+  const response = await groq.chat.completions.create({
+    model: GROQ_MODEL,
+    messages: [{ role: "user", content: prompt }],
+    max_tokens: GROQ_MAX_TOKENS,
+    temperature: 0.15,
+    include_reasoning: false,
+  });
+
+  const choice = response.choices[0];
+  const rawText = choice?.message?.content ?? "";
+  const truncated = choice?.finish_reason === "length";
+
+  if (truncated) {
+    console.warn(
+      "⚠️ [checkDuplicateWithAI] Groq response truncated (finish_reason=length) — JSON likely incomplete",
+    );
+  }
+
+  console.log("📝 Groq Raw Response:", rawText);
+
+  const parsed = extractJson<AIDuplicateResponse>(rawText);
+  return { parsed, truncated };
+}
+
+// ============================================================
+// Helper: call Groq with retry on truncation / bad JSON
+// ============================================================
+async function getDuplicateComparison(
+  prompt: string,
+): Promise<AIDuplicateResponse | null> {
+  let lastTruncated = false;
+
+  for (let attempt = 1; attempt <= GROQ_MAX_RETRIES; attempt++) {
+    try {
+      console.log(
+        `📡 Calling Groq API (attempt ${attempt}/${GROQ_MAX_RETRIES})...`,
+      );
+      const { parsed, truncated } = await callGroqForDuplicates(prompt);
+
+      if (parsed) {
+        console.log("✅ Groq API call successful, JSON parsed");
+        return parsed;
+      }
+
+      lastTruncated = truncated;
+      console.warn(
+        `❌ Failed to extract JSON from Groq response (attempt ${attempt}/${GROQ_MAX_RETRIES}, truncated=${truncated})`,
+      );
+    } catch (groqErr) {
+      console.error(
+        `❌ Groq API call failed (attempt ${attempt}/${GROQ_MAX_RETRIES}):`,
+        groqErr instanceof Error ? groqErr.message : groqErr,
+      );
+    }
+  }
+
+  console.error(
+    `❌ Giving up after ${GROQ_MAX_RETRIES} attempts (lastTruncated=${lastTruncated})`,
+  );
+  return null;
+}
+
+// ============================================================
+// FUNCTION 2: Check Duplicate with AI (Address-based)
+// ============================================================
 export async function checkDuplicateWithAI(params: {
   reportId: string;
   title: string;
   description: string;
   category: string;
-  latitude: number;
-  longitude: number;
-}): Promise<{
-  isDuplicate: boolean;
-  similarityScore: number;
-  matchedReportId: string | null;
-  reasoning: string;
-}> {
+  address?: string | null;
+}): Promise<DuplicateResult> {
   const supabase = await createClient();
-  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY! });
 
-  const defaultResult = {
-    isDuplicate: false,
-    similarityScore: 0,
-    matchedReportId: null,
-    reasoning: "No duplicates found",
-  };
+  console.log("=".repeat(80));
+  console.log("🔍 checkDuplicateWithAI START");
+  console.log("=".repeat(80));
+  console.log("📋 New Report Details:", {
+    reportId: params.reportId,
+    title: params.title,
+    description: params.description,
+    category: params.category,
+    address: params.address,
+  });
 
-  console.log(
-    `[checkDuplicateWithAI] START reportId=${params.reportId} category=${params.category} lat=${params.latitude} lon=${params.longitude}`,
-  );
+  if (!params.address || params.address.trim() === "") {
+    console.warn("⚠️ No address provided - skipping duplicate check");
+    return defaultResult;
+  }
 
   try {
+    console.log("🔄 Fetching candidate reports from database...");
+
     const { data: allReports, error: fetchError } = await supabase
       .from("reports")
-      .select("id, title, description, latitude, longitude, created_at")
+      .select("id, title, description, address, created_at, status")
       .eq("sub_category", params.category)
-      // CHANGED (today): was -> .eq("status", "ai_verified")
-      // Reason: same bug as above — "ai_verified" status is transient, so a
-      // previously verified report (already moved to "assigned" /
-      // "in_progress" etc.) never showed up as a candidate. Checking the
-      // ai_verified boolean instead works regardless of current status.
-      .eq("ai_verified", true)
+      .in("status", ["ai_verified", "assigned", "in_progress"])
       .neq("id", params.reportId)
       .gt(
         "created_at",
@@ -170,162 +259,122 @@ export async function checkDuplicateWithAI(params: {
     }
 
     console.log(
-      `[checkDuplicateWithAI] Fetched ${allReports?.length ?? 0} same-category ai_verified reports (last 30 days)`,
+      `✅ Fetched ${allReports?.length ?? 0} same-category reports (last 30 days)`,
     );
 
     if (!allReports || allReports.length === 0) {
-      console.log(
-        "[checkDuplicateWithAI] No candidate reports found, skipping AI call",
-      );
+      console.log("⚠️ No candidate reports found");
       return defaultResult;
     }
 
+    // Filter by address similarity
     const nearbyReports = allReports.filter((r) => {
-      if (r.latitude == null || r.longitude == null) return false;
-      const dist = calculateDistance(
-        params.latitude,
-        params.longitude,
-        r.latitude,
-        r.longitude,
+      if (!r.address) {
+        console.warn(`⚠️ Report ${r.id} has no address`);
+        return false;
+      }
+      const match = isSameLocation(r.address, params.address!);
+      console.log(
+        `${match ? "✅" : "❌"} Report ${r.id}: address="${r.address}"`,
       );
-      return dist <= 1;
+      return match;
     });
 
     console.log(
-      `[checkDuplicateWithAI] ${nearbyReports.length} of those are within 1km`,
-      nearbyReports.map((r) => ({ id: r.id, title: r.title })),
+      `\n🎯 ${nearbyReports.length} report(s) with same/similar location`,
     );
 
-    if (nearbyReports.length === 0) return defaultResult;
-
-    console.log(
-      `[checkDuplicateWithAI] Sending ${Math.min(nearbyReports.length, 8)} candidates to Groq...`,
-    );
-
-    const prompt = `You are verifying citizen reports from Bangladesh for duplicates.
-
-New report being submitted:
-- Title: ${params.title}
-- Description: ${params.description}
-
-Existing verified reports within 1km (same category, last 30 days):
-${nearbyReports
-  .slice(0, 8)
-  .map(
-    (r, i) => `
-${i + 1}. ID: ${r.id}
-   Title: "${r.title}"
-   Description: "${r.description}"
-   Date: ${new Date(r.created_at).toLocaleDateString("en-BD")}
-`,
-  )
-  .join("\n")}
-
-For each existing report, give a similarity score (0-100):
-- 0-40: Completely different incident
-- 41-69: Related but possibly different
-- 70-100: Same incident (DUPLICATE)
-
-Respond ONLY in strict JSON, no extra text:
-{
-  "comparisons": [
-    {
-      "reportId": "uuid-here",
-      "similarityScore": 85,
-      "reasoning": "Same road damage at same location"
-    }
-  ],
-  "isDuplicate": true,
-  "topMatchId": "uuid-here",
-  "topMatchScore": 85
-}`;
-
-    let response;
-    try {
-      response = await groq.chat.completions.create({
-        model: "openai/gpt-oss-120b",
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 600,
-        temperature: 0.1,
-        // Keep GPT-OSS's internal reasoning out of message.content so it
-        // doesn't break JSON parsing
-        include_reasoning: false,
-      });
-    } catch (groqErr) {
-      // ADDED: catch the Groq API call itself separately (bad key, rate
-      // limit, network) so logs make clear whether the failure is at the
-      // Groq call or later at JSON parsing
-      console.error(
-        "[checkDuplicateWithAI] Groq API call failed:",
-        groqErr instanceof Error ? groqErr.message : groqErr,
-      );
+    if (nearbyReports.length === 0) {
+      console.log("⚠️ No reports at same location");
       return defaultResult;
     }
 
-    const rawText = response.choices[0]?.message?.content ?? "";
-    console.log("[checkDuplicateWithAI] Groq raw response:", rawText);
+    // Cap candidates sent to the LLM — most recent first, so we always
+    // compare against the freshest (most relevant) reports if there are
+    // more than MAX_CANDIDATES matches.
+    const candidates = [...nearbyReports]
+      .sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      )
+      .slice(0, MAX_CANDIDATES);
 
-    const parsed = extractJson<{
-      comparisons: AIComparison[];
-      isDuplicate: boolean;
-      topMatchId: string;
-      topMatchScore: number;
-    }>(rawText);
+    console.log(
+      `\n🤖 Sending ${candidates.length} candidate(s) to Groq for AI comparison...`,
+    );
+
+    const prompt = buildPrompt({
+      title: params.title,
+      description: params.description,
+      address: params.address,
+      category: params.category,
+      candidates,
+    });
+
+    const parsed = await getDuplicateComparison(prompt);
 
     if (!parsed) {
       console.warn(
-        "[checkDuplicateWithAI] Could not extract JSON from Groq response, treating as no-duplicate",
+        "❌ Duplicate check failed after retries — falling back to not-duplicate",
       );
+      console.log("=".repeat(80));
       return defaultResult;
     }
 
-    console.log(
-      `[checkDuplicateWithAI] Parsed result: topMatchId=${parsed.topMatchId} topMatchScore=${parsed.topMatchScore} comparisons=${parsed.comparisons?.length ?? 0}`,
-    );
+    console.log("\n📊 Parsed AI Result:", {
+      isDuplicate: parsed.isDuplicate,
+      topMatchScore: parsed.topMatchScore,
+      topMatchId: parsed.topMatchId,
+      comparisonsCount: parsed.comparisons?.length ?? 0,
+    });
 
-    if (parsed.topMatchScore >= 70) {
-      // Guard against LLM hallucination: only trust topMatchId if it's
-      // actually one of the candidate reports we sent. Otherwise a
-      // hallucinated UUID would fail the FK constraint on `reports`
-      // (matched_report_id) and silently break the whole verification
-      // update, or worse, point to a totally unrelated report.
-      const validMatch = nearbyReports.find((r) => r.id === parsed.topMatchId);
+    const topScore = Number(parsed.topMatchScore) || 0;
+
+    if (topScore >= DUPLICATE_THRESHOLD && parsed.topMatchId) {
+      console.log(
+        `\n🚨 Similarity score ${topScore} >= ${DUPLICATE_THRESHOLD} threshold`,
+      );
+
+      // Guard against AI hallucinating a reportId that isn't in our candidate list
+      const validMatch = candidates.find((r) => r.id === parsed.topMatchId);
 
       if (!validMatch) {
         console.warn(
-          `[checkDuplicateWithAI] AI returned topMatchId="${parsed.topMatchId}" which is not in the candidate list — ignoring, treating as no-duplicate`,
-          { candidateIds: nearbyReports.map((r) => r.id) },
+          `⚠️ AI hallucination detected: topMatchId="${parsed.topMatchId}" not in candidate list`,
+          { candidateIds: candidates.map((r) => r.id) },
         );
+        console.log("=".repeat(80));
         return defaultResult;
       }
 
       const reasoning =
-        parsed.comparisons?.find(
-          (c: AIComparison) => c.reportId === parsed.topMatchId,
-        )?.reasoning ?? "High similarity detected";
+        parsed.topMatchReasoning?.trim() || "High similarity detected";
 
       console.log(
-        `[checkDuplicateWithAI] DUPLICATE confirmed: matchedReportId=${parsed.topMatchId} score=${parsed.topMatchScore} reason="${reasoning}"`,
+        `\n✅ DUPLICATE CONFIRMED:\n   Matched Report ID: ${parsed.topMatchId}\n   Similarity Score: ${topScore}\n   Reason: ${reasoning}`,
       );
+      console.log("=".repeat(80));
 
       return {
         isDuplicate: true,
-        similarityScore: parsed.topMatchScore,
+        similarityScore: topScore,
         matchedReportId: parsed.topMatchId,
         reasoning,
       };
     }
 
     console.log(
-      `[checkDuplicateWithAI] topMatchScore=${parsed.topMatchScore} below threshold (70), not a duplicate`,
+      `\n✅ Similarity score ${topScore} below ${DUPLICATE_THRESHOLD} threshold - NOT a duplicate`,
     );
+    console.log("=".repeat(80));
 
     return defaultResult;
   } catch (err) {
     console.error(
-      "[checkDuplicateWithAI] Unexpected error:",
+      "❌ Unexpected error:",
       err instanceof Error ? err.message : err,
     );
+    console.log("=".repeat(80));
     return defaultResult;
   }
 }
