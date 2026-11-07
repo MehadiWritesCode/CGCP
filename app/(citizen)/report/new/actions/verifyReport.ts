@@ -464,7 +464,7 @@ Respond in strict JSON format only, no extra text:
         title,
         description,
         category: detectedCategory,
-        address: address, // ✅ নতুন - address field থেকে
+        address: address,
       });
 
       console.log("Duplicate check result:", duplicateCheck);
