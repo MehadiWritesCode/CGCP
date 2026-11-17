@@ -5,7 +5,8 @@ import { RegisterForm } from "@/components/auth/register/RegisterForm";
 export default function RegisterPage() {
   return (
     <div className="w-full max-w-md">
-      <Card className="w-full shadow-none border-0 sm:border sm:border-gray-200 sm:shadow-sm rounded-none sm:rounded-xl">
+      <Card className="w-full shadow-none border-0 sm:border sm:border-gray-200 sm:shadow-sm lg:border-0 lg:shadow-none lg:bg-transparent rounded-none sm:rounded-2xl">
+        {" "}
         <CardHeader className="space-y-1 pb-4 pt-6 px-5 sm:px-6">
           <h1 className="text-2xl font-semibold text-gray-900">নিবন্ধন করুন</h1>
           <p className="text-sm text-gray-500">নতুন অ্যাকাউন্ট তৈরি করুন</p>

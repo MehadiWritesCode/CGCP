@@ -27,3 +27,12 @@
   background-size: 1000px 100%;
   animation: shimmer 2s infinite;
 }
+
+@keyframes rickshaw-drive {
+  from {
+    transform: translateX(-120px);
+  }
+  to {
+    transform: translateX(calc(100vw + 120px));
+  }
+}

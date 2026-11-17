@@ -73,22 +73,41 @@ export default function QuickAccess() {
 
         {/* AI Card */}
         <Link href="/chatbot" className="lg:col-span-1">
-          <div className="h-full bg-green-600 rounded-2xl p-5 sm:p-6 flex flex-col justify-between hover:bg-green-700 transition-colors cursor-pointer min-h-[160px] sm:min-h-[200px]">
-            <div>
-              <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center mb-4">
+          <div className="group relative h-full overflow-hidden rounded-2xl bg-gradient-to-br from-green-50 via-white to-emerald-50 border border-green-100 p-5 sm:p-6 flex flex-col justify-between min-h-[160px] sm:min-h-[200px] hover:border-green-300 hover:shadow-md hover:shadow-green-100 transition-all cursor-pointer">
+            {/* Decorative circles */}
+            <div className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full bg-green-100/70" />
+            <div className="pointer-events-none absolute -left-8 -bottom-10 w-32 h-32 rounded-full bg-emerald-100/60 blur-2xl" />
+
+            {/* Dot pattern */}
+            <div
+              className="pointer-events-none absolute right-0 bottom-0 w-1/2 h-1/2 opacity-40"
+              style={{
+                backgroundImage:
+                  "radial-gradient(circle, #86efac 1px, transparent 1px)",
+                backgroundSize: "14px 14px",
+                maskImage:
+                  "linear-gradient(to top left, black, transparent 70%)",
+                WebkitMaskImage:
+                  "linear-gradient(to top left, black, transparent 70%)",
+              }}
+            />
+
+            <div className="relative">
+              <div className="w-11 h-11 rounded-xl bg-green-600 flex items-center justify-center mb-4 shadow-sm shadow-green-200">
                 <Bot className="w-6 h-6 text-white" />
               </div>
-              <h3 className="font-bold text-white text-base leading-snug mb-2">
+              <h3 className="font-bold text-gray-900 text-base leading-snug mb-2">
                 CGCP AI সহায়ক
               </h3>
-              <p className="text-green-100 text-xs leading-relaxed">
+              <p className="text-gray-600 text-xs leading-relaxed">
                 আইন, স্বাস্থ্য, কৃষি ও শিক্ষা বিষয়ে যেকোনো প্রশ্ন — বিনামূল্যে,
                 লগইন ছাড়াই
               </p>
             </div>
-            <div className="mt-5 flex items-center gap-2 text-white text-sm font-semibold">
+
+            <div className="relative mt-5 flex items-center gap-2 text-green-700 text-sm font-semibold">
               জিজ্ঞেস করুন
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </div>
           </div>
         </Link>

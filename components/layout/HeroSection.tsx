@@ -1,11 +1,71 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Bot, BarChart2 } from "lucide-react";
+import {
+  ArrowRight,
+  Bot,
+  BarChart2,
+  ShieldCheck,
+  MapPin,
+  Eye,
+} from "lucide-react";
+
+const features = [
+  { icon: ShieldCheck, label: "AI দিয়ে যাচাইকৃত রিপোর্ট" },
+  { icon: MapPin, label: "লাইভ স্ট্যাটাস ট্র্যাকিং" },
+  { icon: Eye, label: "সম্পূর্ণ স্বচ্ছতা" },
+];
 
 export default function HeroSection() {
   return (
-    <section className="bg-white border-b border-gray-100">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-12 sm:py-16 md:py-20">
+    <section className="relative overflow-hidden bg-white">
+      {/* Desktop background image: right side, full height */}
+      <div className="absolute inset-y-0 right-0 hidden md:block w-[62%] lg:w-[58%]">
+        <Image
+          src="/images/hero-bg.jpg"
+          alt=""
+          fill
+          priority
+          sizes="60vw"
+          className="object-cover object-[85%_center]"
+        />
+
+        {/* Left fade: blends the image into the section background */}
+        <div className="absolute inset-y-0 left-0 w-2/5 bg-gradient-to-r from-white via-white/70 to-transparent" />
+
+        {/* Top fade */}
+        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/80 to-transparent" />
+      </div>
+
+      {/* Mobile background image: faint, behind content */}
+      <div className="absolute inset-0 md:hidden opacity-25">
+        <Image
+          src="/images/hero-bg.jpg"
+          alt=""
+          fill
+          sizes="100vw"
+          className="object-cover object-[75%_bottom]"
+        />
+      </div>
+
+      {/* Soft glow decoration */}
+      <div className="pointer-events-none absolute -left-24 top-1/4 hidden md:block w-96 h-96 rounded-full bg-green-200/40 blur-3xl" />
+
+      {/* Dot pattern decoration */}
+      <div
+        className="pointer-events-none absolute left-0 bottom-0 hidden md:block w-[40%] h-1/2 opacity-40"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle, #86efac 1.2px, transparent 1.2px)",
+          backgroundSize: "22px 22px",
+          maskImage: "linear-gradient(to top right, black, transparent 70%)",
+          WebkitMaskImage:
+            "linear-gradient(to top right, black, transparent 70%)",
+        }}
+      />
+
+      {/* Content */}
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-14 sm:py-20 md:py-28 min-h-[520px] md:min-h-[600px] flex items-center">
         <div className="max-w-2xl">
           {/* Badge */}
           <div className="inline-flex items-center gap-2 bg-green-50 text-green-700 border border-green-200 text-xs font-medium px-3 py-1.5 rounded-full mb-5">
@@ -18,48 +78,58 @@ export default function HeroSection() {
             নাগরিক ও সরকারের মধ্যে{" "}
             <span className="text-green-600 relative inline-block">
               সেতুবন্ধন
-              <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-green-200 rounded-full" />
+              <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-green-300 rounded-full" />
             </span>
           </h1>
 
           {/* Subtext */}
-          <p className="text-gray-500 text-sm sm:text-base leading-relaxed mb-7">
+          <p className="text-gray-600 text-sm sm:text-base leading-relaxed mb-7 max-w-lg">
             রাস্তার সমস্যা, বিদ্যুৎ বিভ্রাট, অপরাধ বা যেকোনো নাগরিক সমস্যা
             সরাসরি কর্তৃপক্ষের কাছে পৌঁছে দিন। স্বচ্ছতা ও জবাবদিহিতা নিশ্চিত
             করুন।
           </p>
 
           {/* CTAs */}
-          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-            {/* Primary */}
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 mb-8">
             <Link href="/register" className="w-full sm:w-auto">
-              <Button className="h-11 w-full sm:w-auto px-7 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold shadow-sm shadow-green-200">
+              <Button className="h-11 w-full sm:w-auto px-7 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold shadow-md shadow-green-200">
                 এখনই শুরু করুন
                 <ArrowRight className="w-4 h-4 ml-1.5" />
               </Button>
             </Link>
 
-            {/* Secondary */}
             <Link href="/chatbot" className="w-full sm:w-auto">
               <Button
                 variant="outline"
-                className="h-11 w-full sm:w-auto px-7 text-sm text-green-600 border-green-200 hover:bg-green-50 gap-2"
+                className="h-11 w-full sm:w-auto px-5 text-sm text-green-700 border-green-200 bg-white/80 backdrop-blur hover:bg-green-50 gap-2"
               >
                 <Bot className="w-4 h-4" />
                 AI সহায়তা নিন
               </Button>
             </Link>
 
-            {/* Tertiary — visually de-emphasized */}
             <Link href="/public-stats" className="w-full sm:w-auto">
               <Button
                 variant="outline"
-                className="h-11 w-full sm:w-auto px-7 text-sm text-green-600 border-green-200 hover:bg-green-50 gap-2"
+                className="h-11 w-full sm:w-auto px-5 text-sm text-green-700 border-green-200 bg-white/80 backdrop-blur hover:bg-green-50 gap-2"
               >
                 <BarChart2 className="w-4 h-4" />
                 পরিসংখ্যান দেখুন
               </Button>
             </Link>
+          </div>
+
+          {/* Feature chips */}
+          <div className="flex flex-wrap gap-2.5">
+            {features.map(({ icon: Icon, label }) => (
+              <div
+                key={label}
+                className="inline-flex items-center gap-2 bg-white/80 backdrop-blur border border-green-100 text-gray-700 text-xs sm:text-sm px-3 py-1.5 rounded-full shadow-sm"
+              >
+                <Icon className="w-4 h-4 text-green-600" />
+                {label}
+              </div>
+            ))}
           </div>
         </div>
       </div>

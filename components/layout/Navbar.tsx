@@ -3,26 +3,63 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { Bot, Download, LogIn, UserPlus, Menu, X } from "lucide-react";
+import {
+  Bot,
+  Download,
+  Menu,
+  X,
+  ArrowRight,
+  LogIn,
+  ChevronRight,
+} from "lucide-react";
 import { useInstallPrompt } from "@/app/hooks/useInstallPrompt";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function Navbar() {
   const { canInstall, handleInstall } = useInstallPrompt();
   const [isOpen, setIsOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   const toggleMenu = () => setIsOpen(!isOpen);
   const closeMenu = () => setIsOpen(false);
 
+  // UI only: add a shadow and stronger blur after the page is scrolled
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // UI only: close the mobile menu with the Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen]);
+
   return (
-    <header className="bg-white border-b border-gray-200 fixed top-0 left-0 right-0 z-50 backdrop-blur-sm bg-white/95">
+    <header
+      className={`fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ${
+        scrolled || isOpen
+          ? "bg-white/90 backdrop-blur-xl border-green-100 shadow-sm shadow-green-900/5"
+          : "bg-white/70 backdrop-blur-md border-transparent"
+      }`}
+    >
+      {/* Thin brand accent line on top */}
+      <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-green-500 via-emerald-400 to-green-600" />
+
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Logo Section */}
         <Link
           href="/"
-          className="flex items-center gap-2 sm:gap-3 shrink-0 hover:opacity-80 transition-opacity"
+          className="group flex items-center gap-2.5 sm:gap-3 shrink-0"
+          onClick={closeMenu}
         >
-          <div className="w-8 sm:w-9 h-8 sm:h-9 rounded-lg overflow-hidden shrink-0 bg-gradient-to-br from-green-600 to-green-700 flex items-center justify-center">
+          <div className="relative w-9 h-9 rounded-xl overflow-hidden shrink-0 bg-green-50 ring-1 ring-green-100 shadow-sm shadow-green-200/60 transition-transform duration-300 group-hover:scale-105">
             <Image
               src="/logo.png"
               alt="CGCP Logo"
@@ -32,47 +69,48 @@ export default function Navbar() {
               priority
             />
           </div>
-          <div className="flex flex-col gap-0">
-            <span className="font-bold text-gray-900 text-sm tracking-tight">
+          <div className="flex flex-col leading-tight">
+            <span className="font-bold text-gray-900 text-[15px] tracking-tight">
               CGCP
             </span>
-            <span className="hidden sm:block text-xs text-gray-500 font-medium">
+            <span className="hidden sm:block text-[11px] text-gray-500 font-medium">
               নাগরিক পোর্টাল
             </span>
           </div>
         </Link>
 
         {/* Desktop Menu */}
-        <div className="hidden sm:flex items-center gap-2">
+        <div className="hidden sm:flex items-center gap-2.5">
           <Link href="/chatbot">
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="text-gray-700 hover:text-gray-900 hover:bg-gray-100 text-xs h-9 px-3 gap-2 transition-colors"
+              className="h-10 px-4 gap-2 rounded-full text-xs font-medium text-green-700 border-green-200 bg-white hover:bg-green-50 hover:border-green-300 shadow-sm transition-all"
             >
-              <Bot className="w-4 h-4" />
-              <span className="font-medium">সহায়তা</span>
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-green-600">
+                <Bot className="w-3 h-3 text-white" />
+              </span>
+              সহায়তা
             </Button>
           </Link>
 
           {canInstall && (
             <button
               onClick={handleInstall}
-              className="inline-flex items-center gap-2 px-4 h-9 text-xs font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors duration-200 shadow-sm hover:shadow-md"
+              className="inline-flex items-center gap-2 px-4 h-10 text-xs font-medium text-green-700 bg-green-50 border border-green-200 hover:bg-green-100 hover:border-green-300 rounded-full transition-colors duration-200"
             >
               <Download className="w-4 h-4" />
               <span>ইনস্টল অ্যাপ</span>
             </button>
           )}
 
-          <div className="w-px h-5 bg-gray-200" />
-
           <Link href="/login">
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="text-gray-700 hover:text-gray-900 hover:bg-gray-100 text-xs h-9 px-4 font-medium transition-colors"
+              className="h-10 px-5 gap-2 rounded-full text-xs font-medium text-gray-700 border-gray-200 bg-white hover:text-green-700 hover:border-green-300 hover:bg-green-50 shadow-sm transition-all"
             >
+              <LogIn className="w-3.5 h-3.5" />
               প্রবেশ
             </Button>
           </Link>
@@ -80,9 +118,10 @@ export default function Navbar() {
           <Link href="/register">
             <Button
               size="sm"
-              className="bg-green-600 hover:bg-green-700 text-white text-xs h-9 px-5 font-medium rounded-lg transition-colors duration-200 shadow-sm hover:shadow-md"
+              className="group/btn h-10 pl-5 pr-4 gap-1.5 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 ring-2 ring-green-100 shadow-md shadow-green-600/30 hover:shadow-lg hover:shadow-green-600/40 transition-all duration-200"
             >
               নিবন্ধন
+              <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover/btn:translate-x-0.5" />
             </Button>
           </Link>
         </div>
@@ -90,8 +129,13 @@ export default function Navbar() {
         {/* Mobile Hamburger */}
         <button
           onClick={toggleMenu}
-          className="sm:hidden flex items-center justify-center w-9 h-9 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+          className={`sm:hidden flex items-center justify-center w-10 h-10 rounded-xl border transition-colors ${
+            isOpen
+              ? "bg-green-50 border-green-200 text-green-700"
+              : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
+          }`}
           aria-label="Toggle menu"
+          aria-expanded={isOpen}
         >
           {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -99,46 +143,69 @@ export default function Navbar() {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="sm:hidden bg-white border-t border-gray-200 shadow-lg animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="max-w-7xl mx-auto px-4 py-3 space-y-1">
-            <Link href="/chatbot" onClick={closeMenu}>
-              <button
-                className="w-full border-1 border-gray-600 flex items-center justify-center
-               gap-3 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
-              >
-                <Bot className="w-4 h-4 text-green-600" />
-                <span>সহায়তা</span>
-              </button>
-            </Link>
+        <>
+          {/* Dim backdrop: tap outside to close */}
+          <div
+            className="sm:hidden fixed inset-0 top-16 bg-gray-900/20 backdrop-blur-[2px] -z-10"
+            onClick={closeMenu}
+            aria-hidden="true"
+          />
 
-            {canInstall && (
-              <button
-                onClick={() => {
-                  handleInstall();
-                  closeMenu();
-                }}
-                className="mt-2 w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                <span>অ্যাপ ইনস্টল করুন</span>
-              </button>
-            )}
+          <div className="sm:hidden relative overflow-hidden bg-white border-t border-green-100 shadow-xl shadow-green-900/10 animate-in fade-in slide-in-from-top-2 duration-200">
+            {/* Soft decorative glow */}
+            <div className="pointer-events-none absolute -right-16 -top-16 w-48 h-48 rounded-full bg-green-100/70 blur-3xl" />
 
-            <div className="py-1" />
+            <div className="relative max-w-7xl mx-auto px-4 py-4 space-y-3">
+              <Link href="/chatbot" onClick={closeMenu} className="block">
+                <div className="flex items-center gap-3 p-3 rounded-2xl border border-green-100 bg-gradient-to-br from-green-50 via-white to-emerald-50 hover:border-green-300 transition-colors">
+                  <div className="w-10 h-10 rounded-xl bg-green-600 flex items-center justify-center shadow-sm shadow-green-200 shrink-0">
+                    <Bot className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-gray-900">
+                      সহায়তা
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      AI সহায়কের কাছে প্রশ্ন করুন
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
+                </div>
+              </Link>
 
-            <Link href="/login" onClick={closeMenu}>
-              <button className="w-full border-1 border-gray-600  flex items-center justify-center px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
-                প্রবেশ করুন
-              </button>
-            </Link>
+              {canInstall && (
+                <button
+                  onClick={() => {
+                    handleInstall();
+                    closeMenu();
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-green-700 bg-green-50 border border-green-200 hover:bg-green-100 rounded-xl transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>অ্যাপ ইনস্টল করুন</span>
+                </button>
+              )}
 
-            <Link href="/register" onClick={closeMenu}>
-              <button className=" mt-2 w-full flex items-center justify-center px-4 py-2.5 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors">
-                নিবন্ধন করুন
-              </button>
-            </Link>
+              <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent" />
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link href="/login" onClick={closeMenu}>
+                  <button className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-700 bg-white border border-gray-200 hover:border-green-300 hover:text-green-700 rounded-xl transition-colors">
+                    <LogIn className="w-4 h-4" />
+                    প্রবেশ
+                  </button>
+                </Link>
+
+                <Link href="/register" onClick={closeMenu}>
+                  <button className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 rounded-xl shadow-md shadow-green-600/25 transition-all">
+                    নিবন্ধন
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </Link>
+              </div>
+            </div>
           </div>
-        </div>
+        </>
       )}
     </header>
   );
