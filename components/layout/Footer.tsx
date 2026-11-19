@@ -21,7 +21,6 @@ const quickLinks = [
   { label: "নিবন্ধন", href: "/register" },
 ];
 
-// Replace the LinkedIn URL with your real profile link
 const socials = [
   {
     label: "ইমেইল",
@@ -47,8 +46,13 @@ const socials = [
     ),
   },
 ];
+const SOURCE_URL = "https://github.com/MehadiWritesCode/cgcp";
 
 export default function Footer() {
+  const year = new Date().getFullYear().toLocaleString("bn-BD", {
+    useGrouping: false,
+  });
+
   return (
     <footer className="relative overflow-hidden border-t border-green-100 bg-gradient-to-b from-white to-green-50/60">
       {/* Soft decorative glow */}
@@ -132,12 +136,21 @@ export default function Footer() {
         </div>
 
         {/* Bottom bar */}
+        {/* Bottom bar */}
         <div className="mt-8 pt-5 border-t border-green-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-center">
           <p className="text-xs text-gray-400">
-            © ২০২৬ CGCP — নাগরিক সরকার সংযোগ প্ল্যাটফর্ম
+            © {year} CGCP — নাগরিক সরকার সংযোগ প্ল্যাটফর্ম
           </p>
           <p className="text-xs text-gray-400">
-            সর্বস্বত্ব সংরক্ষিত • মোঃ মেহেদী হাসান
+            সর্বস্বত্ব সংরক্ষিত • মোঃ মেহেদী হাসান •{" "}
+            <a
+              href={SOURCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-green-700 underline underline-offset-2 transition-colors"
+            >
+              সোর্স কোড (AGPL-3.0)
+            </a>
           </p>
         </div>
       </div>
