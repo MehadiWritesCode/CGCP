@@ -31,6 +31,7 @@ import { MediaSection } from "./MediaSection";
 import { ToggleRow } from "./ToggleRow";
 import type { MediaFile } from "./MediaSection";
 import { Topbar } from "../../Topbar";
+import { useRouter } from "next/navigation";
 
 interface NewReportFormProps {
   profileLocation: ProfileData | null;
@@ -48,6 +49,8 @@ export function NewReportForm({ profileLocation }: NewReportFormProps) {
     resolver: zodResolver(reportSchema),
     defaultValues: { is_anonymous: false, is_emergency: false },
   });
+
+  const router = useRouter();
 
   const {
     watch,
@@ -79,7 +82,15 @@ export function NewReportForm({ profileLocation }: NewReportFormProps) {
   };
 
   const onSubmit: SubmitHandler<ReportFormData> = async (data) => {
+    const t0 = Date.now();
+    console.log("[NewReportForm] ▶ submit started", {
+      mediaCount: mediaFiles.length,
+      mediaSizesKB: mediaFiles.map((m) => Math.round(m.file.size / 1024)),
+      hasGps: !!gpsLocation,
+    });
+
     setLoading(true);
+    let navigating = false;
     const fd = new FormData();
 
     (Object.keys(data) as (keyof ReportFormData)[]).forEach((key) => {
@@ -93,20 +104,55 @@ export function NewReportForm({ profileLocation }: NewReportFormProps) {
 
     mediaFiles.forEach((m) => fd.append("media", m.file));
 
-    const result = await createReportAction(fd);
+    try {
+      console.log("[NewReportForm] calling createReportAction...");
+      const result = await createReportAction(fd);
+      console.log(
+        `[NewReportForm] action returned after ${Date.now() - t0}ms`,
+        result,
+      );
 
-    // redirect happens inside action on success, so result only arrives on error
-    if (result && !result.success) {
-      toast.error(result.message);
-      if (result.errors) {
-        for (const [field, messages] of Object.entries(result.errors)) {
-          methods.setError(field as keyof ReportFormData, {
-            message: (messages as string[])[0],
-          });
+      // redirect happens inside action on success, so result only arrives on error
+      if (result && !result.success) {
+        toast.error(result.message);
+        if (result.errors) {
+          for (const [field, messages] of Object.entries(result.errors)) {
+            methods.setError(field as keyof ReportFormData, {
+              message: (messages as string[])[0],
+            });
+          }
         }
       }
+
+      if (result?.success && "reportId" in result) {
+        navigating = true;
+        router.push(`/report/${result.reportId}`);
+      }
+    } catch (err) {
+      const digest = (err as { digest?: string })?.digest;
+
+      // Next.js redirect() throws a special error — must be rethrown, not swallowed
+      if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) {
+        console.log(
+          `[NewReportForm] redirect OK after ${Date.now() - t0}ms →`,
+          digest,
+        );
+        throw err;
+      }
+
+      console.error(
+        `[NewReportForm] ✖ action FAILED after ${Date.now() - t0}ms:`,
+        err,
+      );
+      console.error("[NewReportForm] error name/message:", {
+        name: err instanceof Error ? err.name : typeof err,
+        message: err instanceof Error ? err.message : String(err),
+        digest,
+      });
+      toast.error("রিপোর্ট জমা দিতে সমস্যা হয়েছে, আবার চেষ্টা করুন");
+    } finally {
+      if (!navigating) setLoading(false);
     }
-    setLoading(false);
   };
 
   return (

@@ -23,3 +23,4 @@ export { ReopenButton } from "./ui/ReOpenButton";
 export { ShareButton } from "./ui/ShareButton";
 export { STATUS_CONFIG, CATEGORY_LABEL, CATEGORY_GROUP } from "./constants";
 export { DownloadPdfButton } from "./ui/DownloadPdfButton";
+export { VerifyingBanner } from "./VerifyingBanner";

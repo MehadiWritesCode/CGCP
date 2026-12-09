@@ -29,6 +29,7 @@ import {
   ReopenButton,
   ShareButton,
   DownloadPdfButton,
+  VerifyingBanner,
 } from "@/components/citizen/report/report-details";
 
 interface Props {
@@ -39,6 +40,16 @@ export default async function ReportDetailPage({ params }: Props) {
   const { id } = await params;
 
   const result = await getReportDetail(id);
+  console.log(
+    "[ReportDetailPage] id:",
+    id,
+    "error:",
+    result.error,
+    "status:",
+    result.data?.status,
+    "ai_checked_at:",
+    result.data?.ai_checked_at,
+  );
 
   if (result.error === "UNAUTHORIZED") redirect("/login");
   if (result.error === "NOT_FOUND" || result.error === "PARSE_ERROR")
@@ -83,7 +94,9 @@ export default async function ReportDetailPage({ params }: Props) {
         </div>
 
         <MediaGallery media={report.report_media} />
-
+        <VerifyingBanner
+          active={report.status === "pending" && !report.ai_checked_at}
+        />
         <AIVerdict report={report} />
 
         {report.departments && (
