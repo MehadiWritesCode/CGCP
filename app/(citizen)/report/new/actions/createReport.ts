@@ -169,10 +169,12 @@ export async function createReportAction(formData: FormData) {
     title: data.title,
     description: data.description,
     district: data.district,
+    upazila: data.upazila,
     division: data.division,
     latitude: lat ? parseFloat(lat as string) : 0,
     longitude: lng ? parseFloat(lng as string) : 0,
     address: data.address,
+    citizenId: user.id,
   };
 
   console.log(`${TAG} scheduling background verification (${lap()})`);

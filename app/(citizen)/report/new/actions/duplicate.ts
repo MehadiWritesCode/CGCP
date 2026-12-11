@@ -57,19 +57,6 @@ const defaultResult: DuplicateResult = {
 };
 
 // ============================================================
-// FUNCTION 1: Get Nearby Reports (Deprecated - kept for compatibility)
-// ============================================================
-export async function getNearbyReports(params: {
-  latitude: number;
-  longitude: number;
-  category?: string;
-  radiusKm?: number;
-}) {
-  console.warn(
-    "⚠️ getNearbyReports called - GPS-based detection is deprecated, using address-based instead",
-  );
-  return [];
-}
 
 // ============================================================
 // Helper: normalize an address string for comparison
@@ -229,6 +216,8 @@ export async function checkDuplicateWithAI(params: {
   description: string;
   category: string;
   address?: string | null;
+  district?: string | null;
+  upazila?: string | null;
 }): Promise<DuplicateResult> {
   const supabase = await createClient();
 
@@ -251,7 +240,7 @@ export async function checkDuplicateWithAI(params: {
   try {
     console.log("🔄 Fetching candidate reports from database...");
 
-    const { data: allReports, error: fetchError } = await supabase
+    let query = supabase
       .from("reports")
       .select("id, title, description, address, created_at, status")
       .eq("sub_category", params.category)
@@ -260,7 +249,19 @@ export async function checkDuplicateWithAI(params: {
       .gt(
         "created_at",
         new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-      );
+      )
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (params.district) {
+      query = query.eq("district", params.district);
+    }
+
+    if (params.upazila) {
+      query = query.eq("upazila", params.upazila);
+    }
+
+    const { data: allReports, error: fetchError } = await query;
 
     if (fetchError) {
       console.error(

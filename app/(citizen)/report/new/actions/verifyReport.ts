@@ -95,13 +95,15 @@ const categoryToDept: Record<
 // NOTE: category is intentionally absent — AI detects it automatically
 interface VerifyParams {
   reportId: string;
+  citizenId: string;
   title: string;
   description: string;
   district: string | null;
+  upazila: string | null;
   division: string | null;
   latitude: number;
   longitude: number;
-  address?: string | null; // ✅ নতুন parameter - address field থেকে আসবে
+  address?: string | null;
 }
 
 // Shape of the result after checking one image
@@ -418,7 +420,16 @@ async function verifyTextWithGroq(prompt: string): Promise<TextVerifyResult> {
 export async function verifyReportAction(params: VerifyParams) {
   console.log("AI verification started for report:", params.reportId);
 
-  const { reportId, title, description, district, division, address } = params;
+  const {
+    reportId,
+    citizenId,
+    title,
+    description,
+    district,
+    upazila,
+    division,
+    address,
+  } = params;
 
   try {
     // Create a Supabase server client for DB operations
@@ -476,7 +487,9 @@ Respond in strict JSON format only, no extra text:
         title,
         description,
         category: detectedCategory,
-        address: address,
+        address,
+        district,
+        upazila,
       });
 
       console.log("Duplicate check result:", duplicateCheck);
@@ -634,44 +647,35 @@ Respond in strict JSON format only, no extra text:
 
     // ── STEP 5: Notify the citizen about their report status ──
     // First get the citizen's user ID from the report
-    const { data: report } = await supabase
-      .from("reports")
-      .select("citizen_id")
-      .eq("id", reportId)
-      .single();
 
-    if (report) {
-      const notifTitle = textVerifyUnavailable
-        ? "Report Received — Under Review ⏳"
-        : aiResult.is_genuine
-          ? "Report Verified ✅"
-          : "Report Rejected ❌";
+    const notifTitle = textVerifyUnavailable
+      ? "Report Received — Under Review ⏳"
+      : aiResult.is_genuine
+        ? "Report Verified ✅"
+        : "Report Rejected ❌";
 
-      // Send an in-app notification — approved, rejected, or pending review
-      const { error: notifError } = await supabase
-        .from("notifications")
-        .insert({
-          user_id: report.citizen_id,
-          type: aiResult.is_genuine ? "report_verified" : "report_updated",
-          title: notifTitle,
-          body: aiResult.verdict,
-          report_id: reportId,
-        });
+    // Send in-app notification
+    const { error: notifError } = await supabase.from("notifications").insert({
+      user_id: citizenId,
+      type: aiResult.is_genuine ? "report_verified" : "report_updated",
+      title: notifTitle,
+      body: aiResult.verdict,
+      report_id: reportId,
+    });
 
-      if (notifError) {
-        console.error(
-          "[verifyReport] Failed to insert citizen notification:",
-          notifError.message,
-        );
-      }
+    if (notifError) {
+      console.error(
+        "[verifyReport] Failed to insert citizen notification:",
+        notifError.message,
+      );
+    }
 
-      if (!notifError) {
-        await sendPushToUser(report.citizen_id, {
-          title: notifTitle,
-          body: aiResult.verdict,
-          url: `/report/${reportId}`,
-        });
-      }
+    if (!notifError) {
+      await sendPushToUser(citizenId, {
+        title: notifTitle,
+        body: aiResult.verdict,
+        url: `/report/${reportId}`,
+      });
     }
 
     return { success: true, result: aiResult };
