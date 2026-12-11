@@ -18,6 +18,8 @@ import FeaturesSection from "@/components/layout/FeaturesSection";
 import CTASection from "@/components/layout/CTASection";
 import Footer from "@/components/layout/Footer";
 
+export const revalidate = 300;
+
 export default function HomePage() {
   return (
     <main className="min-h-screen bg-[#f8faf8]">

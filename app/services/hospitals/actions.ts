@@ -16,6 +16,9 @@ import { createClient } from "@/lib/supabase/server";
 
 const PAGE_SIZE = 20;
 
+const HOSPITAL_COLUMNS =
+  "id, name, type, phone, emergency_phone, address, division, district, upazila, beds, has_emergency, latitude, longitude";
+
 export interface HospitalQueryParams {
   page: number;
   search?: string;
@@ -41,12 +44,49 @@ export interface HospitalResult {
   latitude: number | null;
   longitude: number | null;
   distance?: number;
+  review_count: number;
+  avg_rating: number | null;
 }
 
 export interface GetHospitalsPageResponse {
   data: HospitalResult[];
   hasMore: boolean;
   total?: number;
+}
+
+type HospitalBase = Omit<HospitalResult, "review_count" | "avg_rating">;
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+async function attachReviewStats(
+  supabase: ServerClient,
+  hospitals: HospitalBase[],
+): Promise<HospitalResult[]> {
+  if (hospitals.length === 0) return [];
+
+  const { data } = await supabase
+    .from("hospital_reviews")
+    .select("hospital_id, rating")
+    .in(
+      "hospital_id",
+      hospitals.map((h) => h.id),
+    );
+
+  const stats = new Map<string, { sum: number; count: number }>();
+  data?.forEach((r) => {
+    const current = stats.get(r.hospital_id) ?? { sum: 0, count: 0 };
+    current.sum += r.rating;
+    current.count += 1;
+    stats.set(r.hospital_id, current);
+  });
+
+  return hospitals.map((h) => {
+    const s = stats.get(h.id);
+    return {
+      ...h,
+      review_count: s?.count ?? 0,
+      avg_rating: s ? Math.round((s.sum / s.count) * 10) / 10 : null,
+    };
+  });
 }
 
 export async function getHospitalsPage(
@@ -72,10 +112,8 @@ export async function getHospitalsPage(
         throw new Error("নিকটতম হাসপাতাল খুঁজতে সমস্যা হয়েছে");
       }
 
-      const hospitals = (data ?? []).map((h) => ({
-        ...h,
-        distance: h.distance,
-      })) as HospitalResult[];
+      const base = (data ?? []) as unknown as HospitalBase[];
+      const hospitals = await attachReviewStats(supabase, base);
 
       return {
         data: hospitals,
@@ -85,13 +123,13 @@ export async function getHospitalsPage(
 
     if (params.favoritesOnly) {
       if (!params.favorites || params.favorites.length === 0) {
-        return { data: [], hasMore: false };
+        return { data: [], hasMore: false, total: 0 };
       }
     }
 
     let query = supabase
       .from("hospitals")
-      .select("*", { count: "exact" })
+      .select(HOSPITAL_COLUMNS, { count: "exact" })
       .eq("is_active", true)
       .order("name")
       .range(from, to);
@@ -100,18 +138,18 @@ export async function getHospitalsPage(
       query = query.eq("has_emergency", true);
     }
 
-    if (params.favoritesOnly) {
-      query = query.in("id", params.favorites!);
+    if (params.favoritesOnly && params.favorites) {
+      query = query.in("id", params.favorites);
     }
 
-    if (params.search?.trim()) {
-      const searchTerm = params.search.trim();
+    const term = (params.search ?? "").replace(/[,()%*\\]/g, " ").trim();
+    if (term) {
       query = query.or(
-        `name.ilike.%${searchTerm}%,` +
-          `district.ilike.%${searchTerm}%,` +
-          `upazila.ilike.%${searchTerm}%,` +
-          `address.ilike.%${searchTerm}%,` +
-          `type.ilike.%${searchTerm}%`,
+        `name.ilike.%${term}%,` +
+          `district.ilike.%${term}%,` +
+          `upazila.ilike.%${term}%,` +
+          `address.ilike.%${term}%,` +
+          `type.ilike.%${term}%`,
       );
     }
 
@@ -122,63 +160,17 @@ export async function getHospitalsPage(
       throw new Error("হাসপাতাল তালিকা আনতে সমস্যা হয়েছে");
     }
 
+    const rows = (data ?? []) as unknown as HospitalBase[];
+    const hospitals = await attachReviewStats(supabase, rows);
+    const total = count ?? 0;
+
     return {
-      data: (data ?? []) as HospitalResult[],
-      hasMore: (data?.length ?? 0) === PAGE_SIZE,
-      total: count ?? 0,
+      data: hospitals,
+      hasMore: from + rows.length < total,
+      total,
     };
   } catch (error) {
     console.error("getHospitalsPage error:", error);
     throw error;
-  }
-}
-
-/**
- * Get total count of hospitals matching filters
- */
-export async function getHospitalsCount(
-  params: Omit<HospitalQueryParams, "page">,
-): Promise<number> {
-  const supabase = await createClient();
-
-  try {
-    let query = supabase
-      .from("hospitals")
-      .select("id", { count: "exact" })
-      .eq("is_active", true);
-
-    if (params.emergencyOnly) {
-      query = query.eq("has_emergency", true);
-    }
-
-    if (params.favoritesOnly) {
-      if (!params.favorites || params.favorites.length === 0) {
-        return 0;
-      }
-      query = query.in("id", params.favorites);
-    }
-
-    if (params.search?.trim()) {
-      const searchTerm = params.search.trim();
-      query = query.or(
-        `name.ilike.%${searchTerm}%,` +
-          `district.ilike.%${searchTerm}%,` +
-          `upazila.ilike.%${searchTerm}%,` +
-          `address.ilike.%${searchTerm}%,` +
-          `type.ilike.%${searchTerm}%`,
-      );
-    }
-
-    const { count, error } = await query;
-
-    if (error) {
-      console.error("Count error:", error);
-      return 0;
-    }
-
-    return count ?? 0;
-  } catch (error) {
-    console.error("getHospitalsCount error:", error);
-    return 0;
   }
 }

@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import StarRating from "./StarRating";
 
 interface Review {
   id: string;
+  user_id: string;
   rating: number;
   comment: string | null;
   created_at: string;
@@ -33,80 +34,93 @@ interface Review {
 
 interface HospitalReviewsProps {
   hospitalId: string;
+  initialCount?: number;
+  initialAvg?: number | null;
 }
 
-export default function HospitalReviews({ hospitalId }: HospitalReviewsProps) {
+const REVIEW_SELECT =
+  "id, user_id, rating, comment, created_at, profiles(full_name, avatar_url)";
+
+export default function HospitalReviews({
+  hospitalId,
+  initialCount = 0,
+  initialAvg = null,
+}: HospitalReviewsProps) {
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [existingReview, setExistingReview] = useState<Review | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [avgRating, setAvgRating] = useState<number | null>(null);
+  const [count, setCount] = useState(initialCount);
+  const [avgRating, setAvgRating] = useState<number | null>(initialAvg);
 
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<string | null> => {
     setLoading(true);
 
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    setUserId(user?.id ?? null);
+    const uid = user?.id ?? null;
+    setUserId(uid);
 
     const { data } = await supabase
       .from("hospital_reviews")
-      .select(
-        "id, rating, comment, created_at, profiles(full_name, avatar_url)",
-      )
+      .select(REVIEW_SELECT)
       .eq("hospital_id", hospitalId)
       .order("created_at", { ascending: false });
 
-    const list = (data as Review[]) ?? [];
+    const list = (data as unknown as Review[]) ?? [];
     setReviews(list);
+    setCount(list.length);
+    setAvgRating(
+      list.length > 0
+        ? Math.round(
+            (list.reduce((sum, r) => sum + r.rating, 0) / list.length) * 10,
+          ) / 10
+        : null,
+    );
 
-    if (list.length > 0) {
-      const avg = list.reduce((sum, r) => sum + r.rating, 0) / list.length;
-      setAvgRating(Math.round(avg * 10) / 10);
+    const mine = uid ? (list.find((r) => r.user_id === uid) ?? null) : null;
+    setExistingReview(mine);
+    if (mine) {
+      setRating(mine.rating);
+      setComment(mine.comment ?? "");
     }
 
-    if (user) {
-      const { data: myReview } = await supabase
-        .from("hospital_reviews")
-        .select(
-          "id, rating, comment, created_at, profiles(full_name, avatar_url)",
-        )
-        .eq("hospital_id", hospitalId)
-        .eq("user_id", user.id)
-        .single();
-
-      if (myReview) {
-        setExistingReview(myReview as Review);
-        setRating(myReview.rating);
-        setComment(myReview.comment ?? "");
-      }
-    }
-
+    setLoaded(true);
     setLoading(false);
-  }, [hospitalId]);
+    return uid;
+  }, [supabase, hospitalId]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  async function handleToggleList() {
+    if (expanded) {
+      setExpanded(false);
+      return;
+    }
+    setExpanded(true);
+    if (!loaded) await load();
+  }
+
+  async function handleWrite() {
+    const uid = loaded ? userId : await load();
+    if (!uid) {
+      router.push("/login");
+      return;
+    }
+    setShowForm(true);
+  }
 
   async function handleSubmit() {
     if (!userId || rating === 0) return;
     setSubmitting(true);
-
-    const payload = {
-      hospital_id: hospitalId,
-      user_id: userId,
-      rating,
-      comment: comment.trim() || null,
-    };
 
     if (existingReview) {
       await supabase
@@ -114,12 +128,17 @@ export default function HospitalReviews({ hospitalId }: HospitalReviewsProps) {
         .update({ rating, comment: comment.trim() || null })
         .eq("id", existingReview.id);
     } else {
-      await supabase.from("hospital_reviews").insert(payload);
+      await supabase.from("hospital_reviews").insert({
+        hospital_id: hospitalId,
+        user_id: userId,
+        rating,
+        comment: comment.trim() || null,
+      });
     }
 
     setSubmitting(false);
     setShowForm(false);
-    load();
+    await load();
   }
 
   async function handleDelete() {
@@ -131,7 +150,7 @@ export default function HospitalReviews({ hospitalId }: HospitalReviewsProps) {
     setExistingReview(null);
     setRating(0);
     setComment("");
-    load();
+    await load();
   }
 
   function formatDate(iso: string) {
@@ -144,12 +163,11 @@ export default function HospitalReviews({ hospitalId }: HospitalReviewsProps) {
 
   return (
     <div className="pt-2 border-t border-gray-100 space-y-3">
-      {/* Summary */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <MessageSquare className="w-3.5 h-3.5 text-gray-400" />
           <span className="text-xs text-gray-500">
-            {reviews.length}টি রিভিউ
+            {count}টি রিভিউ
             {avgRating && (
               <span className="ml-1.5 font-medium text-gray-700">
                 · ★ {avgRating}
@@ -158,23 +176,26 @@ export default function HospitalReviews({ hospitalId }: HospitalReviewsProps) {
           </span>
         </div>
 
-        {!showForm && (
-          <button
-            onClick={() => {
-              if (!userId) {
-                router.push("/login");
-                return;
-              }
-              setShowForm(true);
-            }}
-            className="text-xs text-green-600 hover:underline"
-          >
-            {existingReview ? "রিভিউ সম্পাদনা করুন" : "+ রিভিউ দিন"}
-          </button>
-        )}
+        <div className="flex items-center gap-3">
+          {count > 0 && (
+            <button
+              onClick={handleToggleList}
+              className="text-xs text-gray-500 hover:underline"
+            >
+              {expanded ? "লুকান" : "রিভিউ দেখুন"}
+            </button>
+          )}
+          {!showForm && (
+            <button
+              onClick={handleWrite}
+              className="text-xs text-green-600 hover:underline"
+            >
+              {existingReview ? "রিভিউ সম্পাদনা করুন" : "+ রিভিউ দিন"}
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Review Form */}
       {showForm && (
         <div className="bg-gray-50 rounded-lg p-3 space-y-2.5">
           <div className="space-y-1">
@@ -223,34 +244,34 @@ export default function HospitalReviews({ hospitalId }: HospitalReviewsProps) {
         </div>
       )}
 
-      {/* Reviews List */}
-      {loading ? (
-        <div className="flex justify-center py-4">
-          <Loader2 className="w-4 h-4 animate-spin text-gray-300" />
-        </div>
-      ) : reviews.length > 0 ? (
-        <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1">
-          {reviews.map((review) => (
-            <div key={review.id} className="space-y-1">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-gray-700">
-                    {review.profiles?.full_name ?? "ব্যবহারকারী"}
+      {expanded &&
+        (loading ? (
+          <div className="flex justify-center py-4">
+            <Loader2 className="w-4 h-4 animate-spin text-gray-300" />
+          </div>
+        ) : reviews.length > 0 ? (
+          <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1">
+            {reviews.map((review) => (
+              <div key={review.id} className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-gray-700">
+                      {review.profiles?.full_name ?? "ব্যবহারকারী"}
+                    </span>
+                    <StarRating value={review.rating} readonly size="sm" />
+                  </div>
+                  <span className="text-xs text-gray-400">
+                    {formatDate(review.created_at)}
                   </span>
-                  <StarRating value={review.rating} readonly size="sm" />
                 </div>
-                <span className="text-xs text-gray-400">
-                  {formatDate(review.created_at)}
-                </span>
+                {review.comment && (
+                  <p className="text-xs text-gray-600">{review.comment}</p>
+                )}
+                <div className="border-b border-gray-50" />
               </div>
-              {review.comment && (
-                <p className="text-xs text-gray-600">{review.comment}</p>
-              )}
-              <div className="border-b border-gray-50" />
-            </div>
-          ))}
-        </div>
-      ) : null}
+            ))}
+          </div>
+        ) : null)}
     </div>
   );
 }

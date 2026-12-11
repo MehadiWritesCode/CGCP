@@ -21,68 +21,6 @@ interface UpdateProfileData {
   department_id?: string | null;
 }
 
-export async function getAllUsers(search?: string) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
-
-  try {
-    let query = supabase
-      .from("profiles")
-      .select(
-        `
-        id,
-        full_name,
-        email,
-        role,
-        phone,
-        is_active,
-        is_profile_complete,
-        created_at,
-        department_id,
-        division,
-        district
-      `,
-      )
-      .order("created_at", { ascending: false });
-
-    if (search) {
-      query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`);
-    }
-
-    const { data: users } = await query;
-
-    // Get department names
-    const { data: departments } = await supabase
-      .from("departments")
-      .select("id, name, type");
-
-    const deptMap = new Map(departments?.map((d) => [d.id, d]) || []);
-
-    return users?.map((u) => ({
-      ...u,
-      department: u.department_id ? deptMap.get(u.department_id) : null,
-    }));
-  } catch (error) {
-    console.error("Error fetching users:", error);
-    return null;
-  }
-}
-
 export async function getUserDetail(userId: string) {
   const cookieStore = await cookies();
   const supabase = createServerClient(

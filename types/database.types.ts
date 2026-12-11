@@ -1,15 +1,3 @@
-/*
- * CGCP - Citizen-Government Connect Platform
- * Copyright (C) 2026 Md. Mehadi Hasan
- *
- * SPDX-License-Identifier: AGPL-3.0-only
- *
- * Licensed under the GNU AGPL-3.0-only, with additional terms under
- * Section 7 of the AGPL-3.0. See LICENSE and NOTICE for details.
- *
- * Original Author: Md. Mehadi Hasan
- */
-
 export type Json =
   | string
   | number
@@ -41,6 +29,7 @@ export type Database = {
           snapshot_date: string;
           total_reports: number | null;
         };
+        ComputedFields: never;
         Insert: {
           avg_resolution_hours?: number | null;
           by_category?: Json | null;
@@ -81,6 +70,7 @@ export type Database = {
           session_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           clickbait_score?: number | null;
           created_at?: string | null;
@@ -118,8 +108,9 @@ export type Database = {
           wholesale_min_price: number | null;
           wholesale_unit: string | null;
         };
+        ComputedFields: never;
         Insert: {
-          avg_price?: number | null;
+          avg_price?: never;
           category: string;
           district?: string | null;
           id?: never;
@@ -135,7 +126,7 @@ export type Database = {
           wholesale_unit?: string | null;
         };
         Update: {
-          avg_price?: number | null;
+          avg_price?: never;
           category?: string;
           district?: string | null;
           id?: never;
@@ -160,6 +151,7 @@ export type Database = {
           id: string;
           last_message_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           citizen_id: string;
           created_at?: string;
@@ -211,6 +203,7 @@ export type Database = {
           sender_id: string;
           sender_role: string;
         };
+        ComputedFields: never;
         Insert: {
           content?: string | null;
           conversation_id: string;
@@ -277,17 +270,18 @@ export type Database = {
         Row: {
           created_at: string;
           id: string;
-          messages: Json;
+          messages: NonNullable<Json>;
           title: string | null;
           token_count: number | null;
           topic: Database["public"]["Enums"]["chat_topic"];
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
-          messages?: Json;
+          messages?: NonNullable<Json>;
           title?: string | null;
           token_count?: number | null;
           topic?: Database["public"]["Enums"]["chat_topic"];
@@ -297,7 +291,7 @@ export type Database = {
         Update: {
           created_at?: string;
           id?: string;
-          messages?: Json;
+          messages?: NonNullable<Json>;
           title?: string | null;
           token_count?: number | null;
           topic?: Database["public"]["Enums"]["chat_topic"];
@@ -328,6 +322,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           conversation_id: string;
           is_typing?: boolean;
@@ -379,6 +374,7 @@ export type Database = {
           subject: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           against_dept_id?: string | null;
           body: string;
@@ -474,6 +470,7 @@ export type Database = {
           type: Database["public"]["Enums"]["department_type"];
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           created_at?: string;
@@ -513,6 +510,7 @@ export type Database = {
           rating: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           comment?: string | null;
           created_at?: string | null;
@@ -572,6 +570,7 @@ export type Database = {
           type: string | null;
           upazila: string | null;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           beds?: number | null;
@@ -619,6 +618,7 @@ export type Database = {
           source_url: string | null;
           title: string | null;
         };
+        ComputedFields: never;
         Insert: {
           content?: string | null;
           embedding?: string | null;
@@ -645,6 +645,7 @@ export type Database = {
           mood_score: number | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           date?: string | null;
@@ -672,6 +673,7 @@ export type Database = {
           type: Database["public"]["Enums"]["notification_type"];
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           body?: string | null;
           created_at?: string;
@@ -754,6 +756,7 @@ export type Database = {
           updated_at: string;
           village_or_area: string | null;
         };
+        ComputedFields: never;
         Insert: {
           avatar_url?: string | null;
           birth_registration?: string | null;
@@ -833,6 +836,7 @@ export type Database = {
           p256dh: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           auth: string;
           created_at?: string | null;
@@ -881,6 +885,7 @@ export type Database = {
           uploaded_at: string;
           uploaded_by: string;
         };
+        ComputedFields: never;
         Insert: {
           ai_confidence?: number | null;
           ai_flags?: string[] | null;
@@ -951,6 +956,7 @@ export type Database = {
           report_id: string;
           updated_by: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -1009,6 +1015,7 @@ export type Database = {
           id: string;
           report_id: string;
         };
+        ComputedFields: never;
         Insert: {
           citizen_id: string;
           created_at?: string;
@@ -1087,6 +1094,7 @@ export type Database = {
           upvote_count: number;
           view_count: number;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           ai_checked_at?: string | null;
@@ -1232,6 +1240,7 @@ export type Database = {
           total_screen_time: number | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           end_time?: string | null;
@@ -1262,6 +1271,7 @@ export type Database = {
           srid: number;
           srtext: string | null;
         };
+        ComputedFields: never;
         Insert: {
           auth_name?: string | null;
           auth_srid?: number | null;
@@ -1285,6 +1295,7 @@ export type Database = {
           id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           auto_analyze?: boolean | null;
           created_at?: string | null;
@@ -1305,6 +1316,7 @@ export type Database = {
           id: string;
           username: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id: string;
@@ -1326,6 +1338,7 @@ export type Database = {
           user_id: string;
           week_start: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           harmful_content_detected?: number | null;
@@ -1356,6 +1369,7 @@ export type Database = {
           srid: number | null;
           type: string | null;
         };
+        ComputedFields: never;
         Relationships: [];
       };
       geometry_columns: {
@@ -1368,6 +1382,7 @@ export type Database = {
           srid: number | null;
           type: string | null;
         };
+        ComputedFields: never;
         Insert: {
           coord_dimension?: number | null;
           f_geometry_column?: unknown;
@@ -1401,6 +1416,7 @@ export type Database = {
           is_verified: boolean | null;
           role: Database["public"]["Enums"]["user_role"] | null;
         };
+        ComputedFields: never;
         Insert: {
           avatar_url?: string | null;
           created_at?: string | null;
@@ -1464,6 +1480,7 @@ export type Database = {
           upvote_count: number | null;
           view_count: number | null;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           ai_confidence_score?: number | null;
@@ -1540,8 +1557,14 @@ export type Database = {
         Args: { col: string; tbl: unknown };
         Returns: unknown;
       };
-      _postgis_pgsql_version: { Args: never; Returns: string };
-      _postgis_scripts_pgsql_version: { Args: never; Returns: string };
+      _postgis_pgsql_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      _postgis_scripts_pgsql_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       _postgis_selectivity: {
         Args: { att_name: string; geom: unknown; mode?: string; tbl: unknown };
         Returns: number;
@@ -1665,7 +1688,10 @@ export type Database = {
             };
             Returns: string;
           };
-      disablelongtransactions: { Args: never; Returns: string };
+      disablelongtransactions: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       dropgeometrycolumn:
         | {
             Args: {
@@ -1699,10 +1725,14 @@ export type Database = {
           }
         | { Args: { schema_name: string; table_name: string }; Returns: string }
         | { Args: { table_name: string }; Returns: string };
-      enablelongtransactions: { Args: never; Returns: string };
+      enablelongtransactions: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean };
+      fn_admin_analytics: { Args: Record<PropertyKey, never>; Returns: Json };
       fn_get_my_profile: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           avatar_url: string | null;
           birth_registration: string | null;
@@ -1740,7 +1770,7 @@ export type Database = {
           isSetofReturn: true;
         };
       };
-      fn_get_public_stats: { Args: never; Returns: Json };
+      fn_get_public_stats: { Args: Record<PropertyKey, never>; Returns: Json };
       geometry: { Args: { "": string }; Returns: unknown };
       geometry_above: {
         Args: { geom1: unknown; geom2: unknown };
@@ -1839,15 +1869,18 @@ export type Database = {
         Returns: boolean;
       };
       geomfromewkt: { Args: { "": string }; Returns: unknown };
-      get_my_department: { Args: never; Returns: string };
-      get_my_role: { Args: never; Returns: string };
-      gettransactionid: { Args: never; Returns: unknown };
+      get_my_department: { Args: Record<PropertyKey, never>; Returns: string };
+      get_my_role: { Args: Record<PropertyKey, never>; Returns: string };
+      gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown };
       increment_report_view: {
         Args: { report_id: string };
         Returns: undefined;
       };
-      is_admin: { Args: never; Returns: boolean };
-      longtransactionsenabled: { Args: never; Returns: boolean };
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      longtransactionsenabled: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
       match_laws: {
         Args: {
           match_count: number;
@@ -1947,21 +1980,66 @@ export type Database = {
         Args: { geomcolumn: string; geomschema: string; geomtable: string };
         Returns: string;
       };
-      postgis_extensions_upgrade: { Args: never; Returns: string };
-      postgis_full_version: { Args: never; Returns: string };
-      postgis_geos_version: { Args: never; Returns: string };
-      postgis_lib_build_date: { Args: never; Returns: string };
-      postgis_lib_revision: { Args: never; Returns: string };
-      postgis_lib_version: { Args: never; Returns: string };
-      postgis_libjson_version: { Args: never; Returns: string };
-      postgis_liblwgeom_version: { Args: never; Returns: string };
-      postgis_libprotobuf_version: { Args: never; Returns: string };
-      postgis_libxml_version: { Args: never; Returns: string };
-      postgis_proj_version: { Args: never; Returns: string };
-      postgis_scripts_build_date: { Args: never; Returns: string };
-      postgis_scripts_installed: { Args: never; Returns: string };
-      postgis_scripts_released: { Args: never; Returns: string };
-      postgis_svn_version: { Args: never; Returns: string };
+      postgis_extensions_upgrade: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_full_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_geos_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_lib_build_date: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_lib_revision: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_lib_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_libjson_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_liblwgeom_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_libprotobuf_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_libxml_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_proj_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_scripts_build_date: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_scripts_installed: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_scripts_released: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_svn_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       postgis_type_name: {
         Args: {
           coord_dimension: number;
@@ -1970,8 +2048,11 @@ export type Database = {
         };
         Returns: string;
       };
-      postgis_version: { Args: never; Returns: string };
-      postgis_wagyu_version: { Args: never; Returns: string };
+      postgis_version: { Args: Record<PropertyKey, never>; Returns: string };
+      postgis_wagyu_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       st_3dclosestpoint: {
         Args: { geom1: unknown; geom2: unknown };
         Returns: unknown;

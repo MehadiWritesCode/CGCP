@@ -1,5 +1,3 @@
-"use client";
-
 /*
  * CGCP - Citizen-Government Connect Platform
  * Copyright (C) 2026 Md. Mehadi Hasan

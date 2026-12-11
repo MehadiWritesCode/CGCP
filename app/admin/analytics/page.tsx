@@ -10,12 +10,12 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { getAnalyticsData } from "./actions";
+import { getAdminAnalytics } from "@/lib/queries/adminAnalytics";
 import { AnalyticsCharts } from "@/components/admin/analytics/AnalyticsCharts";
 import { AlertCircle } from "lucide-react";
 
 export default async function AdminAnalyticsPage() {
-  const data = await getAnalyticsData();
+  const data = await getAdminAnalytics();
 
   if (!data) {
     return (

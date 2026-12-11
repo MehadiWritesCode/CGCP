@@ -16,25 +16,22 @@ import {
   getDashboardReports,
   getDashboardStats,
 } from "@/lib/queries/citizen/dashboard";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { Topbar } from "@/components/citizen/Topbar";
 import { DashboardContent } from "@/components/citizen/dashboard/DashboardContent";
-import { createClient } from "@/lib/supabase/server";
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const profile = await getDashboardProfile(user.id);
-  if (!profile) redirect("/profile/complete");
-
-  const [reports, stats] = await Promise.all([
+  // তিনটা কোয়েরি একে অপরের উপর নির্ভর করে না, তাই একসাথে চলে
+  const [profile, reports, stats] = await Promise.all([
+    getDashboardProfile(user.id),
     getDashboardReports(user.id),
     getDashboardStats(user.id),
   ]);
+
+  if (!profile) redirect("/profile/complete");
 
   return (
     <div className="flex flex-col min-h-screen pb-14 md:pb-0">

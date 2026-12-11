@@ -22,73 +22,33 @@ interface BeforeInstallPromptEvent extends Event {
 export const useInstallPrompt = () => {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
-  const [canInstall, setCanInstall] = useState(false);
 
   useEffect(() => {
-    console.log(
-      "🔍 useInstallPrompt mounted - listening for beforeinstallprompt",
-    );
-
-    const handler = (e: Event) => {
-      console.log("✅ beforeinstallprompt event fired!");
+    const onBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setCanInstall(true);
     };
 
-    const appInstalledHandler = () => {
-      console.log("✅ App installed!");
-      setCanInstall(false);
+    const onAppInstalled = () => {
       setDeferredPrompt(null);
     };
 
-    window.addEventListener("beforeinstallprompt", handler);
-    window.addEventListener("appinstalled", appInstalledHandler);
-
-    // Check manifest
-    fetch("/manifest.webmanifest")
-      .then((res) => {
-        console.log("✅ Manifest loaded:", res.status);
-        return res.json();
-      })
-      .then((manifest) => {
-        console.log("📋 Manifest:", manifest);
-      })
-      .catch((err) => {
-        console.error("❌ Manifest error:", err);
-      });
-
-    // Check service worker
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker
-        .getRegistrations()
-        .then((registrations) => {
-          console.log(`✅ Service Workers registered: ${registrations.length}`);
-          registrations.forEach((reg) => console.log("  -", reg.scope));
-        })
-        .catch((err) => console.error("❌ Service Worker error:", err));
-    } else {
-      console.error("❌ Service Workers not supported");
-    }
+    window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+    window.addEventListener("appinstalled", onAppInstalled);
 
     return () => {
-      window.removeEventListener("beforeinstallprompt", handler);
-      window.removeEventListener("appinstalled", appInstalledHandler);
+      window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", onAppInstalled);
     };
   }, []);
 
   const handleInstall = async () => {
-    console.log("🔧 Install button clicked");
-    if (!deferredPrompt) {
-      console.error("❌ deferredPrompt is null!");
-      return;
-    }
+    if (!deferredPrompt) return;
 
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    console.log(`✅ User response: ${outcome}`);
+    await deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
     setDeferredPrompt(null);
   };
 
-  return { canInstall, handleInstall };
+  return { canInstall: deferredPrompt !== null, handleInstall };
 };
