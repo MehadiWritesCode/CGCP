@@ -21,8 +21,6 @@ import {
 } from "@/app/services/hospitals/actions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import HospitalReviews from "@/components/services/hospitals/HospitalReview";
-import HospitalCompareModal from "@/components/services/hospitals/HospitalCompareModal";
 import EmergencyFloatingButton from "@/components/services/hospitals/EmergencyFloatingButton";
 import {
   formatDistance,
@@ -47,6 +45,19 @@ import {
   SlidersHorizontal,
   Heart,
 } from "lucide-react";
+
+import dynamic from "next/dynamic";
+
+const HospitalReviews = dynamic(
+  () => import("@/components/services/hospitals/HospitalReview"),
+  {
+    loading: () => <p className="text-sm text-gray-500">রিভিউ লোড হচ্ছে...</p>,
+  },
+);
+
+const HospitalCompareModal = dynamic(
+  () => import("@/components/services/hospitals/HospitalCompareModal"),
+);
 
 type Hospital = HospitalResult;
 type QueryParams = Omit<HospitalQueryParams, "page">;

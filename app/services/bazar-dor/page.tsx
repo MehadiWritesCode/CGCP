@@ -11,8 +11,19 @@
  */
 
 import { createClient } from "@/lib/supabase/server";
-import DistrictPriceMap from "@/components/services/DistrictMap";
 
+import dynamic from "next/dynamic";
+
+const DistrictPriceMap = dynamic(
+  () => import("@/components/services/DistrictMap"),
+  {
+    loading: () => (
+      <div className="p-6 text-center text-sm text-gray-500">
+        মানচিত্র লোড হচ্ছে...
+      </div>
+    ),
+  },
+);
 export const metadata = {
   title: "পণ্যমূল্য বিশ্লেষণ | CGCP",
   description:

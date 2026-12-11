@@ -16,11 +16,14 @@ import { useState, useRef, useEffect } from "react";
 import { MessageSquare, ArrowLeft, Bot } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { sendChatMessage } from "@/app/chatbot/actions";
-import ChatDrawer from "./ChatDrawer";
 import MessageList from "./MessageList";
 import InputBar from "./InputBar";
 import TopicPills, { type ChatTopic } from "./TopicPills";
-import DesktopSidebar from "./DesktopChatSidebar";
+
+import dynamic from "next/dynamic";
+
+const ChatDrawer = dynamic(() => import("./ChatDrawer"));
+const DesktopSidebar = dynamic(() => import("./DesktopChatSidebar"));
 
 export interface Message {
   role: "user" | "assistant";

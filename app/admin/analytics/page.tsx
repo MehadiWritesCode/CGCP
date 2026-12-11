@@ -11,8 +11,23 @@
  */
 
 import { getAdminAnalytics } from "@/lib/queries/adminAnalytics";
-import { AnalyticsCharts } from "@/components/admin/analytics/AnalyticsCharts";
 import { AlertCircle } from "lucide-react";
+
+import dynamic from "next/dynamic";
+
+const AnalyticsCharts = dynamic(
+  () =>
+    import("@/components/admin/analytics/AnalyticsCharts").then(
+      (mod) => mod.AnalyticsCharts,
+    ),
+  {
+    loading: () => (
+      <div className="py-10 text-center text-sm text-gray-500">
+        চার্ট লোড হচ্ছে...
+      </div>
+    ),
+  },
+);
 
 export default async function AdminAnalyticsPage() {
   const data = await getAdminAnalytics();
