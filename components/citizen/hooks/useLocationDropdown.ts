@@ -12,13 +12,13 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import {
   divisions,
   districts,
   upazilas,
-  unions,
+  loadUnions,
   type District,
   type Upazila,
   type Union,
@@ -46,6 +46,25 @@ export function useLocationDropdowns({
   const [filteredUpazilas, setFilteredUpazilas] = useState<Upazila[]>([]);
   const [filteredUnions, setFilteredUnions] = useState<Union[]>([]);
 
+  // Guards against out-of-order responses when the user changes upazila quickly
+  const unionReqRef = useRef(0);
+
+  const clearUnions = useCallback(() => {
+    unionReqRef.current++;
+    setFilteredUnions([]);
+  }, []);
+
+  const fetchUnions = useCallback((upazilaId: string) => {
+    const req = ++unionReqRef.current;
+    loadUnions(upazilaId)
+      .then((list) => {
+        if (req === unionReqRef.current) setFilteredUnions(list);
+      })
+      .catch(() => {
+        if (req === unionReqRef.current) setFilteredUnions([]);
+      });
+  }, []);
+
   // Pre-populate on edit (profile page)
   useEffect(() => {
     if (!initialDivision) return;
@@ -63,11 +82,7 @@ export function useLocationDropdowns({
 
       if (initialUpazila) {
         const upazItem = upaz.find((u) => u.bn_name === initialUpazila);
-        if (upazItem) {
-          setFilteredUnions(
-            unions.filter((u) => u.upazilla_id === upazItem.id),
-          );
-        }
+        if (upazItem) fetchUnions(upazItem.id);
       }
     }
     // intentionally only runs once on mount
@@ -81,11 +96,11 @@ export function useLocationDropdowns({
     if (!div) return;
     setFilteredDistricts(districts.filter((d) => d.division_id === div.id));
     setFilteredUpazilas([]);
-    setFilteredUnions([]);
+    clearUnions();
     setValue("district", "");
     setValue("upazila", "");
     setValue("union_or_ward", "");
-  }, [selectedDivision, setValue]);
+  }, [selectedDivision, setValue, clearUnions]);
 
   // District change → reset upazila, union
   useEffect(() => {
@@ -93,19 +108,19 @@ export function useLocationDropdowns({
     const dist = districts.find((d) => d.bn_name === selectedDistrict);
     if (!dist) return;
     setFilteredUpazilas(upazilas.filter((u) => u.district_id === dist.id));
-    setFilteredUnions([]);
+    clearUnions();
     setValue("upazila", "");
     setValue("union_or_ward", "");
-  }, [selectedDistrict, setValue]);
+  }, [selectedDistrict, setValue, clearUnions]);
 
   // Upazila change → reset union
   useEffect(() => {
     if (!selectedUpazila) return;
     const upaz = upazilas.find((u) => u.bn_name === selectedUpazila);
     if (!upaz) return;
-    setFilteredUnions(unions.filter((u) => u.upazilla_id === upaz.id));
+    fetchUnions(upaz.id);
     setValue("union_or_ward", "");
-  }, [selectedUpazila, setValue]);
+  }, [selectedUpazila, setValue, fetchUnions]);
 
   function hydrateFromLocation(loc: {
     division?: string | null;
@@ -124,7 +139,7 @@ export function useLocationDropdowns({
 
     const upaz = upazs.find((u) => u.bn_name === loc.upazila);
     if (!upaz) return;
-    setFilteredUnions(unions.filter((u) => u.upazilla_id === upaz.id));
+    fetchUnions(upaz.id);
   }
 
   return {
