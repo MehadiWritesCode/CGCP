@@ -99,7 +99,7 @@ export default function StatsSection() {
           }}
         >
           <Image
-            src="/images/stats-bg.png"
+            src="/images/stats-bg.webp"
             alt=""
             fill
             sizes="(min-width: 1152px) 1152px, 100vw"

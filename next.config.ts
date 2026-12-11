@@ -5,6 +5,8 @@ const withSerwist = withSerwistInit({
   swSrc: "app/sw.ts",
   swDest: "public/sw.js",
   disable: process.env.NODE_ENV !== "production",
+
+  globPublicPatterns: ["icon-192.png", "icon-512.png"],
 });
 
 const nextConfig: NextConfig = {
@@ -14,6 +16,8 @@ const nextConfig: NextConfig = {
     "/**": ["./public/fonts/**/*.ttf", "./public/logo.png"],
   },
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 60 * 60 * 24 * 30, // ৩০ দিন
     remotePatterns: [
       {
         protocol: "https",
