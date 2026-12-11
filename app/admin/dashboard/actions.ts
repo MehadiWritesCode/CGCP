@@ -14,6 +14,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { Database } from "@/types/database.types";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 type DepartmentRow = Database["public"]["Tables"]["departments"]["Row"];
@@ -57,9 +58,7 @@ export async function getAdminDashboardStats(): Promise<DashboardStats | null> {
   const supabase = await createClient();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) return null;
 

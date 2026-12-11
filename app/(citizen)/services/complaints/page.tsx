@@ -14,12 +14,12 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Topbar } from "@/components/citizen/Topbar";
 import { ComplaintsClient } from "@/components/citizen/services/ComplaintsClient";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export default async function ComplaintsPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
+
   if (!user) redirect("/login");
 
   const [profileRes, deptRes, complaintRes, reportRes] = await Promise.all([

@@ -16,6 +16,7 @@ import {
   ReportDetailSchema,
   type ReportDetail,
 } from "@/lib/schemas/citizen/report-details";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export type ReportDetailResult =
   | { data: ReportDetail; hasUpvoted: boolean; error: null }
@@ -31,14 +32,11 @@ export async function getReportDetail(
   const supabase = await createClient();
 
   // 1. Auth check — bail early, no DB round-trip
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     return { data: null, hasUpvoted: false, error: "UNAUTHORIZED" };
   }
-
   // 2. Fetch report + relations in one query
   //    citizen_id filter is the ownership guard — if ID doesn't match, row = null
   const { data: raw, error: dbError } = await supabase

@@ -14,6 +14,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { Database } from "@/types/database.types";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 type ReportStatus = Database["public"]["Enums"]["report_status"];
 
@@ -44,9 +45,8 @@ export async function getAssignedReports(
   const supabase = await createClient();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) return null;
 
     const { data: profile } = await supabase

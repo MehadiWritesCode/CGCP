@@ -15,12 +15,12 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { ComplaintFormData } from "@/components/citizen/services/ComplaintForm";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export async function createComplaintAction(data: ComplaintFormData) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
+
   if (!user) {
     return { success: false, message: "লগইন করুন" };
   }

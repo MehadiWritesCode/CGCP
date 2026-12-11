@@ -11,6 +11,7 @@
  */
 
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export interface ProfileData {
   id: string;
@@ -37,12 +38,9 @@ export interface ProfileData {
 export async function getMyProfile(): Promise<ProfileData | null> {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
-  if (authError || !user) return null;
+  if (!user) return null;
 
   const { data, error } = await supabase
     .from("profiles")

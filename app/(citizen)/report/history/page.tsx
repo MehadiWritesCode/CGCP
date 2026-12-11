@@ -15,7 +15,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FilePlus } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+
 import { Button } from "@/components/ui/button";
 import { Topbar } from "@/components/citizen/Topbar";
 import { ReportHistorySummary } from "@/components/citizen/report/report-history/ReportHistorySummary";
@@ -25,15 +25,13 @@ import {
   fetchCitizenProfile,
 } from "@/lib/queries/citizen/report-history";
 import { ACTIVE_STATUSES } from "@/components/citizen/report/report-history/config";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export const revalidate = 0; // always fresh — user-specific data
 
 export default async function ReportHistoryPage() {
-  const supabase = await createClient();
+  const user = await getCurrentUser();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
   const [reports, profile] = await Promise.all([

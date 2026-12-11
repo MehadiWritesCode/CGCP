@@ -13,12 +13,12 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ComplaintsAdminClient } from "@/components/admin/complaints/ComplaintsAdminClient";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export default async function AdminComplaintsPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
+
   if (!user) redirect("/login");
 
   const { data: profile } = await supabase

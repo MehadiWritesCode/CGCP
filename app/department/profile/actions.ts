@@ -14,6 +14,7 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export async function getDepartmentProfile() {
   const cookieStore = await cookies();
@@ -35,9 +36,8 @@ export async function getDepartmentProfile() {
   );
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) return null;
 
     // Get current user profile
@@ -118,9 +118,8 @@ export async function updateDepartmentProfile(data: {
   );
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) return { success: false, message: "অনুমতি নেই" };
 
     const { data: profile } = await supabase
@@ -174,9 +173,8 @@ export async function updateMyProfile(data: {
   );
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) return { success: false, message: "অনুমতি নেই" };
 
     const { error } = await supabase

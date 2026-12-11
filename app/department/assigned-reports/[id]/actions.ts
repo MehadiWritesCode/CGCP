@@ -15,6 +15,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { Database } from "@/types/database.types";
 import { sendPushToUser } from "@/lib/push/send";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 type ReportStatus = Database["public"]["Enums"]["report_status"];
 
@@ -161,9 +162,8 @@ export async function updateReportStatus(
   const supabase = await createClient();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) throw new Error("Not authenticated");
 
     const { data: report } = await supabase
@@ -245,9 +245,8 @@ export async function addReportNote(reportId: string, note: string) {
   const supabase = await createClient();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) throw new Error("Not authenticated");
 
     const { data: report } = await supabase

@@ -15,6 +15,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 const completeProfileSchema = z.object({
   national_id: z.string().refine((v) => [10, 13, 17].includes(v.length), {
@@ -49,12 +50,9 @@ export async function completeProfileAction(
 ): Promise<CompleteProfileState> {
   // 1. Auth
   const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { success: false, message: "অননুমোদিত অ্যাক্সেস" };
   }
 

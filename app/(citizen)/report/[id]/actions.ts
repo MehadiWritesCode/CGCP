@@ -19,16 +19,15 @@ import {
   ReopenReportSchema,
   ToggleUpvoteSchema,
 } from "@/lib/schemas/citizen/report-details";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 // ── Shared auth helper ────────────────────────────────────────────────────
 async function getAuthenticatedUser() {
   const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
-  if (error || !user) return { user: null, supabase };
+  if (!user) return { user: null, supabase };
+
   return { user, supabase };
 }
 

@@ -15,6 +15,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { Database } from "@/types/database.types";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 type ReportStatus = Database["public"]["Enums"]["report_status"];
 
@@ -58,9 +59,7 @@ export async function getDepartmentStats(): Promise<DepartmentStats | null> {
 
   try {
     // Get current user
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       return null;

@@ -18,6 +18,7 @@ import { CheckCircle2, Clock, FileText } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { bn } from "date-fns/locale";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 async function getResolvedReports() {
   const cookieStore = await cookies();
@@ -38,9 +39,8 @@ async function getResolvedReports() {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
+
   if (!user) return null;
 
   const { data: profile } = await supabase

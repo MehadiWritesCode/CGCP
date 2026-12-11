@@ -19,6 +19,7 @@ import { reportSchema } from "@/lib/schemas/citizen/reportSchema";
 import type { TablesInsert } from "@/types/database.types";
 import { v4 as uuidv4 } from "uuid";
 import { verifyReportAction } from "./verifyReport";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 const TAG = "[createReport]";
 
@@ -28,16 +29,13 @@ export async function createReportAction(formData: FormData) {
   console.log(`${TAG} ▶ started`);
 
   const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
-  if (authError) console.error(`${TAG} auth error:`, authError.message);
   if (!user) {
     console.warn(`${TAG} no user, redirecting to /login`);
     redirect("/login");
   }
+
   console.log(`${TAG} user ok: ${user.id} (${lap()})`);
 
   const raw = {

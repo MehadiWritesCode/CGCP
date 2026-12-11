@@ -15,6 +15,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 const updateProfileSchema = z.object({
   full_name: z.string().min(2, "নাম কমপক্ষে ২ অক্ষরের হতে হবে"),
@@ -50,12 +51,9 @@ export async function updateProfileAction(
 ): Promise<UpdateProfileState> {
   // 1. Auth — always verify server-side
   const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
-  if (authError || !user) {
+  if (!user) {
     return { success: false, message: "অননুমোদিত অ্যাক্সেস" };
   }
 

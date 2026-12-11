@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Users, Phone, Mail, UserCheck, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
 import { bn } from "date-fns/locale";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 async function getTeamMembers() {
   const cookieStore = await cookies();
@@ -37,9 +38,8 @@ async function getTeamMembers() {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
+
   if (!user) return null;
 
   const { data: profile } = await supabase

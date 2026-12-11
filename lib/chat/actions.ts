@@ -13,6 +13,7 @@
  */
 
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 // ─────────────────────────────────────────────
 // TYPES
@@ -50,9 +51,8 @@ export async function getOrCreateConversation(departmentId: string) {
   const supabase = await createClient();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) throw new Error("Not authenticated");
 
     // Try to find an existing conversation first
@@ -93,9 +93,8 @@ export async function getMyConversations(): Promise<ConversationSummary[]> {
   const supabase = await createClient();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) return [];
 
     const { data: profile } = await supabase
@@ -246,9 +245,8 @@ export async function sendMessage(
   const supabase = await createClient();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) throw new Error("Not authenticated");
 
     const { data: profile } = await supabase
@@ -305,9 +303,8 @@ export async function markMessagesRead(conversationId: string) {
   const supabase = await createClient();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) throw new Error("Not authenticated");
 
     const { error } = await supabase
@@ -336,9 +333,8 @@ export async function setTypingStatus(
   const supabase = await createClient();
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+
     if (!user) throw new Error("Not authenticated");
 
     const { error } = await supabase.from("chat_typing_status").upsert(

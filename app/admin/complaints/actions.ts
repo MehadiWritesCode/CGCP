@@ -15,6 +15,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database.types";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 type ComplaintStatus = Database["public"]["Enums"]["complaint_status"];
 
@@ -24,9 +25,8 @@ export async function updateComplaintStatusAction(
   reviewNote?: string,
 ) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
+
   if (!user) {
     return { success: false, message: "লগইন করুন" };
   }

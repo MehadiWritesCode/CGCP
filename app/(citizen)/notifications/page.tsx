@@ -11,8 +11,6 @@
  */
 
 // app/(citizen)/notifications/page.tsx
-
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { Topbar } from "@/components/citizen/Topbar";
 import { NotificationList } from "@/components/citizen/notification/NotificationList";
@@ -23,16 +21,16 @@ import {
   fetchProfileName,
 } from "@/lib/queries/citizen/notification";
 import { MarkAllReadButton } from "@/components/citizen/notification/MarkAllReadBtn";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export const revalidate = 0; // always fresh — notifications are user-specific
 
 export default async function NotificationsPage() {
-  const supabase = await createClient();
+  const user = await getCurrentUser();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    redirect("/login");
+  }
 
   const [notifications, fullName] = await Promise.all([
     fetchUserNotifications(user.id),
