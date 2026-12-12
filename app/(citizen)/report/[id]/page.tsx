@@ -14,7 +14,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
-import { Topbar } from "@/components/citizen/Topbar";
+import { CitizenTopbar } from "@/components/citizen/CitizenTopbar";
 import { getReportDetail } from "@/lib/queries/citizen/report-details";
 
 import {
@@ -50,7 +50,7 @@ export default async function ReportDetailPage({ params }: Props) {
 
   return (
     <div className="flex flex-col min-h-screen pb-24 md:pb-6">
-      <Topbar title="রিপোর্ট বিবরণ" />
+      <CitizenTopbar title="রিপোর্ট বিবরণ" />
       <ReportViewTracker reportId={report.id} />
 
       <main className="flex-1 px-4 md:px-6 py-6 max-w-3xl w-full mx-auto space-y-4">

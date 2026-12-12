@@ -1,27 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-
-const DEPARTMENT_ROLES = [
-  "police",
-  "urban_local",
-  "fire_service",
-  "health",
-  "education",
-] as const;
-
-type DepartmentRole = (typeof DEPARTMENT_ROLES)[number];
-
-function isDepartmentRole(
-  role: string | undefined | null,
-): role is DepartmentRole {
-  return !!role && (DEPARTMENT_ROLES as readonly string[]).includes(role);
-}
-
-function getDefaultDashboard(role: string | undefined | null): string {
-  if (role === "admin") return "/admin/dashboard";
-  if (isDepartmentRole(role)) return "/department/dashboard";
-  return "/dashboard";
-}
+import { getDashboardPath, isDepartmentRole } from "@/lib/auth/roles";
 
 /* ──────────────────────────────────────────────────────────────────────────
  * Signed profile cache cookie
@@ -239,18 +218,18 @@ export async function proxy(request: NextRequest) {
   }
 
   if (userId && (pathname === "/login" || pathname === "/register")) {
-    return redirectTo(getDefaultDashboard(role));
+    return redirectTo(getDashboardPath(role));
   }
 
   if (userId && pathname.startsWith("/admin")) {
     if (role !== "admin") {
-      return redirectTo(getDefaultDashboard(role));
+      return redirectTo(getDashboardPath(role));
     }
   }
 
   if (userId && pathname.startsWith("/department")) {
     if (!isDepartmentRole(role)) {
-      return redirectTo(getDefaultDashboard(role));
+      return redirectTo(getDashboardPath(role));
     }
   }
 

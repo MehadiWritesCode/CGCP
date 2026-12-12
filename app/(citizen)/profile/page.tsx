@@ -16,15 +16,26 @@ import { AvatarCard } from "@/components/citizen/profile/ui/AvatarCard";
 import { ProfileForm } from "@/components/citizen/profile/ProfileForm";
 import { ProfileInfoDisplay } from "@/components/citizen/profile/ui/ProfileInfoDisplay";
 import { getMyProfile } from "@/lib/queries/citizen/profile";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export default async function ProfilePage() {
-  const profile = await getMyProfile();
+  const [loaded, user] = await Promise.all([getMyProfile(), getCurrentUser()]);
 
-  if (!profile) redirect("/login");
+  if (!loaded) redirect("/login");
+
+  // Fall back to the Google photo when no avatar is stored in profiles.
+  const profile = {
+    ...loaded,
+    avatar_url: loaded.avatar_url ?? user?.avatarUrl ?? null,
+  };
 
   return (
     <div className="flex flex-col min-h-screen bg-gray-50">
-      <Topbar title="প্রোফাইল" userName={profile.full_name} />
+      <Topbar
+        title="প্রোফাইল"
+        userName={profile.full_name}
+        avatarUrl={profile.avatar_url}
+      />
 
       <main
         className="flex-1 px-4 md:px-6 py-4 md:py-5 w-full"

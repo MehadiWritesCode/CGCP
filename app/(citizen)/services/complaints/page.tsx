@@ -12,7 +12,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Topbar } from "@/components/citizen/Topbar";
+import { CitizenTopbar } from "@/components/citizen/CitizenTopbar";
 import { ComplaintsClient } from "@/components/citizen/services/ComplaintsClient";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
@@ -22,8 +22,7 @@ export default async function ComplaintsPage() {
 
   if (!user) redirect("/login");
 
-  const [profileRes, deptRes, complaintRes, reportRes] = await Promise.all([
-    supabase.from("profiles").select("full_name").eq("id", user.id).single(),
+  const [deptRes, complaintRes, reportRes] = await Promise.all([
     supabase
       .from("departments")
       .select("id, name, type")
@@ -47,7 +46,7 @@ export default async function ComplaintsPage() {
       className="flex flex-col min-h-screen bg-gray-50"
       style={{ paddingBottom: "calc(56px + 1.25rem)" }}
     >
-      <Topbar title="অভিযোগ" userName={profileRes.data?.full_name ?? ""} />
+      <CitizenTopbar title="অভিযোগ" />
 
       <main className="flex-1 py-4 max-w-4xl w-full mx-auto space-y-3 px-4 md:px-6">
         <ComplaintsClient

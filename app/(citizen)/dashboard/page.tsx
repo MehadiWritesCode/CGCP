@@ -35,7 +35,11 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col min-h-screen pb-14 md:pb-0">
-      <Topbar title="ড্যাশবোর্ড" userName={profile.full_name} />
+      <Topbar
+        title="ড্যাশবোর্ড"
+        userName={profile.full_name}
+        avatarUrl={user.avatarUrl}
+      />
       <DashboardContent
         profile={profile}
         reportsPromise={reportsPromise}

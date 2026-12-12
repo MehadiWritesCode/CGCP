@@ -12,14 +12,11 @@
 
 // app/(citizen)/notifications/page.tsx
 import { redirect } from "next/navigation";
-import { Topbar } from "@/components/citizen/Topbar";
+import { CitizenTopbar } from "@/components/citizen/CitizenTopbar";
 import { NotificationList } from "@/components/citizen/notification/NotificationList";
 import { PushSubscribeButton } from "@/components/citizen/notification/PushSubscribeButton";
 
-import {
-  fetchUserNotifications,
-  fetchProfileName,
-} from "@/lib/queries/citizen/notification";
+import { fetchUserNotifications } from "@/lib/queries/citizen/notification";
 import { MarkAllReadButton } from "@/components/citizen/notification/MarkAllReadBtn";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
@@ -32,16 +29,13 @@ export default async function NotificationsPage() {
     redirect("/login");
   }
 
-  const [notifications, fullName] = await Promise.all([
-    fetchUserNotifications(user.id),
-    fetchProfileName(user.id),
-  ]);
+  const notifications = await fetchUserNotifications(user.id);
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
     <div className="flex flex-col min-h-screen pb-20 md:pb-0">
-      <Topbar title="বিজ্ঞপ্তি" userName={fullName ?? undefined} />
+      <CitizenTopbar title="বিজ্ঞপ্তি" />
 
       <main className="flex-1 px-4 md:px-6 py-6 max-w-2xl w-full mx-auto space-y-4">
         {/* Header */}

@@ -9,6 +9,8 @@ export type AuthUser = {
   id: string;
   email: string | undefined;
   phone: string | undefined;
+  /** Google / OAuth profile photo from the JWT's user_metadata (may be absent). */
+  avatarUrl: string | null;
 };
 
 /**
@@ -26,7 +28,25 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
 
   if (error || !claims?.sub) return null;
 
-  return { id: claims.sub, email: claims.email, phone: claims.phone };
+  const meta = (claims.user_metadata ?? {}) as {
+    avatar_url?: unknown;
+    picture?: unknown;
+  };
+  const rawAvatar =
+    typeof meta.avatar_url === "string"
+      ? meta.avatar_url
+      : typeof meta.picture === "string"
+        ? meta.picture
+        : null;
+  // Only accept https URLs.
+  const avatarUrl = rawAvatar && rawAvatar.startsWith("https://") ? rawAvatar : null;
+
+  return {
+    id: claims.sub,
+    email: claims.email,
+    phone: claims.phone,
+    avatarUrl,
+  };
 });
 
 export const getCurrentProfile = cache(async () => {

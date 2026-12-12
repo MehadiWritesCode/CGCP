@@ -12,6 +12,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { getDashboardPath } from "@/lib/auth/roles";
 
 async function getUserDashboardPath(userId: string): Promise<string> {
   const supabase = await createClient();
@@ -25,16 +26,7 @@ async function getUserDashboardPath(userId: string): Promise<string> {
   if (error || !profile) return "/profile/complete";
   if (!profile.is_profile_complete) return "/profile/complete";
 
-  const departmentRoles = [
-    "police",
-    "urban_local",
-    "fire_service",
-    "health",
-    "education",
-  ];
-  if (profile.role === "admin") return "/admin/dashboard";
-  if (departmentRoles.includes(profile.role)) return "/department/dashboard";
-  return "/dashboard";
+  return getDashboardPath(profile.role);
 }
 
 export async function GET(request: Request) {

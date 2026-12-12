@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm, FormProvider, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -33,14 +33,15 @@ import { LocationSection } from "./LocationSection";
 import { MediaSection } from "./MediaSection";
 import { ToggleRow } from "./ToggleRow";
 import type { MediaFile } from "./MediaSection";
-import { Topbar } from "../../Topbar";
 import { useRouter } from "next/navigation";
 
 interface NewReportFormProps {
   profileLocation: ProfileLocation | null;
+  /** Server-rendered top bar, passed from the page (this file is a client component). */
+  topbar: ReactNode;
 }
 
-export function NewReportForm({ profileLocation }: NewReportFormProps) {
+export function NewReportForm({ profileLocation, topbar }: NewReportFormProps) {
   const [loading, setLoading] = useState(false);
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
   const [gpsLocation, setGpsLocation] = useState<{
@@ -199,7 +200,7 @@ export function NewReportForm({ profileLocation }: NewReportFormProps) {
 
   return (
     <div className="flex flex-col min-h-screen bg-gray-50">
-      <Topbar title="নতুন রিপোর্ট" />
+      {topbar}
 
       {/* Progress bar */}
       <div className="h-1 bg-gray-100">

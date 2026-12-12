@@ -11,11 +11,17 @@
  */
 
 import { getMyProfileLocation } from "@/lib/queries/citizen/profile";
+import { CitizenTopbar } from "@/components/citizen/CitizenTopbar";
 import { NewReportForm } from "@/components/citizen/report/new-report/NewReportForm";
 
 export const maxDuration = 60;
 
 export default async function NewReportPage() {
   const profile = await getMyProfileLocation();
-  return <NewReportForm profileLocation={profile} />;
+  return (
+    <NewReportForm
+      profileLocation={profile}
+      topbar={<CitizenTopbar title="নতুন রিপোর্ট" />}
+    />
+  );
 }
