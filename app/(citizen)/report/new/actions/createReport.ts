@@ -19,6 +19,7 @@ import { createClient } from "@/lib/supabase/server";
 import { reportSchema } from "@/lib/schemas/citizen/reportSchema";
 import type { TablesInsert } from "@/types/database.types";
 import { v4 as uuidv4 } from "uuid";
+import { z } from "zod";
 import { verifyReportAction } from "./verifyReport";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
@@ -58,7 +59,7 @@ export async function createReportAction(formData: FormData) {
       JSON.stringify(parsed.error.flatten().fieldErrors),
     );
     return {
-      success: false,
+      success: false as const,
       message: "ফর্ম পূরণ সম্পন্ন করুন",
       errors: parsed.error.flatten().fieldErrors,
     };
@@ -95,77 +96,15 @@ export async function createReportAction(formData: FormData) {
   if (error || !report) {
     console.error(`${TAG} report insert FAILED:`, error?.message, error);
     return {
-      success: false,
+      success: false as const,
       message: error?.message ?? "রিপোর্ট জমা দিতে ব্যর্থ হয়েছে",
     };
   }
   console.log(`${TAG} report inserted: ${report.id} (${lap()})`);
 
-  // Upload media BEFORE AI verification so Gemini can analyse the images.
-  const mediaFiles = (formData.getAll("media") as File[]).filter(
-    (f) => f.size > 0,
-  );
-  console.log(`${TAG} media files received: ${mediaFiles.length}`);
-
-  const uploaded = await Promise.all(
-    mediaFiles.map(async (file) => {
-      const ext = file.name.split(".").pop();
-      const path = `${user.id}/${report.id}/${uuidv4()}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("report-media")
-        .upload(path, file, { contentType: file.type });
-
-      if (uploadError) {
-        console.error(
-          `${TAG} upload FAILED for ${file.name}:`,
-          uploadError.message,
-        );
-        return null;
-      }
-
-      const { data: urlData } = supabase.storage
-        .from("report-media")
-        .getPublicUrl(path);
-
-      return {
-        report_id: report.id,
-        uploaded_by: user.id,
-        media_type: file.type.startsWith("video/")
-          ? ("video" as const)
-          : ("image" as const),
-        storage_path: path,
-        public_url: urlData.publicUrl,
-        file_size_kb: Math.round(file.size / 1024),
-        mime_type: file.type,
-      };
-    }),
-  );
-
-  const mediaRows = uploaded.filter(
-    (row): row is NonNullable<typeof row> => row !== null,
-  );
-  console.log(
-    `${TAG} uploaded ${mediaRows.length}/${mediaFiles.length} files (${lap()})`,
-  );
-
-  if (mediaRows.length > 0) {
-    const { error: mediaInsertError } = await supabase
-      .from("report_media")
-      .insert(mediaRows);
-
-    if (mediaInsertError) {
-      console.error(
-        `${TAG} report_media insert FAILED:`,
-        mediaInsertError.message,
-      );
-    } else {
-      console.log(`${TAG} report_media saved (${lap()})`);
-    }
-  }
-
-  // AI verification runs in the BACKGROUND (after the response is sent).
-  const verifyParams = {
+  // Media goes browser -> Supabase Storage directly (signed upload URLs), so the
+  // photo bytes never pass through this server (no Vercel body-size limit, faster).
+  const verifyParams: VerifyParams = {
     reportId: report.id,
     title: data.title,
     description: data.description,
@@ -178,35 +117,140 @@ export async function createReportAction(formData: FormData) {
     citizenId: user.id,
   };
 
-  console.log(`${TAG} scheduling background verification (${lap()})`);
+  let fileMetas: MediaMeta[] = [];
+  try {
+    fileMetas = z
+      .array(mediaMetaSchema)
+      .max(MAX_FILES)
+      .parse(JSON.parse(String(formData.get("files") ?? "[]")));
+  } catch {
+    fileMetas = [];
+  }
 
+  if (fileMetas.length === 0) {
+    scheduleVerification(verifyParams);
+    revalidatePath("/report/history");
+    revalidatePath("/dashboard");
+    console.log(`${TAG} done, no media (${lap()})`);
+    return {
+      success: true as const,
+      message: "রিপোর্ট জমা হয়েছে",
+      reportId: report.id,
+      uploads: [] as { index: number; path: string; token: string }[],
+    };
+  }
+
+  const uploads: { index: number; path: string; token: string }[] = [];
+  for (const [index, meta] of fileMetas.entries()) {
+    const ext = (meta.name.split(".").pop() ?? "bin")
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(0, 8);
+    const path = `${user.id}/${report.id}/${uuidv4()}.${ext || "bin"}`;
+    const { data: signed, error: signError } = await supabase.storage
+      .from("report-media")
+      .createSignedUploadUrl(path);
+    if (signError || !signed) {
+      console.error(`${TAG} signed url FAILED:`, signError?.message);
+      continue;
+    }
+    uploads.push({ index, path, token: signed.token });
+  }
+
+  console.log(`${TAG} signed ${uploads.length}/${fileMetas.length} (${lap()})`);
+  return {
+    success: true as const,
+    message: "রিপোর্ট জমা হয়েছে",
+    reportId: report.id,
+    uploads,
+  };
+}
+
+/**
+ * Step 2 (only when media exists): called after the browser finished uploading.
+ * Saves report_media rows, then starts AI verification in the background.
+ */
+export async function finalizeReportAction(input: {
+  reportId: string;
+  files: { path: string; type: string; size: number }[];
+}) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const supabase = await createClient();
+
+  const { data: report } = await supabase
+    .from("reports")
+    .select(
+      "id, title, description, district, upazila, division, latitude, longitude, address",
+    )
+    .eq("id", input.reportId)
+    .eq("citizen_id", user.id)
+    .single();
+
+  if (!report) return { success: false as const, message: "রিপোর্ট পাওয়া যায়নি" };
+
+  const prefix = `${user.id}/${report.id}/`;
+  const rows = input.files
+    .filter((f) => f.path.startsWith(prefix) && !f.path.includes(".."))
+    .slice(0, MAX_FILES)
+    .map((f) => ({
+      report_id: report.id,
+      uploaded_by: user.id,
+      media_type: f.type.startsWith("video/")
+        ? ("video" as const)
+        : ("image" as const),
+      storage_path: f.path,
+      public_url: supabase.storage.from("report-media").getPublicUrl(f.path)
+        .data.publicUrl,
+      file_size_kb: Math.round(f.size / 1024),
+      mime_type: f.type,
+    }));
+
+  if (rows.length > 0) {
+    const { error } = await supabase.from("report_media").insert(rows);
+    if (error) console.error(`${TAG} report_media insert FAILED:`, error.message);
+  }
+
+  scheduleVerification({
+    reportId: report.id,
+    title: report.title,
+    description: report.description,
+    district: report.district,
+    upazila: report.upazila,
+    division: report.division,
+    latitude: report.latitude ?? 0,
+    longitude: report.longitude ?? 0,
+    address: report.address,
+    citizenId: user.id,
+  });
+
+  revalidatePath("/report/history");
+  revalidatePath("/dashboard");
+  return { success: true as const, reportId: report.id };
+}
+
+type VerifyParams = Parameters<typeof verifyReportAction>[0];
+
+function scheduleVerification(params: VerifyParams) {
   after(async () => {
     const t1 = Date.now();
-    console.log(
-      `${TAG} [after] ▶ background verification started: ${report.id}`,
-    );
     try {
-      const res = await verifyReportAction(verifyParams);
+      const res = await verifyReportAction(params);
       console.log(
-        `${TAG} [after] ✔ finished in ${Date.now() - t1}ms, success=${res.success}`,
+        `${TAG} [after] ✔ ${Date.now() - t1}ms, success=${res.success}`,
       );
     } catch (err) {
       console.error(`${TAG} [after] ✖ CRASHED:`, err);
     }
   });
-
-  // Drop cached (client Router Cache + server) copies of pages that list reports,
-  // so history/dashboard show the new report when the user navigates back.
-  revalidatePath("/report/history");
-  revalidatePath("/dashboard");
-
-  console.log(`${TAG} done, returning reportId (${lap()})`);
-  return {
-    success: true as const,
-    message: "রিপোর্ট জমা হয়েছে",
-    reportId: report.id,
-  };
 }
+
+const MAX_FILES = 5;
+const mediaMetaSchema = z.object({
+  name: z.string().max(255),
+  type: z.string().max(100),
+  size: z.number().max(20 * 1024 * 1024),
+});
+type MediaMeta = z.infer<typeof mediaMetaSchema>;
 
 export type CreateReportState = {
   success: boolean;

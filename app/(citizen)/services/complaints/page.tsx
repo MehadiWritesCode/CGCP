@@ -31,7 +31,7 @@ export default async function ComplaintsPage() {
       .order("name"),
     supabase
       .from("complaints")
-      .select("*")
+      .select("id, subject, body, status, created_at, against_dept_id")
       .eq("citizen_id", user.id)
       .order("created_at", { ascending: false }),
     supabase

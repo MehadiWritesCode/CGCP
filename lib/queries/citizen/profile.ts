@@ -52,3 +52,24 @@ export async function getMyProfile(): Promise<ProfileData | null> {
 
   return data as ProfileData;
 }
+
+export type ProfileLocation = Pick<
+  ProfileData,
+  "division" | "district" | "upazila" | "union_or_ward"
+>;
+
+/** Only the 4 location columns - used by the new-report page. */
+export async function getMyProfileLocation(): Promise<ProfileLocation | null> {
+  const supabase = await createClient();
+  const user = await getCurrentUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("division, district, upazila, union_or_ward")
+    .eq("id", user.id)
+    .single();
+
+  if (error || !data) return null;
+  return data;
+}

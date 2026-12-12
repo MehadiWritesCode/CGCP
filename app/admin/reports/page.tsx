@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Database } from "@/types/database.types";
@@ -71,19 +71,68 @@ export default function AdminReportsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [deptFilter, setDeptFilter] = useState("all");
-  const [filtered, setFiltered] = useState<Report[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  );
-
   useEffect(() => {
+    const supabase = createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    );
+
+    async function loadData() {
+      // reports ও departments একে অপরের উপর নির্ভর করে না, তাই একসাথে
+      const [{ data: reportsData }, { data: depts }] = await Promise.all([
+        supabase
+          .from("reports")
+          .select(
+            "id, title, sub_category, status, created_at, is_emergency, upvote_count, citizen_id, assigned_dept_id",
+          )
+          .order("created_at", { ascending: false }),
+        supabase.from("departments").select("id, name, type").order("name"),
+      ]);
+
+      // citizens-এর জন্য reports-এর citizen_id লাগে, তাই এটা পরে
+      const citizenIds = [
+        ...new Set(reportsData?.map((r) => r.citizen_id) || []),
+      ];
+      const { data: citizens } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", citizenIds);
+
+      const citizenMap = new Map(citizens?.map((c) => [c.id, c.full_name]) || []);
+      const deptMap = new Map(depts?.map((d) => [d.id, d.name]) || []);
+
+      const formattedReports: Report[] = (reportsData || []).map((r) => ({
+        id: r.id,
+        title: r.title,
+        sub_category: r.sub_category,
+        status: r.status as ReportStatus,
+        created_at: r.created_at,
+        is_emergency: r.is_emergency,
+        upvote_count: r.upvote_count,
+        citizen_name: citizenMap.get(r.citizen_id) || "Unknown",
+        department_name: r.assigned_dept_id
+          ? deptMap.get(r.assigned_dept_id) || null
+          : null,
+      }));
+
+      // Count by status
+      const statusCounts: Record<string, number> = {};
+      formattedReports.forEach((r) => {
+        statusCounts[r.status] = (statusCounts[r.status] || 0) + 1;
+      });
+
+      setReports(formattedReports);
+      setDepartments(depts || []);
+      setCounts(statusCounts);
+      setLoading(false);
+    }
+
     loadData();
   }, []);
 
-  useEffect(() => {
+  const filtered = useMemo(() => {
     let result = reports;
 
     if (statusFilter !== "all") {
@@ -93,71 +142,16 @@ export default function AdminReportsPage() {
       result = result.filter((r) => r.department_name === deptFilter);
     }
     if (search) {
+      const q = search.toLowerCase();
       result = result.filter(
         (r) =>
-          r.title.toLowerCase().includes(search.toLowerCase()) ||
-          r.citizen_name.toLowerCase().includes(search.toLowerCase()) ||
-          (r.sub_category || "").toLowerCase().includes(search.toLowerCase()),
+          r.title.toLowerCase().includes(q) ||
+          r.citizen_name.toLowerCase().includes(q) ||
+          (r.sub_category || "").toLowerCase().includes(q),
       );
     }
-
-    setFiltered(result);
+    return result;
   }, [reports, statusFilter, deptFilter, search]);
-
-  async function loadData() {
-    setLoading(true);
-
-    // Get reports
-    const { data: reportsData } = await supabase
-      .from("reports")
-      .select(
-        "id, title, sub_category, status, created_at, is_emergency, upvote_count, citizen_id, assigned_dept_id",
-      )
-      .order("created_at", { ascending: false });
-
-    // Get citizens
-    const citizenIds = [
-      ...new Set(reportsData?.map((r) => r.citizen_id) || []),
-    ];
-    const { data: citizens } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", citizenIds);
-
-    // Get departments
-    const { data: depts } = await supabase
-      .from("departments")
-      .select("id, name, type")
-      .order("name");
-
-    const citizenMap = new Map(citizens?.map((c) => [c.id, c.full_name]) || []);
-    const deptMap = new Map(depts?.map((d) => [d.id, d.name]) || []);
-
-    const formattedReports: Report[] = (reportsData || []).map((r) => ({
-      id: r.id,
-      title: r.title,
-      sub_category: r.sub_category,
-      status: r.status as ReportStatus,
-      created_at: r.created_at,
-      is_emergency: r.is_emergency,
-      upvote_count: r.upvote_count,
-      citizen_name: citizenMap.get(r.citizen_id) || "Unknown",
-      department_name: r.assigned_dept_id
-        ? deptMap.get(r.assigned_dept_id) || null
-        : null,
-    }));
-
-    // Count by status
-    const statusCounts: Record<string, number> = {};
-    formattedReports.forEach((r) => {
-      statusCounts[r.status] = (statusCounts[r.status] || 0) + 1;
-    });
-
-    setReports(formattedReports);
-    setDepartments(depts || []);
-    setCounts(statusCounts);
-    setLoading(false);
-  }
 
   if (loading) {
     return (

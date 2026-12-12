@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import Groq from "groq-sdk";
 import { extractJson } from "@/lib/groq-json";
 
@@ -219,7 +219,7 @@ export async function checkDuplicateWithAI(params: {
   district?: string | null;
   upazila?: string | null;
 }): Promise<DuplicateResult> {
-  const supabase = await createClient();
+  const supabase = await createAdminClient();
 
   console.log("=".repeat(80));
   console.log("🔍 checkDuplicateWithAI START");

@@ -67,18 +67,34 @@ export async function getDashboardStats(
   userId: string,
 ): Promise<DashboardStats> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("reports")
-    .select("status, is_emergency")
-    .eq("citizen_id", userId);
 
-  const reports = data ?? [];
+  // head:true + count:"exact" -> the database counts, no rows are transferred.
+  const [total, resolved, pending, emergency] = await Promise.all([
+    supabase
+      .from("reports")
+      .select("id", { count: "exact", head: true })
+      .eq("citizen_id", userId),
+    supabase
+      .from("reports")
+      .select("id", { count: "exact", head: true })
+      .eq("citizen_id", userId)
+      .eq("status", "resolved"),
+    supabase
+      .from("reports")
+      .select("id", { count: "exact", head: true })
+      .eq("citizen_id", userId)
+      .in("status", ["pending", "ai_verified", "assigned", "in_progress"]),
+    supabase
+      .from("reports")
+      .select("id", { count: "exact", head: true })
+      .eq("citizen_id", userId)
+      .eq("is_emergency", true),
+  ]);
+
   return {
-    total: reports.length,
-    resolved: reports.filter((r) => r.status === "resolved").length,
-    pending: reports.filter((r) =>
-      ["pending", "ai_verified", "assigned", "in_progress"].includes(r.status),
-    ).length,
-    emergency: reports.filter((r) => r.is_emergency).length,
+    total: total.count ?? 0,
+    resolved: resolved.count ?? 0,
+    pending: pending.count ?? 0,
+    emergency: emergency.count ?? 0,
   };
 }

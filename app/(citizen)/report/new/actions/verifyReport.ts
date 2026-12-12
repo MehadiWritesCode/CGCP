@@ -14,7 +14,7 @@
 
 import Groq from "groq-sdk";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { TablesUpdate } from "@/types/database.types";
 import * as exifr from "exifr";
 import { checkDuplicateWithAI } from "./duplicate";
@@ -433,7 +433,7 @@ export async function verifyReportAction(params: VerifyParams) {
 
   try {
     // Create a Supabase server client for DB operations
-    const supabase = await createClient();
+    const supabase = await createAdminClient();
 
     // ── STEP 0: Detect category automatically with AI ──
     console.log("Detecting category with AI...");
@@ -685,7 +685,7 @@ Respond in strict JSON format only, no extra text:
     // stuck at "pending" forever with no way for anyone to see it.
     console.error("Unexpected error in AI verification:", error);
     try {
-      const supabase = await createClient();
+      const supabase = await createAdminClient();
       await supabase
         .from("reports")
         .update({

@@ -24,19 +24,23 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  // তিনটা কোয়েরি একে অপরের উপর নির্ভর করে না, তাই একসাথে চলে
-  const [profile, reports, stats] = await Promise.all([
-    getDashboardProfile(user.id),
-    getDashboardReports(user.id),
-    getDashboardStats(user.id),
-  ]);
+  // তিনটা কোয়েরি একসাথে শুরু হয়। শুধু profile-এর জন্য অপেক্ষা করি (Topbar ও
+  // redirect-এর জন্য দরকার), রিপোর্ট ও পরিসংখ্যান Suspense-এ স্ট্রিম হয়।
+  const profilePromise = getDashboardProfile(user.id);
+  const reportsPromise = getDashboardReports(user.id);
+  const statsPromise = getDashboardStats(user.id);
 
+  const profile = await profilePromise;
   if (!profile) redirect("/profile/complete");
 
   return (
     <div className="flex flex-col min-h-screen pb-14 md:pb-0">
       <Topbar title="ড্যাশবোর্ড" userName={profile.full_name} />
-      <DashboardContent profile={profile} reports={reports} stats={stats} />
+      <DashboardContent
+        profile={profile}
+        reportsPromise={reportsPromise}
+        statsPromise={statsPromise}
+      />
     </div>
   );
 }

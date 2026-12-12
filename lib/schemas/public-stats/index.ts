@@ -32,7 +32,7 @@ export const ReportRowSchema = z.object({
   assigned_dept_id: z.string().nullable(),
   // AI fields — ai_rejected does NOT exist; use ai_verdict instead
   ai_verified: z.boolean().nullable(),
-  ai_verdict: z.string().nullable(),
+  ai_verdict: z.string().nullable().optional(),
   ai_checked_at: z.string().datetime({ offset: true }).nullable(),
   ai_confidence_score: z.number().nullable(),
 });

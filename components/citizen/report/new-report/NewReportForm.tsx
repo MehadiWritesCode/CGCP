@@ -22,8 +22,12 @@ import {
   reportSchema,
   type ReportFormData,
 } from "@/lib/schemas/citizen/reportSchema";
-import { createReportAction } from "@/app/(citizen)/report/new/actions/createReport";
-import type { ProfileData } from "@/lib/queries/citizen/profile";
+import {
+  createReportAction,
+  finalizeReportAction,
+} from "@/app/(citizen)/report/new/actions/createReport";
+import { createClient } from "@/lib/supabase/client";
+import type { ProfileLocation } from "@/lib/queries/citizen/profile";
 import { DescriptionSection } from "./DescriptionSection";
 import { LocationSection } from "./LocationSection";
 import { MediaSection } from "./MediaSection";
@@ -33,7 +37,7 @@ import { Topbar } from "../../Topbar";
 import { useRouter } from "next/navigation";
 
 interface NewReportFormProps {
-  profileLocation: ProfileData | null;
+  profileLocation: ProfileLocation | null;
 }
 
 export function NewReportForm({ profileLocation }: NewReportFormProps) {
@@ -101,7 +105,18 @@ export function NewReportForm({ profileLocation }: NewReportFormProps) {
       fd.append("longitude", String(gpsLocation.lng));
     }
 
-    mediaFiles.forEach((m) => fd.append("media", m.file));
+    // Files are NOT sent through the server action. Only their metadata is;
+    // the browser uploads the bytes straight to Supabase Storage afterwards.
+    fd.append(
+      "files",
+      JSON.stringify(
+        mediaFiles.map((m) => ({
+          name: m.file.name,
+          type: m.file.type,
+          size: m.file.size,
+        })),
+      ),
+    );
 
     try {
       console.log("[NewReportForm] calling createReportAction...");
@@ -123,7 +138,35 @@ export function NewReportForm({ profileLocation }: NewReportFormProps) {
         }
       }
 
-      if (result?.success && "reportId" in result) {
+      if (result?.success) {
+        if (result.uploads.length > 0) {
+          const supabase = createClient();
+          const settled = await Promise.all(
+            result.uploads.map(async (u) => {
+              const file = mediaFiles[u.index].file;
+              const { error } = await supabase.storage
+                .from("report-media")
+                .uploadToSignedUrl(u.path, u.token, file, {
+                  contentType: file.type,
+                });
+              if (error) {
+                console.error("[NewReportForm] upload failed:", error.message);
+                return null;
+              }
+              return { path: u.path, type: file.type, size: file.size };
+            }),
+          );
+          const done = settled.filter(
+            (f): f is NonNullable<typeof f> => f !== null,
+          );
+          if (done.length < mediaFiles.length) {
+            toast.warning("কিছু ছবি/ভিডিও আপলোড হয়নি");
+          }
+          await finalizeReportAction({
+            reportId: result.reportId,
+            files: done,
+          });
+        }
         navigating = true;
         router.push(`/report/${result.reportId}`);
       }

@@ -42,7 +42,7 @@ export async function fetchAllReports(): Promise<ReportRow[]> {
 
   const { data, error } = await supabase.from("reports").select(
     // Only columns that actually exist in the reports table (per database.types.ts)
-    "id, status, sub_category, division, district, upazila, union_or_ward, is_emergency, created_at, resolved_at, assigned_dept_id, ai_verified, ai_verdict, ai_checked_at, ai_confidence_score",
+    "id, status, sub_category, division, district, upazila, union_or_ward, is_emergency, created_at, resolved_at, assigned_dept_id, ai_verified, ai_checked_at, ai_confidence_score",
   );
 
   if (error) {

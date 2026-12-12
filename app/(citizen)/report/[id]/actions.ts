@@ -15,6 +15,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   ReopenReportSchema,
   ToggleUpvoteSchema,
@@ -117,8 +118,12 @@ export async function toggleUpvoteAction(
   const { user, supabase } = await getAuthenticatedUser();
   if (!user) return { success: false, error: "আপনি লগইন করেননি।" };
 
-  // 2. Check if report exists (no ownership check — any citizen can upvote)
-  const { data: report } = await supabase
+  // 2. Check if report exists (no ownership check — any citizen can upvote).
+  //    Reading other citizens' reports and bumping upvote_count is a trusted,
+  //    server-side operation, so it uses the admin client (user is already
+  //    authenticated above). report_upvotes itself still uses the user's session.
+  const admin = await createAdminClient();
+  const { data: report } = await admin
     .from("reports")
     .select("id, upvote_count, status")
     .eq("id", parsed.data.reportId)
@@ -151,7 +156,7 @@ export async function toggleUpvoteAction(
       .eq("id", existing.id)
       .eq("citizen_id", user.id); // ownership on delete
 
-    await supabase
+    await admin
       .from("reports")
       .update({ upvote_count: Math.max(0, (report.upvote_count ?? 0) - 1) })
       .eq("id", report.id);
@@ -165,7 +170,7 @@ export async function toggleUpvoteAction(
       citizen_id: user.id,
     });
 
-    await supabase
+    await admin
       .from("reports")
       .update({ upvote_count: (report.upvote_count ?? 0) + 1 })
       .eq("id", report.id);

@@ -12,6 +12,7 @@
 
 // components/citizen/dashboard/DashboardContent.tsx
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { FilePlus, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,14 +27,62 @@ import type {
 
 interface DashboardContentProps {
   profile: DashboardProfile;
-  reports: DashboardReport[];
-  stats: DashboardStats;
+  reportsPromise: Promise<DashboardReport[]>;
+  statsPromise: Promise<DashboardStats>;
+}
+
+function Shimmer({ className }: { className?: string }) {
+  return (
+    <div className={`bg-gray-100 rounded-lg animate-pulse ${className ?? ""}`} />
+  );
+}
+
+function StatsFallback() {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div
+          key={i}
+          className="bg-white rounded-xl border border-gray-100 p-4 flex items-center gap-3 shadow-sm"
+        >
+          <Shimmer className="w-10 h-10 rounded-lg shrink-0" />
+          <div className="space-y-2 flex-1">
+            <Shimmer className="w-10 h-6" />
+            <Shimmer className="w-16 h-3" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RecentFallback() {
+  return (
+    <div className="bg-white md:rounded-xl border border-gray-100 p-4 space-y-3">
+      <Shimmer className="w-32 h-5" />
+      {Array.from({ length: 3 }).map((_, i) => (
+        <Shimmer key={i} className="w-full h-14" />
+      ))}
+    </div>
+  );
+}
+
+async function StatsSection({ promise }: { promise: Promise<DashboardStats> }) {
+  return <StatsGrid stats={await promise} />;
+}
+
+async function RecentSection({
+  promise,
+}: {
+  promise: Promise<DashboardReport[]>;
+}) {
+  return <RecentReports reports={await promise} />;
 }
 
 export function DashboardContent({
   profile,
-  reports,
-  stats,
+  reportsPromise,
+  statsPromise,
 }: DashboardContentProps) {
   const firstName = profile.full_name?.split(" ")[0] ?? "নাগরিক";
 
@@ -59,14 +108,18 @@ export function DashboardContent({
       </div>
 
       {/* Stats grid */}
-      <StatsGrid stats={stats} />
+      <Suspense fallback={<StatsFallback />}>
+        <StatsSection promise={statsPromise} />
+      </Suspense>
 
       {/* Quick actions */}
       <QuickActions />
 
       {/* Recent reports — on mobile stretches edge-to-edge via negative margin + padding trick */}
       <div className="-mx-4 md:mx-0">
-        <RecentReports reports={reports} />
+        <Suspense fallback={<RecentFallback />}>
+          <RecentSection promise={reportsPromise} />
+        </Suspense>
       </div>
     </main>
   );

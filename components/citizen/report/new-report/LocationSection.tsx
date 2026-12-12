@@ -23,11 +23,11 @@ import { Section } from "./ui/Section";
 import { Field } from "./ui/Field";
 import { Select } from "./ui/Select";
 import { SearchableSelect } from "./ui/SearchableSelect";
-import type { ProfileData } from "@/lib/queries/citizen/profile";
+import type { ProfileLocation } from "@/lib/queries/citizen/profile";
 import type { ReportFormData } from "@/lib/schemas/citizen/reportSchema";
 
 interface LocationSectionProps {
-  profileLocation: ProfileData | null;
+  profileLocation: ProfileLocation | null;
   gpsLocation: { lat: number; lng: number } | null;
   onGpsLocation: (loc: { lat: number; lng: number }) => void;
 }
