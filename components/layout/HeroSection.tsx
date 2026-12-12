@@ -31,33 +31,25 @@ const features = [
 export default function HeroSection() {
   return (
     <section className="relative overflow-hidden bg-white">
-      {/* Desktop background image: right side, full height */}
-      <div className="absolute inset-y-0 right-0 hidden md:block w-[62%] lg:w-[58%]">
+      {/* One background image for every screen size (it used to be two <Image>s:
+          the hidden one was still downloaded, and the visible one on phones
+          was not prioritised, so it became the slow LCP element).
+          Phones: faint, full-bleed behind the text. md+: right side, full height. */}
+      <div className="absolute inset-0 opacity-25 md:opacity-100 md:left-auto md:w-[62%] lg:w-[58%]">
         <Image
           src="/images/hero-bg.jpg"
           alt=""
           fill
           priority
-          sizes="60vw"
-          className="object-cover object-[85%_center]"
+          sizes="(min-width: 768px) 60vw, 100vw"
+          className="object-cover object-[75%_bottom] md:object-[85%_center]"
         />
 
-        {/* Left fade: blends the image into the section background */}
-        <div className="absolute inset-y-0 left-0 w-2/5 bg-gradient-to-r from-white via-white/70 to-transparent" />
+        {/* Left fade: blends the image into the section background (md+ only) */}
+        <div className="absolute inset-y-0 left-0 hidden md:block w-2/5 bg-gradient-to-r from-white via-white/70 to-transparent" />
 
-        {/* Top fade */}
-        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/80 to-transparent" />
-      </div>
-
-      {/* Mobile background image: faint, behind content */}
-      <div className="absolute inset-0 md:hidden opacity-25">
-        <Image
-          src="/images/hero-bg.jpg"
-          alt=""
-          fill
-          sizes="100vw"
-          className="object-cover object-[75%_bottom]"
-        />
+        {/* Top fade (md+ only) */}
+        <div className="absolute inset-x-0 top-0 hidden md:block h-24 bg-gradient-to-b from-white/80 to-transparent" />
       </div>
 
       {/* Soft glow decoration */}

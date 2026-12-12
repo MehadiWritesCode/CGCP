@@ -16,6 +16,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { PendingIcon } from "@/components/citizen/PendingIcon";
 import {
   LayoutDashboard,
   FileText,
@@ -92,7 +93,8 @@ function NavLink({
         active ? "bg-green-50" : "bg-transparent",
       )}
     >
-      <Icon
+      <PendingIcon
+        icon={Icon}
         className={cn(
           "w-5 h-5 transition-colors duration-150",
           active ? "text-green-700" : "text-gray-400",
@@ -172,7 +174,8 @@ function SheetRow({
           active ? "bg-green-100" : "bg-gray-100",
         )}
       >
-        <Icon
+        <PendingIcon
+          icon={Icon}
           className={cn(
             "w-4.5 h-4.5",
             active ? "text-green-700" : "text-gray-500",

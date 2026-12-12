@@ -17,6 +17,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { PendingIcon } from "@/components/citizen/PendingIcon";
 import {
   LayoutDashboard,
   FilePlus,
@@ -119,7 +120,8 @@ export function Sidebar() {
                     : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
                 )}
               >
-                <item.icon
+                <PendingIcon
+                  icon={item.icon}
                   className={cn(
                     "w-4 h-4 shrink-0",
                     active ? "text-green-600" : "text-gray-400",
@@ -142,7 +144,7 @@ export function Sidebar() {
                 : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
             )}
           >
-            <User className="w-4 h-4 shrink-0 text-gray-400" />
+            <PendingIcon icon={User} className="w-4 h-4 shrink-0 text-gray-400" />
             প্রোফাইল
           </Link>
           <button
