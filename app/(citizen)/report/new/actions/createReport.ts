@@ -14,6 +14,7 @@
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { reportSchema } from "@/lib/schemas/citizen/reportSchema";
 import type { TablesInsert } from "@/types/database.types";
@@ -193,6 +194,11 @@ export async function createReportAction(formData: FormData) {
       console.error(`${TAG} [after] ✖ CRASHED:`, err);
     }
   });
+
+  // Drop cached (client Router Cache + server) copies of pages that list reports,
+  // so history/dashboard show the new report when the user navigates back.
+  revalidatePath("/report/history");
+  revalidatePath("/dashboard");
 
   console.log(`${TAG} done, returning reportId (${lap()})`);
   return {

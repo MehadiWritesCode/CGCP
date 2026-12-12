@@ -37,9 +37,9 @@ export async function getReportDetail(
   if (!user) {
     return { data: null, hasUpvoted: false, error: "UNAUTHORIZED" };
   }
-  // 2. Fetch report + relations in one query
+  // 2. Fetch report + relations and the upvote flag IN PARALLEL (independent queries).
   //    citizen_id filter is the ownership guard — if ID doesn't match, row = null
-  const { data: raw, error: dbError } = await supabase
+  const reportQuery = supabase
     .from("reports")
     .select(
       `
@@ -94,18 +94,24 @@ export async function getReportDetail(
     })
     .single();
 
-  if (dbError || !raw) {
-    return { data: null, hasUpvoted: false, error: "NOT_FOUND" };
-  }
-
-  supabase.rpc("increment_report_view", { report_id: reportId }).then(() => {});
-
-  // 4. Check if current user has upvoted
-  const { count } = await supabase
+  const upvoteQuery = supabase
     .from("report_upvotes")
     .select("id", { count: "exact", head: true })
     .eq("report_id", reportId)
     .eq("citizen_id", user.id);
+
+  const [{ data: raw, error: dbError }, { count }] = await Promise.all([
+    reportQuery,
+    upvoteQuery,
+  ]);
+
+  if (dbError || !raw) {
+    return { data: null, hasUpvoted: false, error: "NOT_FOUND" };
+  }
+
+  // NOTE: view counting is intentionally NOT done here. A write during render
+  // fired on every render (incl. router.refresh) and could be dropped on
+  // serverless. It is now recorded once per visit via POST /api/reports/[id]/view.
 
   const hasUpvoted = (count ?? 0) > 0;
 

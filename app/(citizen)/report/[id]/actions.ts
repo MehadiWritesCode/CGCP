@@ -94,6 +94,9 @@ export async function reopenReportAction(
   });
 
   revalidatePath(`/report/${report.id}`);
+  // status changed → list pages must not serve a stale cached copy
+  revalidatePath("/report/history");
+  revalidatePath("/dashboard");
   return { success: true };
 }
 

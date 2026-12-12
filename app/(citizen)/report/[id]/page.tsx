@@ -31,6 +31,7 @@ import {
   DownloadPdfButton,
   VerifyingBanner,
 } from "@/components/citizen/report/report-details";
+import { ReportViewTracker } from "@/components/citizen/report/report-details/ui/ReportViewTracker";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -40,17 +41,6 @@ export default async function ReportDetailPage({ params }: Props) {
   const { id } = await params;
 
   const result = await getReportDetail(id);
-  console.log(
-    "[ReportDetailPage] id:",
-    id,
-    "error:",
-    result.error,
-    "status:",
-    result.data?.status,
-    "ai_checked_at:",
-    result.data?.ai_checked_at,
-  );
-
   if (result.error === "UNAUTHORIZED") redirect("/login");
   if (result.error === "NOT_FOUND" || result.error === "PARSE_ERROR")
     notFound();
@@ -61,6 +51,7 @@ export default async function ReportDetailPage({ params }: Props) {
   return (
     <div className="flex flex-col min-h-screen pb-24 md:pb-6">
       <Topbar title="রিপোর্ট বিবরণ" />
+      <ReportViewTracker reportId={report.id} />
 
       <main className="flex-1 px-4 md:px-6 py-6 max-w-3xl w-full mx-auto space-y-4">
         {/* Back */}
@@ -95,6 +86,7 @@ export default async function ReportDetailPage({ params }: Props) {
 
         <MediaGallery media={report.report_media} />
         <VerifyingBanner
+          reportId={report.id}
           active={report.status === "pending" && !report.ai_checked_at}
         />
         <AIVerdict report={report} />

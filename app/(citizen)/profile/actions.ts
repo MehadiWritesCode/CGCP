@@ -109,5 +109,7 @@ export async function updateProfileAction(
   }
 
   revalidatePath("/profile");
+  // name/avatar appear in the Topbar on many pages → clear cached copies of all of them
+  revalidatePath("/", "layout");
   return { success: true, message: "প্রোফাইল আপডেট হয়েছে!" };
 }

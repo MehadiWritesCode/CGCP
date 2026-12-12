@@ -21,39 +21,37 @@ import { Topbar } from "@/components/citizen/Topbar";
 import { ReportHistorySummary } from "@/components/citizen/report/report-history/ReportHistorySummary";
 import { ReportHistoryList } from "@/components/citizen/report/report-history/ReportHistoryList";
 import {
-  fetchCitizenReports,
-  fetchCitizenProfile,
+  fetchCitizenReportsPage,
+  fetchCitizenReportCounts,
 } from "@/lib/queries/citizen/report-history";
-import { ACTIVE_STATUSES } from "@/components/citizen/report/report-history/config";
-import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { getCurrentUser, getCurrentProfile } from "@/lib/auth/getCurrentUser";
 
-export const revalidate = 0; // always fresh — user-specific data
+// User-specific page (reads auth cookies) → always rendered per request.
+// Freshness after mutations is handled by revalidatePath() in the actions.
 
 export default async function ReportHistoryPage() {
   const user = await getCurrentUser();
 
   if (!user) redirect("/login");
 
-  const [reports, profile] = await Promise.all([
-    fetchCitizenReports(user.id),
-    fetchCitizenProfile(user.id),
+  // All independent → one parallel round-trip.
+  // Only the first page of rows is loaded; summary numbers come from COUNT queries.
+  const [{ reports, hasMore }, counts, current] = await Promise.all([
+    fetchCitizenReportsPage(user.id),
+    fetchCitizenReportCounts(user.id),
+    getCurrentProfile(),
   ]);
-
-  // Compute summary counts from validated data
-  const total = reports.length;
-  const resolved = reports.filter((r) => r.status === "resolved").length;
-  const pending = reports.filter((r) => ACTIVE_STATUSES.has(r.status)).length;
 
   return (
     <div className="flex flex-col min-h-screen pb-20 md:pb-0">
-      <Topbar title="আমার রিপোর্ট" userName={profile?.full_name ?? undefined} />
+      <Topbar title="আমার রিপোর্ট" userName={current?.profile?.full_name ?? undefined} />
 
       <main className="flex-1 px-4 md:px-6 py-6 max-w-3xl w-full mx-auto space-y-5">
         {/* Summary cards */}
         <ReportHistorySummary
-          total={total}
-          pending={pending}
-          resolved={resolved}
+          total={counts.total}
+          pending={counts.pending}
+          resolved={counts.resolved}
         />
 
         {/* New report CTA */}
@@ -65,7 +63,11 @@ export default async function ReportHistoryPage() {
         </Link>
 
         {/* Report list */}
-        <ReportHistoryList reports={reports} total={total} />
+        <ReportHistoryList
+          reports={reports}
+          hasMore={hasMore}
+          total={counts.total}
+        />
       </main>
     </div>
   );

@@ -30,6 +30,13 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // Client Router Cache: without this, every dynamic page (all pages here use
+    // Supabase cookies) is re-fetched on EVERY navigation and shows loading.tsx.
+    // Mutations call revalidatePath(), which also clears this client cache.
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
     serverActions: {
       bodySizeLimit: "10mb",
     },

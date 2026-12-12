@@ -1,29 +1,94 @@
 "use client";
 
+/*
+ * CGCP - Citizen-Government Connect Platform
+ * Copyright (C) 2026 Md. Mehadi Hasan
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * Licensed under the GNU AGPL-3.0-only, with additional terms under
+ * Section 7 of the AGPL-3.0. See LICENSE and NOTICE for details.
+ *
+ * Original Author: Md. Mehadi Hasan
+ */
+
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
 interface Props {
+  reportId: string;
   active: boolean;
 }
 
-const POLL_MS = 3000;
-const MAX_POLLS = 40; // ~2 minute por stop
+// Backoff schedule (ms). The last value repeats until MAX_WAIT_MS.
+const DELAYS = [2000, 3000, 3000, 5000, 5000, 8000];
+const MAX_WAIT_MS = 3 * 60 * 1000;
 
-export function VerifyingBanner({ active }: Props) {
+export function VerifyingBanner({ reportId, active }: Props) {
   const router = useRouter();
 
   useEffect(() => {
     if (!active) return;
-    let count = 0;
-    const id = setInterval(() => {
-      count += 1;
-      router.refresh();
-      if (count >= MAX_POLLS) clearInterval(id);
-    }, POLL_MS);
-    return () => clearInterval(id);
-  }, [active, router]);
+
+    let cancelled = false;
+    let inFlight = false;
+    let attempt = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const startedAt = Date.now();
+    const controller = new AbortController();
+
+    const schedule = () => {
+      if (cancelled || Date.now() - startedAt > MAX_WAIT_MS) return;
+      const delay = DELAYS[Math.min(attempt++, DELAYS.length - 1)];
+      timer = setTimeout(tick, delay);
+    };
+
+    const tick = async () => {
+      if (cancelled || inFlight) return;
+      // Don't poll while the tab is in the background; resume on visibilitychange.
+      if (document.visibilityState === "hidden") return;
+
+      inFlight = true;
+      try {
+        const res = await fetch(`/api/reports/${reportId}/status`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        // 401/404/5xx → stop polling quietly; the page itself stays usable.
+        if (!res.ok) return;
+
+        const data: { ai_checked_at?: string | null } = await res.json();
+        if (data.ai_checked_at) {
+          // Verification finished → a single server refresh to pull the result.
+          router.refresh();
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      } finally {
+        inFlight = false;
+      }
+      schedule();
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && !inFlight) {
+        if (timer) clearTimeout(timer);
+        void tick();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    schedule();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [active, reportId, router]);
 
   if (!active) return null;
 

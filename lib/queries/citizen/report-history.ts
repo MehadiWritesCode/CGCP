@@ -15,16 +15,31 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { ACTIVE_STATUSES } from "@/components/citizen/report/report-history/config";
 import {
   ReportHistoryRowSchema,
   CitizenProfileSchema,
   type ReportHistoryRow,
+  type ReportStatus,
   type CitizenProfile,
 } from "@/lib/schemas/citizen/report-history";
 
-export async function fetchCitizenReports(
+export const HISTORY_PAGE_SIZE = 20;
+
+export interface ReportHistoryPage {
+  reports: ReportHistoryRow[];
+  hasMore: boolean;
+}
+
+/**
+ * One page of the citizen's reports (newest first).
+ * Fetches `limit + 1` rows to know whether another page exists without a count query.
+ */
+export async function fetchCitizenReportsPage(
   citizenId: string,
-): Promise<ReportHistoryRow[]> {
+  offset = 0,
+  limit = HISTORY_PAGE_SIZE,
+): Promise<ReportHistoryPage> {
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -33,26 +48,76 @@ export async function fetchCitizenReports(
       "id, title, status, sub_category, created_at, address, is_emergency, is_anonymous, upvote_count, view_count",
     )
     .eq("citizen_id", citizenId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false }) // stable tie-breaker for pagination
+    .range(offset, offset + limit); // inclusive → limit + 1 rows
 
   if (error) {
     console.error(
-      "[citizen-report-history] fetchCitizenReports error:",
+      "[citizen-report-history] fetchCitizenReportsPage error:",
       error.message,
     );
     throw new Error("রিপোর্ট তালিকা লোড করতে সমস্যা হয়েছে।");
   }
 
-  const parsed = ReportHistoryRowSchema.array().safeParse(data ?? []);
+  const rows = data ?? [];
+  const hasMore = rows.length > limit;
+
+  const parsed = ReportHistoryRowSchema.array().safeParse(
+    hasMore ? rows.slice(0, limit) : rows,
+  );
   if (!parsed.success) {
     console.error(
-      "[citizen-report-history] fetchCitizenReports parse error:",
+      "[citizen-report-history] fetchCitizenReportsPage parse error:",
       parsed.error.flatten(),
     );
     throw new Error("ডেটা যাচাই করতে সমস্যা হয়েছে।");
   }
 
-  return parsed.data;
+  return { reports: parsed.data, hasMore };
+}
+
+export interface ReportCounts {
+  total: number;
+  resolved: number;
+  pending: number;
+}
+
+/**
+ * Summary numbers via 3 parallel COUNT(*) head queries — no rows are transferred,
+ * so cost stays flat no matter how many reports the citizen has.
+ */
+export async function fetchCitizenReportCounts(
+  citizenId: string,
+): Promise<ReportCounts> {
+  const supabase = await createClient();
+
+  const count = (statuses?: ReportStatus[]) => {
+    let q = supabase
+      .from("reports")
+      .select("id", { count: "exact", head: true })
+      .eq("citizen_id", citizenId);
+    if (statuses) q = q.in("status", statuses);
+    return q;
+  };
+
+  const [total, resolved, pending] = await Promise.all([
+    count(),
+    count(["resolved"]),
+    count([...ACTIVE_STATUSES]),
+  ]);
+
+  const err = total.error ?? resolved.error ?? pending.error;
+  if (err) {
+    console.error("[citizen-report-history] counts error:", err.message);
+    throw new Error("রিপোর্ট তালিকা লোড করতে সমস্যা হয়েছে।");
+  }
+
+  return {
+    total: total.count ?? 0,
+    resolved: resolved.count ?? 0,
+    pending: pending.count ?? 0,
+  };
 }
 
 /**
