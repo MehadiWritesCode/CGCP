@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
 import {
@@ -25,12 +25,15 @@ import {
   RotateCw,
 } from "lucide-react";
 import { Section } from "./ui/Section";
+import { prepareImageForUpload } from "@/lib/media/compressImage";
 
 export interface MediaFile {
   file: File;
   preview: string;
   type: "image" | "video";
 }
+
+const MAX_BYTES = 20 * 1024 * 1024;
 
 /** Per-file state shown while the report is being submitted. */
 export type UploadState = "idle" | "uploading" | "done" | "failed";
@@ -57,27 +60,55 @@ export function MediaSection({
   nonRetryable = [],
 }: MediaSectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [processing, setProcessing] = useState(false);
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    if (locked) return;
-    const selected = Array.from(e.target.files || []);
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    if (locked || processing) return;
+    const input = e.target;
+    const selected = Array.from(input.files || []);
+    input.value = "";
     if (!selected.length) return;
     if (files.length + selected.length > 5) {
       toast.error("সর্বোচ্চ ৫টি ফাইল আপলোড করা যাবে");
       return;
     }
-    const tooBig = selected.find((f) => f.size > 20 * 1024 * 1024);
-    if (tooBig) {
+
+    // Videos can't be shrunk here, so they keep the 20 MB cap up front.
+    const bigVideo = selected.find(
+      (f) => f.type.startsWith("video/") && f.size > MAX_BYTES,
+    );
+    if (bigVideo) {
       toast.error("প্রতিটি ফাইল সর্বোচ্চ ২০ MB হতে হবে");
       return;
     }
-    const newFiles: MediaFile[] = selected.map((file) => ({
-      file,
-      preview: URL.createObjectURL(file),
-      type: file.type.startsWith("video/") ? "video" : "image",
-    }));
-    onChange([...files, ...newFiles]);
-    e.target.value = "";
+
+    setProcessing(true);
+    try {
+      // Photos are resized in the browser (EXIF kept, GPS removed) → far less
+      // data to upload on mobile networks and faster AI verification.
+      const prepared = await Promise.all(
+        selected.map((f) =>
+          f.type.startsWith("image/")
+            ? prepareImageForUpload(f).catch(() => f)
+            : f,
+        ),
+      );
+
+      // The cap still applies to what will actually be uploaded.
+      if (prepared.some((f) => f.size > MAX_BYTES)) {
+        toast.error("প্রতিটি ফাইল সর্বোচ্চ ২০ MB হতে হবে");
+        return;
+      }
+
+      const newFiles: MediaFile[] = prepared.map((file) => ({
+        file,
+        preview: URL.createObjectURL(file),
+        type: file.type.startsWith("video/") ? "video" : "image",
+      }));
+      onChange([...files, ...newFiles]);
+    } finally {
+      setProcessing(false);
+    }
   }
 
   function removeFile(index: number) {
@@ -178,13 +209,18 @@ export function MediaSection({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full border-2 border-dashed border-gray-200 rounded-xl p-5 flex flex-col items-center gap-2 hover:border-green-300 hover:bg-green-50/50 transition-all group"
+          disabled={processing}
+          className="w-full border-2 border-dashed border-gray-200 rounded-xl p-5 flex flex-col items-center gap-2 hover:border-green-300 hover:bg-green-50/50 transition-all group disabled:opacity-70 disabled:cursor-wait"
         >
           <div className="w-10 h-10 rounded-xl bg-gray-100 group-hover:bg-green-100 flex items-center justify-center transition-colors">
-            <Upload className="w-5 h-5 text-gray-400 group-hover:text-green-500 transition-colors" />
+            {processing ? (
+              <Loader2 className="w-5 h-5 text-green-600 animate-spin" />
+            ) : (
+              <Upload className="w-5 h-5 text-gray-400 group-hover:text-green-500 transition-colors" />
+            )}
           </div>
           <p className="text-[13px] font-medium text-gray-600">
-            ছবি বা ভিডিও যোগ করুন
+            {processing ? "ছবি প্রস্তুত হচ্ছে..." : "ছবি বা ভিডিও যোগ করুন"}
           </p>
         </button>
       )}

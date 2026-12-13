@@ -153,12 +153,16 @@ async function analyzeImageMetadata(
       exif: true,
     });
 
-    // No EXIF at all usually means the image was screenshotted or edited
+    // No EXIF is only a SOFT signal. Many honest photos have none: images that
+    // came through WhatsApp/Messenger, screenshots, and phones/browsers that
+    // strip metadata for privacy. We record the "no_exif_data" flag (admins can
+    // see it) and cap the confidence later, but we do NOT mark the image as
+    // suspicious — Gemini's visual analysis still decides real vs. fake.
     if (!exif) {
       return {
         hasExif: false,
         hasGPS: false,
-        suspiciousMetadata: true,
+        suspiciousMetadata: false,
         flags: ["no_exif_data"],
       };
     }
@@ -335,6 +339,8 @@ manipulationScore scale: 0 = definitely real, 100 = definitely fake/manipulated`
 
     let confidence = Number(parsed.confidence) || 70;
     if (metadata.suspiciousMetadata) confidence = Math.min(confidence, 50);
+    // Missing EXIF lowers trust a little but never fails the image by itself.
+    if (!metadata.hasExif) confidence = Math.min(confidence, 65);
     if (manipulationScore > 40) confidence = Math.min(confidence, 45);
 
     return {
