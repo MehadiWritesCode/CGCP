@@ -16,12 +16,14 @@ import { useState, useRef, useCallback } from "react";
 import { Send, Paperclip, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { toast } from "sonner";
 import { sendMessage, setTypingStatus } from "@/lib/chat/actions";
+import type { ChatMessage } from "@/hooks/useChatMessages";
 
 interface ChatInputProps {
   conversationId: string;
   reportId?: string;
-  onMessageSent?: () => void;
+  onMessageSent?: (message: ChatMessage) => void;
 }
 
 const TYPING_DEBOUNCE_MS = 2000;
@@ -109,10 +111,14 @@ export function ChatInput({
 
       if (selectedImage) {
         const uploadedUrl = await uploadImage(selectedImage);
-        if (uploadedUrl) {
-          mediaUrl = uploadedUrl;
-          mediaType = "image";
+        if (!uploadedUrl) {
+          // Don't send a message without the photo the user attached.
+          // Keep the text + image in place so they can simply try again.
+          toast.error("ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।");
+          return;
         }
+        mediaUrl = uploadedUrl;
+        mediaType = "image";
       }
 
       const result = await sendMessage(conversationId, trimmed, {
@@ -124,7 +130,9 @@ export function ChatInput({
       if (result.success) {
         setText("");
         clearImage();
-        onMessageSent?.();
+        onMessageSent?.(result.message);
+      } else {
+        toast.error("বার্তা পাঠানো যায়নি। আবার চেষ্টা করুন।");
       }
     } finally {
       setSending(false);

@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 import withSerwistInit from "@serwist/next";
+import { randomUUID } from "node:crypto";
+
+// A fresh revision per build makes the precached /offline page refresh on deploy.
+const offlineRevision = randomUUID();
 
 const withSerwist = withSerwistInit({
   swSrc: "app/sw.ts",
@@ -7,6 +11,7 @@ const withSerwist = withSerwistInit({
   disable: process.env.NODE_ENV !== "production",
 
   globPublicPatterns: ["icon-192.png", "icon-512.png"],
+  additionalPrecacheEntries: [{ url: "/offline", revision: offlineRevision }],
 });
 
 const nextConfig: NextConfig = {

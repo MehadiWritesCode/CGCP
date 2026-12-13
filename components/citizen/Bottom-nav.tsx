@@ -30,6 +30,7 @@ import {
   LogOut,
   MoreHorizontal,
   Plus,
+  Globe,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -67,6 +68,7 @@ const contactItems = [
 
 // Everything lower-frequency lives behind so the bar never overflows
 const moreItems = [
+  { label: "হোমপেজ", href: "/", icon: Globe },
   { label: "বিজ্ঞপ্তি", href: "/notifications", icon: Bell },
   { label: "হাসপাতাল", href: "/services/hospitals", icon: Hospital },
   { label: "জরুরি সেবা", href: "/services/emergency", icon: Phone },

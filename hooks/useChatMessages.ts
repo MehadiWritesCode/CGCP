@@ -14,7 +14,11 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { getConversationHistory, markMessagesRead } from "@/lib/chat/actions";
+import {
+  getConversationHistory,
+  getSenderName,
+  markMessagesRead,
+} from "@/lib/chat/actions";
 
 export interface ChatMessage {
   id: string;
@@ -51,6 +55,10 @@ export function useChatMessages(
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  // senderId -> display name. Realtime rows carry only the id, so names are
+  // remembered from history / sent messages and looked up once for new senders.
+  const namesRef = useRef<Map<string, string>>(new Map());
+  const lookingUpRef = useRef<Set<string>>(new Set());
 
   // Load initial history whenever the conversation changes
   useEffect(() => {
@@ -62,9 +70,14 @@ export function useChatMessages(
 
     let cancelled = false;
     setLoading(true);
+    namesRef.current = new Map();
+    lookingUpRef.current = new Set();
 
     getConversationHistory(conversationId).then((history) => {
       if (!cancelled) {
+        for (const m of history) {
+          if (m.senderName) namesRef.current.set(m.senderId, m.senderName);
+        }
         setMessages(history);
         setLoading(false);
         // Mark anything from the other side as read on open
@@ -111,6 +124,8 @@ export function useChatMessages(
             created_at: string;
           };
 
+          const knownName = namesRef.current.get(row.sender_id) ?? "";
+
           setMessages((prev) => {
             // Avoid duplicates (e.g. optimistic insert + realtime echo)
             if (prev.some((m) => m.id === row.id)) return prev;
@@ -121,7 +136,7 @@ export function useChatMessages(
                 conversationId: row.conversation_id,
                 senderId: row.sender_id,
                 senderRole: row.sender_role,
-                senderName: "", // filled in by caller if needed, or refetch
+                senderName: knownName,
                 content: row.content,
                 mediaUrl: row.media_url,
                 mediaType: row.media_type,
@@ -136,6 +151,25 @@ export function useChatMessages(
           // immediately since the conversation is open right now
           if (row.sender_id !== currentUserId) {
             markMessagesRead(conversationId);
+
+            // First message from someone we have no name for yet (e.g. a new
+            // staff member): look the name up once and patch their bubbles.
+            const senderId = row.sender_id;
+            if (!knownName && !lookingUpRef.current.has(senderId)) {
+              lookingUpRef.current.add(senderId);
+              getSenderName(senderId).then((name) => {
+                lookingUpRef.current.delete(senderId);
+                if (!name) return;
+                namesRef.current.set(senderId, name);
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.senderId === senderId && !m.senderName
+                      ? { ...m, senderName: name }
+                      : m,
+                  ),
+                );
+              });
+            }
           }
         },
       )

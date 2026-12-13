@@ -251,11 +251,17 @@ export async function sendMessage(
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role")
+      .select("role, full_name")
       .eq("id", user.id)
       .single();
 
     if (!profile) throw new Error("Profile not found");
+
+    // Never store an empty message (e.g. an image upload that failed on the client)
+    const text = content.trim();
+    if (!text && !options?.mediaUrl) {
+      return { success: false as const };
+    }
 
     const senderRole =
       profile.role === "citizen"
@@ -264,15 +270,21 @@ export async function sendMessage(
           ? "admin"
           : "department";
 
-    const { error: insertError } = await supabase.from("chat_messages").insert({
-      conversation_id: conversationId,
-      sender_id: user.id,
-      sender_role: senderRole,
-      content,
-      media_url: options?.mediaUrl || null,
-      media_type: options?.mediaType || null,
-      report_id: options?.reportId || null,
-    });
+    const { data: inserted, error: insertError } = await supabase
+      .from("chat_messages")
+      .insert({
+        conversation_id: conversationId,
+        sender_id: user.id,
+        sender_role: senderRole,
+        content: text,
+        media_url: options?.mediaUrl || null,
+        media_type: options?.mediaType || null,
+        report_id: options?.reportId || null,
+      })
+      .select(
+        "id, conversation_id, sender_id, sender_role, content, media_url, media_type, report_id, is_read, created_at",
+      )
+      .single();
 
     if (insertError) throw insertError;
 
@@ -289,10 +301,50 @@ export async function sendMessage(
       );
     }
 
-    return { success: true };
+    // Returned so the sender sees their own message immediately, without
+    // waiting for the realtime echo (which can lag or drop on mobile data).
+    const message: ChatMessage = {
+      id: inserted.id,
+      conversationId: inserted.conversation_id,
+      senderId: inserted.sender_id,
+      senderRole: inserted.sender_role,
+      senderName: profile.full_name ?? "",
+      content: inserted.content,
+      mediaUrl: inserted.media_url,
+      mediaType: inserted.media_type,
+      reportId: inserted.report_id,
+      isRead: inserted.is_read,
+      createdAt: inserted.created_at,
+    };
+
+    return { success: true as const, message };
   } catch (error) {
     console.error("[chat] sendMessage failed:", error);
-    return { success: false };
+    return { success: false as const };
+  }
+}
+
+// ─────────────────────────────────────────────
+// Look up one sender's display name (for messages that arrive live over
+// realtime, where the row itself carries only the sender's id)
+// ─────────────────────────────────────────────
+export async function getSenderName(senderId: string): Promise<string> {
+  const supabase = await createClient();
+
+  try {
+    const user = await getCurrentUser();
+    if (!user) return "";
+
+    const { data } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", senderId)
+      .maybeSingle();
+
+    return data?.full_name ?? "";
+  } catch (error) {
+    console.error("[chat] getSenderName failed:", error);
+    return "";
   }
 }
 

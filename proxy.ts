@@ -151,6 +151,7 @@ export async function proxy(request: NextRequest) {
     "/chatbot",
     "/profile/complete",
     "/map",
+    "/offline",
   ];
 
   const isPublic = publicPaths.some((p) =>

@@ -38,10 +38,8 @@ export function ChatWindow({
   onBack,
   onNewChat,
 }: ChatWindowProps) {
-  const { messages, loading, isAnyoneTyping } = useChatMessages(
-    conversationId,
-    currentUserId,
-  );
+  const { messages, loading, isAnyoneTyping, appendOptimisticMessage } =
+    useChatMessages(conversationId, currentUserId);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -121,7 +119,10 @@ export function ChatWindow({
       {/* Input */}
       {!readOnly && (
         <div className="max-w-2xl mx-auto w-full shrink-0">
-          <ChatInput conversationId={conversationId} />
+          <ChatInput
+            conversationId={conversationId}
+            onMessageSent={appendOptimisticMessage}
+          />
         </div>
       )}
     </div>

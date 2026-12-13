@@ -37,8 +37,12 @@ export function Topbar({
   return (
     <header className="sticky top-0 z-20 bg-white border-b border-gray-100 px-4 md:px-6 py-3.5 flex items-center justify-between">
       <div className="flex items-center gap-3">
-        {/* Mobile logo */}
-        <div className="md:hidden flex items-center gap-2">
+        {/* Mobile logo — tap to go to the public home page */}
+        <Link
+          href="/"
+          aria-label="CGCP হোমপেজে যান"
+          className="md:hidden flex items-center gap-2 active:scale-90 transition-transform"
+        >
           <div className="w-7 h-7 rounded-md overflow-hidden">
             <Image
               src="/logo.png"
@@ -48,7 +52,7 @@ export function Topbar({
               className="w-full h-full object-cover"
             />
           </div>
-        </div>
+        </Link>
         <h1 className="font-semibold text-gray-900 text-base">{title}</h1>
       </div>
 
