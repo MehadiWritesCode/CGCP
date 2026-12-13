@@ -15,7 +15,15 @@
 import { useRef } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
-import { Upload, X, ImageIcon, Video } from "lucide-react";
+import {
+  Upload,
+  X,
+  ImageIcon,
+  Video,
+  Loader2,
+  CheckCircle2,
+  RotateCw,
+} from "lucide-react";
 import { Section } from "./ui/Section";
 
 export interface MediaFile {
@@ -24,15 +32,34 @@ export interface MediaFile {
   type: "image" | "video";
 }
 
+/** Per-file state shown while the report is being submitted. */
+export type UploadState = "idle" | "uploading" | "done" | "failed";
+
 interface MediaSectionProps {
   files: MediaFile[];
   onChange: (files: MediaFile[]) => void;
+  /** One entry per file (same order). Omit/empty = normal editing mode. */
+  statuses?: UploadState[];
+  /** Locks add/remove while submitting. */
+  locked?: boolean;
+  /** Called for a failed file that can still be retried. */
+  onRetry?: (index: number) => void;
+  /** Indexes that cannot be retried (e.g. no upload slot was issued). */
+  nonRetryable?: number[];
 }
 
-export function MediaSection({ files, onChange }: MediaSectionProps) {
+export function MediaSection({
+  files,
+  onChange,
+  statuses,
+  locked = false,
+  onRetry,
+  nonRetryable = [],
+}: MediaSectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    if (locked) return;
     const selected = Array.from(e.target.files || []);
     if (!selected.length) return;
     if (files.length + selected.length > 5) {
@@ -54,6 +81,7 @@ export function MediaSection({ files, onChange }: MediaSectionProps) {
   }
 
   function removeFile(index: number) {
+    if (locked) return;
     const updated = [...files];
     URL.revokeObjectURL(updated[index].preview);
     updated.splice(index, 1);
@@ -94,13 +122,46 @@ export function MediaSection({ files, onChange }: MediaSectionProps) {
                   </div>
                 </div>
               )}
-              <button
-                type="button"
-                onClick={() => removeFile(i)}
-                className="absolute top-1 right-1 w-5 h-5 bg-gray-900/70 rounded-full flex items-center justify-center hover:bg-red-500 transition-colors"
-              >
-                <X className="w-3 h-3 text-white" />
-              </button>
+              {statuses?.[i] === "uploading" && (
+                <div
+                  className="absolute inset-0 bg-black/45 flex items-center justify-center"
+                  role="status"
+                  aria-label="আপলোড হচ্ছে"
+                >
+                  <Loader2 className="w-6 h-6 text-white animate-spin" />
+                </div>
+              )}
+              {statuses?.[i] === "done" && (
+                <div className="absolute inset-0 bg-green-600/35 flex items-center justify-center">
+                  <CheckCircle2 className="w-6 h-6 text-white drop-shadow" />
+                </div>
+              )}
+              {statuses?.[i] === "failed" && (
+                <div className="absolute inset-0 bg-red-600/70 flex flex-col items-center justify-center gap-1 px-1">
+                  <span className="text-[11px] font-medium text-white text-center leading-tight">
+                    আপলোড হয়নি
+                  </span>
+                  {onRetry && !nonRetryable.includes(i) && (
+                    <button
+                      type="button"
+                      onClick={() => onRetry(i)}
+                      className="flex items-center gap-1 bg-white text-red-600 text-[11px] font-semibold rounded-md px-2 py-1"
+                    >
+                      <RotateCw className="w-3 h-3" />
+                      আবার
+                    </button>
+                  )}
+                </div>
+              )}
+              {!locked && (
+                <button
+                  type="button"
+                  onClick={() => removeFile(i)}
+                  className="absolute top-1 right-1 w-5 h-5 bg-gray-900/70 rounded-full flex items-center justify-center hover:bg-red-500 transition-colors"
+                >
+                  <X className="w-3 h-3 text-white" />
+                </button>
+              )}
               <div className="absolute bottom-1 left-1">
                 {media.type === "image" ? (
                   <ImageIcon className="w-3 h-3 text-white/80" />
@@ -113,7 +174,7 @@ export function MediaSection({ files, onChange }: MediaSectionProps) {
         </div>
       )}
 
-      {files.length < 5 && (
+      {files.length < 5 && !locked && (
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}

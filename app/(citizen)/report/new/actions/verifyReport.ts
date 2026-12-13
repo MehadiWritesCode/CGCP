@@ -460,6 +460,21 @@ Your tasks:
 Respond in strict JSON format only, no extra text:
 {"is_genuine": true, "confidence_score": 85, "verdict": "Report appears to be genuine"}`;
 
+    // Duplicate check only needs the category, so start it NOW and let it run
+    // while the text-verification LLM call is in flight (they were sequential).
+    // The noop .catch() only prevents an unhandled-rejection warning when we
+    // never await it (text rejected); a real failure still throws below.
+    const duplicatePromise = checkDuplicateWithAI({
+      reportId,
+      title,
+      description,
+      category: detectedCategory,
+      address,
+      district,
+      upazila,
+    });
+    duplicatePromise.catch(() => {});
+
     const textResult = await verifyTextWithGroq(prompt);
 
     const textVerifyUnavailable =
@@ -480,17 +495,7 @@ Respond in strict JSON format only, no extra text:
     let matchedReportId: string | null = null;
 
     if (aiResult.is_genuine && !textVerifyUnavailable) {
-      console.log("Running duplicate check...");
-
-      const duplicateCheck = await checkDuplicateWithAI({
-        reportId,
-        title,
-        description,
-        category: detectedCategory,
-        address,
-        district,
-        upazila,
-      });
+      const duplicateCheck = await duplicatePromise;
 
       console.log("Duplicate check result:", duplicateCheck);
 
@@ -517,30 +522,40 @@ Respond in strict JSON format only, no extra text:
         // Collect failure reasons from all images
         const failedReasons: string[] = [];
 
-        for (const media of mediaFiles) {
-          // Run deepfake + relevance check for each image
-          const imgResult = await verifyImageWithGemini(
-            media.public_url,
-            detectedCategory,
-          );
-          console.log("Image verification result:", imgResult);
+        // All images are checked IN PARALLEL (was a sequential for-loop, so
+        // N images took N x the time of one).
+        const checked = await Promise.all(
+          mediaFiles.map(async (media) => {
+            // Run deepfake + relevance check for this image
+            const imgResult = await verifyImageWithGemini(
+              media.public_url,
+              detectedCategory,
+            );
+            console.log("Image verification result:", imgResult);
 
-          // Image passes only if it is real, relevant, and appropriate
-          const passed =
-            imgResult.isReal && imgResult.isRelevant && imgResult.isAppropriate;
+            // Image passes only if it is real, relevant, and appropriate
+            const passed =
+              imgResult.isReal &&
+              imgResult.isRelevant &&
+              imgResult.isAppropriate;
 
-          // Save per-image AI results back to the database
-          const mediaUpdate: MediaUpdateData = {
-            ai_verified: passed,
-            ai_confidence: imgResult.confidence,
-            ai_flags: imgResult.flags.length > 0 ? imgResult.flags : null,
-          };
+            // Save per-image AI results back to the database
+            const mediaUpdate: MediaUpdateData = {
+              ai_verified: passed,
+              ai_confidence: imgResult.confidence,
+              ai_flags: imgResult.flags.length > 0 ? imgResult.flags : null,
+            };
 
-          await supabase
-            .from("report_media")
-            .update(mediaUpdate)
-            .eq("id", media.id);
+            await supabase
+              .from("report_media")
+              .update(mediaUpdate)
+              .eq("id", media.id);
 
+            return { imgResult, passed };
+          }),
+        );
+
+        for (const { imgResult, passed } of checked) {
           if (!passed) {
             // Collect this image's failure reason and pull down the overall confidence score
             failedReasons.push(imgResult.reason);
