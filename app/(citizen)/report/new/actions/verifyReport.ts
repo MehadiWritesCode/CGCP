@@ -421,6 +421,59 @@ async function verifyTextWithGroq(prompt: string): Promise<TextVerifyResult> {
 }
 
 // ─────────────────────────────────────────────
+// HELPER: Find the best department for a category + location
+// Order: same district -> same division -> any active dept of that type.
+// ─────────────────────────────────────────────
+async function findDepartment(
+  supabase: Awaited<ReturnType<typeof createAdminClient>>,
+  deptType: NonNullable<TablesUpdate<"departments">["type"]>,
+  district: string | null,
+  division: string | null,
+): Promise<{ id: string } | null> {
+  let dept: { id: string } | null = null;
+
+  if (district) {
+    const { data } = await supabase
+      .from("departments")
+      .select("id")
+      .eq("type", deptType)
+      .eq("is_active", true)
+      .eq("district", district)
+      .limit(1)
+      .maybeSingle();
+    dept = data;
+  }
+
+  if (!dept && division) {
+    const { data } = await supabase
+      .from("departments")
+      .select("id")
+      .eq("type", deptType)
+      .eq("is_active", true)
+      .eq("division", division)
+      .limit(1)
+      .maybeSingle();
+    dept = data;
+  }
+
+  if (!dept) {
+    console.warn(
+      `[verifyReport] No department found matching district="${district}" or division="${division}" for type="${deptType}", falling back to any active department of this type`,
+    );
+    const { data } = await supabase
+      .from("departments")
+      .select("id")
+      .eq("type", deptType)
+      .eq("is_active", true)
+      .limit(1)
+      .maybeSingle();
+    dept = data;
+  }
+
+  return dept;
+}
+
+// ─────────────────────────────────────────────
 // MAIN FUNCTION: Verify a full report (text + images)
 // ─────────────────────────────────────────────
 export async function verifyReportAction(params: VerifyParams) {
@@ -448,6 +501,14 @@ export async function verifyReportAction(params: VerifyParams) {
       description,
     );
     console.log("Category detected:", detectedCategory);
+
+    // Department lookup only needs the category + location, so start it NOW
+    // and let it run while the AI steps are in flight. It is awaited in STEP 3.
+    // The noop .catch() avoids an unhandled-rejection warning if we never
+    // reach STEP 3; a real failure still throws when awaited below.
+    const deptType = categoryToDept[detectedCategory] ?? "urban_local";
+    const deptPromise = findDepartment(supabase, deptType, district, division);
+    deptPromise.catch(() => {});
 
     // ── STEP 1: Verify report text using Groq (Llama 70B) ──
     const prompt = `You are verifying a government citizen issue report from Bangladesh.
@@ -586,50 +647,8 @@ Respond in strict JSON format only, no extra text:
       }
     }
 
-    // ── STEP 3: Find the correct government department for this category ──
-    const deptType = categoryToDept[detectedCategory] ?? "urban_local";
-
-    // Prefer a department that actually covers the report's location.
-
-    let dept: { id: string } | null = null;
-
-    if (district) {
-      const { data } = await supabase
-        .from("departments")
-        .select("id")
-        .eq("type", deptType)
-        .eq("is_active", true)
-        .eq("district", district)
-        .limit(1)
-        .maybeSingle();
-      dept = data;
-    }
-
-    if (!dept && division) {
-      const { data } = await supabase
-        .from("departments")
-        .select("id")
-        .eq("type", deptType)
-        .eq("is_active", true)
-        .eq("division", division)
-        .limit(1)
-        .maybeSingle();
-      dept = data;
-    }
-
-    if (!dept) {
-      console.warn(
-        `[verifyReport] No department found matching district="${district}" or division="${division}" for type="${deptType}", falling back to any active department of this type`,
-      );
-      const { data } = await supabase
-        .from("departments")
-        .select("id")
-        .eq("type", deptType)
-        .eq("is_active", true)
-        .limit(1)
-        .maybeSingle();
-      dept = data;
-    }
+    // ── STEP 3: Department (lookup already started right after STEP 0) ──
+    const dept = await deptPromise;
 
     console.log("Matched department:", dept);
 
