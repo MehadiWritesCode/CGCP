@@ -14,6 +14,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useLocale, useT } from "@/lib/i18n/client";
+import {
+  dateLocale,
+  localizeDigits,
+  type MessageKey,
+  type Translator,
+} from "@/lib/i18n/translate";
 
 /* ═══════════════════════════════ types ═══════════════════════════════ */
 
@@ -222,12 +229,21 @@ function buildSearchIndex(p: { item_name: string; category: string }): string {
 
 /* ═══════════════════════════════ helpers ═════════════════════════════ */
 
-const bnFmt = new Intl.NumberFormat("bn-BD", { maximumFractionDigits: 0 });
-const bnDec = new Intl.NumberFormat("bn-BD", { maximumFractionDigits: 1 });
+type NumberFormatters = {
+  /** whole number, e.g. 1,250 / ১,২৫০ */
+  int: (v: number | null | undefined) => string;
+  /** one decimal place */
+  dec: (v: number) => string;
+};
 
-function bn(v: number | null | undefined) {
-  if (v == null || Number.isNaN(v)) return "—";
-  return bnFmt.format(v);
+/** Number formatting follows the active language (bn-BD digits / en-GB digits). */
+function makeFormatters(locale: string): NumberFormatters {
+  const intFmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  const decFmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  return {
+    int: (v) => (v == null || Number.isNaN(v) ? "—" : intFmt.format(v)),
+    dec: (v) => decFmt.format(v),
+  };
 }
 
 function effectiveAvg(item: LiveItem): number | null {
@@ -317,31 +333,37 @@ function priceBandOf(min: number, avg: number, max: number): PriceBand {
 
 const BAND_META: Record<
   PriceBand,
-  { label: string; bg: string; text: string; ring: string; bar: string }
+  {
+    labelKey: MessageKey;
+    bg: string;
+    text: string;
+    ring: string;
+    bar: string;
+  }
 > = {
   low: {
-    label: "সাশ্রয়ী",
+    labelKey: "bazar.band.low",
     bg: "bg-emerald-50",
     text: "text-emerald-700",
     ring: "ring-emerald-200",
     bar: "bg-emerald-500",
   },
   normal: {
-    label: "স্বাভাবিক",
+    labelKey: "bazar.band.normal",
     bg: "bg-gray-50",
     text: "text-gray-600",
     ring: "ring-gray-200",
     bar: "bg-gray-400",
   },
   warning: {
-    label: "উচ্চ পার্থক্য",
+    labelKey: "bazar.band.warning",
     bg: "bg-amber-50",
     text: "text-amber-700",
     ring: "ring-amber-200",
     bar: "bg-amber-500",
   },
   high: {
-    label: "উচ্চমূল্য",
+    labelKey: "bazar.band.high",
     bg: "bg-red-50",
     text: "text-red-700",
     ring: "ring-red-200",
@@ -470,7 +492,15 @@ function StatCard({
   );
 }
 
-function ProductCard({ product }: { product: ProductSummary }) {
+function ProductCard({
+  product,
+  t,
+  fmt,
+}: {
+  product: ProductSummary;
+  t: Translator;
+  fmt: NumberFormatters;
+}) {
   const band = priceBandOf(
     product.nationalMin,
     product.nationalAvg,
@@ -498,19 +528,19 @@ function ProductCard({ product }: { product: ProductSummary }) {
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${meta.bg} ${meta.text} ${meta.ring}`}
         >
-          {meta.label}
+          {t(meta.labelKey)}
         </span>
       </div>
 
       <div className="mt-3 flex items-end justify-between gap-1">
         <p className="text-2xl font-bold tracking-tight text-gray-900">
-          ৳{bn(product.nationalAvg)}
+          ৳{fmt.int(product.nationalAvg)}
           <span className="ml-1 text-xs font-normal text-gray-500">
             /{product.unit}
           </span>
         </p>
         <p className="text-xs text-gray-400">
-          পার্থক্য {bnDec.format(spreadPct)}%
+          {t("bazar.spread", { pct: fmt.dec(spreadPct) })}
         </p>
       </div>
 
@@ -522,22 +552,25 @@ function ProductCard({ product }: { product: ProductSummary }) {
       </div>
 
       <p className="mt-2 text-[11px] text-gray-400">
-        ৳{bn(product.nationalMin)} – ৳{bn(product.nationalMax)} রেঞ্জ
+        {t("bazar.range", {
+          min: fmt.int(product.nationalMin),
+          max: fmt.int(product.nationalMax),
+        })}
       </p>
     </div>
   );
 }
 
-function EmptyState() {
+function EmptyState({ t }: { t: Translator }) {
   return (
     <div className="flex h-full flex-col items-center justify-center py-24 text-center">
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-green-50 text-3xl ring-1 ring-green-200">
         🛒
       </span>
       <p className="mt-4 text-sm font-medium text-gray-700">
-        কোনো পণ্য পাওয়া যায়নি
+        {t("bazar.emptyTitle")}
       </p>
-      <p className="mt-1 text-sm text-gray-400">অনুসন্ধান পরিবর্তন করুন</p>
+      <p className="mt-1 text-sm text-gray-400">{t("bazar.emptySub")}</p>
     </div>
   );
 }
@@ -545,13 +578,18 @@ function EmptyState() {
 /* ═══════════════════════════════ main component ══════════════════════ */
 
 type SortMode = "price-asc" | "price-desc" | "name" | "spread";
-type CategoryFilter = "সব" | string;
+/** Sentinel for the "all categories" chip (category names themselves are DB data). */
+const ALL = "__all__";
+type CategoryFilter = typeof ALL | string;
 
 export default function DistrictPriceMap({
   liveItems,
 }: {
   liveItems: LiveItem[];
 }) {
+  const t = useT();
+  const locale = useLocale();
+  const fmt = useMemo(() => makeFormatters(dateLocale(locale)), [locale]);
   const isDemo = liveItems.length === 0;
 
   const products: ProductSummary[] = useMemo(
@@ -563,7 +601,7 @@ export default function DistrictPriceMap({
     const cats = [...new Set(products.map((p) => p.category))].sort((a, b) =>
       a.localeCompare(b, "bn"),
     );
-    return ["সব", ...cats];
+    return [ALL, ...cats];
   }, [products]);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -576,13 +614,13 @@ export default function DistrictPriceMap({
     return map;
   }, [products]);
   const [sortMode, setSortMode] = useState<SortMode>("name");
-  const [activeCategory, setActiveCategory] = useState<CategoryFilter>("সব");
+  const [activeCategory, setActiveCategory] = useState<CategoryFilter>(ALL);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list = products;
 
-    if (activeCategory !== "সব") {
+    if (activeCategory !== ALL) {
       list = list.filter((p) => p.category === activeCategory);
     }
 
@@ -618,19 +656,19 @@ export default function DistrictPriceMap({
         {/* ── summary stats ── */}
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <StatCard
-            label="মোট পণ্য"
-            value={bnFmt.format(totalProducts) + "টি"}
-            sub="তালিকাভুক্ত"
+            label={t("bazar.totalProducts")}
+            value={t("common.countUnit", { n: fmt.int(totalProducts) })}
+            sub={t("bazar.listed")}
           />
           <StatCard
-            label="গড় মূল্য"
-            value={`৳${bn(avgOfAvgs)}`}
-            sub="সকল পণ্যের"
+            label={t("bazar.avgPrice")}
+            value={`৳${fmt.int(avgOfAvgs)}`}
+            sub={t("bazar.avgPriceSub")}
           />
           <StatCard
-            label="উচ্চ পার্থক্য"
-            value={bnFmt.format(highSpread) + "টি"}
-            sub="৪০%+ রেঞ্জ স্প্রেড"
+            label={t("bazar.spreadStat")}
+            value={t("common.countUnit", { n: fmt.int(highSpread) })}
+            sub={t("bazar.spreadSub", { pct: localizeDigits("40%", locale) })}
             accent={highSpread > 0 ? "amber" : "default"}
           />
         </div>
@@ -639,13 +677,13 @@ export default function DistrictPriceMap({
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {/* search */}
           <label className="relative block w-full sm:max-w-xs">
-            <span className="sr-only">পণ্য খুঁজুন</span>
+            <span className="sr-only">{t("bazar.searchLabel")}</span>
             <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="বাংলা বা ইংরেজিতে খুঁজুন (যেমন: peyaj, alu)..."
+              placeholder={t("bazar.searchPh")}
               className="w-full rounded-full border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 transition focus:border-green-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500/30"
             />
           </label>
@@ -656,7 +694,7 @@ export default function DistrictPriceMap({
               htmlFor="sort-select"
               className="shrink-0 text-xs text-gray-500"
             >
-              সাজান:
+              {t("bazar.sortLabel")}
             </label>
             <select
               id="sort-select"
@@ -664,10 +702,10 @@ export default function DistrictPriceMap({
               onChange={(e) => setSortMode(e.target.value as SortMode)}
               className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-700 transition focus:border-green-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600/30"
             >
-              <option value="name">নামের ক্রমে</option>
-              <option value="price-asc">সস্তা থেকে দামি</option>
-              <option value="price-desc">দামি থেকে সস্তা</option>
-              <option value="spread">পার্থক্য বেশি আগে</option>
+              <option value="name">{t("bazar.sort.name")}</option>
+              <option value="price-asc">{t("bazar.sort.priceAsc")}</option>
+              <option value="price-desc">{t("bazar.sort.priceDesc")}</option>
+              <option value="spread">{t("bazar.sort.spread")}</option>
             </select>
           </div>
         </div>
@@ -685,8 +723,8 @@ export default function DistrictPriceMap({
                   : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
               }`}
             >
-              {cat !== "সব" && <TagIcon className="h-3 w-3" />}
-              {cat}
+              {cat !== ALL && <TagIcon className="h-3 w-3" />}
+              {cat === ALL ? t("bazar.all") : cat}
             </button>
           ))}
         </div>
@@ -696,34 +734,36 @@ export default function DistrictPriceMap({
           <TrendUpIcon className="h-4 w-4 text-gray-400" />
           <p className="text-sm text-gray-500">
             <span className="font-semibold text-gray-700">
-              {bnFmt.format(filteredProducts.length)}টি
+              {t("common.countUnit", { n: fmt.int(filteredProducts.length) })}
             </span>{" "}
-            পণ্য দেখানো হচ্ছে
+            {t("bazar.showing")}
           </p>
         </div>
 
         {/* ── product grid ── */}
         {filteredProducts.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-            <EmptyState />
+            <EmptyState t={t} />
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard key={product.id} product={product} t={t} fmt={fmt} />
             ))}
           </div>
         )}
 
         {/* ── legend ── */}
         <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl border border-gray-200 bg-white px-4 py-3">
-          <p className="text-xs font-medium text-gray-500">রঙের মানে:</p>
+          <p className="text-xs font-medium text-gray-500">
+            {t("bazar.legend")}
+          </p>
           {(["low", "normal", "warning", "high"] as PriceBand[]).map((band) => {
             const m = BAND_META[band];
             return (
               <div key={band} className="flex items-center gap-1.5">
                 <span className={`h-2.5 w-2.5 rounded-full ${m.bar}`} />
-                <span className="text-xs text-gray-600">{m.label}</span>
+                <span className="text-xs text-gray-600">{t(m.labelKey)}</span>
               </div>
             );
           })}
@@ -732,13 +772,13 @@ export default function DistrictPriceMap({
         {/* ── demo notice ── */}
         {isDemo && (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-            <p className="font-semibold">ডেমো ডেটা দেখানো হচ্ছে</p>
+            <p className="font-semibold">{t("bazar.demoTitle")}</p>
             <p className="mt-1 text-amber-700">
-              লাইভ ডেটার জন্য{" "}
+              {t("bazar.demoA")}{" "}
               <code className="rounded bg-amber-100 px-1 font-mono text-xs">
                 bazar_dor
               </code>{" "}
-              টেবিলে মূল্য তথ্য যোগ করুন।
+              {t("bazar.demoB")}
             </p>
           </div>
         )}

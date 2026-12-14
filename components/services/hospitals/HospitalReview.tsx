@@ -18,6 +18,8 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, MessageSquare } from "lucide-react";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { dateLocale, localizeDigits } from "@/lib/i18n/translate";
 import StarRating from "./StarRating";
 
 interface Review {
@@ -61,6 +63,8 @@ export default function HospitalReviews({
 
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
+  const t = useT();
+  const locale = useLocale();
 
   const load = useCallback(async (): Promise<string | null> => {
     setLoading(true);
@@ -154,7 +158,7 @@ export default function HospitalReviews({
   }
 
   function formatDate(iso: string) {
-    return new Date(iso).toLocaleDateString("bn-BD", {
+    return new Date(iso).toLocaleDateString(dateLocale(locale), {
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -167,10 +171,12 @@ export default function HospitalReviews({
         <div className="flex items-center gap-2">
           <MessageSquare className="w-3.5 h-3.5 text-gray-400" />
           <span className="text-xs text-gray-500">
-            {count}টি রিভিউ
+            {count === 1
+              ? t("hosp.rv.countOne")
+              : t("hosp.rv.count", { n: localizeDigits(count, locale) })}
             {avgRating && (
               <span className="ml-1.5 font-medium text-gray-700">
-                · ★ {avgRating}
+                · ★ {localizeDigits(avgRating, locale)}
               </span>
             )}
           </span>
@@ -182,7 +188,7 @@ export default function HospitalReviews({
               onClick={handleToggleList}
               className="text-xs text-gray-500 hover:underline"
             >
-              {expanded ? "লুকান" : "রিভিউ দেখুন"}
+              {expanded ? t("hosp.rv.hide") : t("hosp.rv.show")}
             </button>
           )}
           {!showForm && (
@@ -190,7 +196,7 @@ export default function HospitalReviews({
               onClick={handleWrite}
               className="text-xs text-green-600 hover:underline"
             >
-              {existingReview ? "রিভিউ সম্পাদনা করুন" : "+ রিভিউ দিন"}
+              {existingReview ? t("hosp.rv.edit") : t("hosp.rv.add")}
             </button>
           )}
         </div>
@@ -199,11 +205,11 @@ export default function HospitalReviews({
       {showForm && (
         <div className="bg-gray-50 rounded-lg p-3 space-y-2.5">
           <div className="space-y-1">
-            <p className="text-xs text-gray-500">রেটিং দিন</p>
+            <p className="text-xs text-gray-500">{t("hosp.rv.rate")}</p>
             <StarRating value={rating} onChange={setRating} />
           </div>
           <Textarea
-            placeholder="আপনার অভিজ্ঞতা লিখুন... (ঐচ্ছিক)"
+            placeholder={t("hosp.rv.placeholder")}
             className="text-xs min-h-[70px] resize-none"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
@@ -216,7 +222,7 @@ export default function HospitalReviews({
               onClick={handleSubmit}
             >
               {submitting && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}
-              {existingReview ? "আপডেট করুন" : "জমা দিন"}
+              {existingReview ? t("hosp.rv.update") : t("hosp.rv.submit")}
             </Button>
             <Button
               size="sm"
@@ -230,14 +236,14 @@ export default function HospitalReviews({
                 }
               }}
             >
-              বাতিল
+              {t("common.cancel")}
             </Button>
             {existingReview && (
               <button
                 onClick={handleDelete}
                 className="text-xs text-red-500 hover:underline ml-auto"
               >
-                মুছে দিন
+                {t("hosp.rv.delete")}
               </button>
             )}
           </div>
@@ -256,7 +262,7 @@ export default function HospitalReviews({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-gray-700">
-                      {review.profiles?.full_name ?? "ব্যবহারকারী"}
+                      {review.profiles?.full_name ?? t("hosp.rv.user")}
                     </span>
                     <StarRating value={review.rating} readonly size="sm" />
                   </div>

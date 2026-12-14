@@ -21,6 +21,9 @@ import {
 } from "@/app/services/hospitals/actions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { localizeDigits } from "@/lib/i18n/translate";
+import { localizeLocation } from "@/lib/i18n/location";
 import EmergencyFloatingButton from "@/components/services/hospitals/EmergencyFloatingButton";
 import {
   formatDistance,
@@ -48,10 +51,15 @@ import {
 
 import dynamic from "next/dynamic";
 
+function ReviewsLoading() {
+  const t = useT();
+  return <p className="text-sm text-gray-500">{t("hosp.reviewsLoading")}</p>;
+}
+
 const HospitalReviews = dynamic(
   () => import("@/components/services/hospitals/HospitalReview"),
   {
-    loading: () => <p className="text-sm text-gray-500">রিভিউ লোড হচ্ছে...</p>,
+    loading: () => <ReviewsLoading />,
   },
 );
 
@@ -103,6 +111,10 @@ export default function HospitalsClient({
 }: {
   initialData: GetHospitalsPageResponse | null;
 }) {
+  const t = useT();
+  const locale = useLocale();
+  const n = (v: number) => localizeDigits(v, locale);
+
   const [hospitals, setHospitals] = useState<Hospital[]>(
     initialData?.data ?? [],
   );
@@ -235,7 +247,7 @@ export default function HospitalsClient({
 
   const finalFiltered = useMemo(() => {
     if (!selectedSpecialty) return hospitals;
-    const spec = SPECIALTIES.find((s) => s.label === selectedSpecialty);
+    const spec = SPECIALTIES.find((s) => s.id === selectedSpecialty);
     return spec
       ? hospitals.filter((h) => matchesSpecialty(h, spec))
       : hospitals;
@@ -243,7 +255,7 @@ export default function HospitalsClient({
 
   function handleGetLocation() {
     if (!navigator.geolocation) {
-      setLocationError("আপনার ব্রাউজার লোকেশন সমর্থন করে না");
+      setLocationError(t("hosp.geoUnsupported"));
       return;
     }
     setLocationLoading(true);
@@ -258,7 +270,7 @@ export default function HospitalsClient({
         setLocationLoading(false);
       },
       () => {
-        setLocationError("লোকেশন অ্যাক্সেস করা যায়নি");
+        setLocationError(t("hosp.geoDenied"));
         setLocationLoading(false);
       },
     );
@@ -280,8 +292,8 @@ export default function HospitalsClient({
   }
 
   function handleShare(hospital: Hospital) {
-    shareHospital(hospital);
-    setShareToast(`"${hospital.name}" শেয়ার করা হয়েছে`);
+    shareHospital(hospital, t);
+    setShareToast(t("hosp.shared", { name: hospital.name }));
     setTimeout(() => setShareToast(null), 2500);
   }
 
@@ -310,7 +322,7 @@ export default function HospitalsClient({
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <Input
-            placeholder="বাংলা বা English এ নাম, জেলা, ধরন লিখুন..."
+            placeholder={t("hosp.searchPh")}
             className="h-11 pl-9 pr-10"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -319,7 +331,7 @@ export default function HospitalsClient({
             <button
               onClick={() => setSearch("")}
               className="absolute right-3 top-1/2 -translate-y-1/2"
-              aria-label="মুছুন"
+              aria-label={t("hosp.clear")}
             >
               <X className="w-4 h-4 text-gray-400" />
             </button>
@@ -335,7 +347,7 @@ export default function HospitalsClient({
                 : "text-gray-600 border-gray-200 hover:border-gray-300"
             }`}
           >
-            সব
+            {t("hosp.all")}
           </button>
 
           <button
@@ -347,7 +359,7 @@ export default function HospitalsClient({
             }`}
           >
             <AlertCircle className="w-3 h-3" />
-            জরুরি সেবা
+            {t("hosp.fEmergency")}
           </button>
 
           <button
@@ -370,7 +382,7 @@ export default function HospitalsClient({
             ) : (
               <Navigation className="w-3 h-3" />
             )}
-            নিকটতম
+            {t("hosp.nearby")}
           </button>
 
           <button
@@ -382,7 +394,7 @@ export default function HospitalsClient({
             }`}
           >
             <Heart className="w-3 h-3" />
-            সেভ করা
+            {t("hosp.saved")}
           </button>
 
           <button
@@ -394,7 +406,9 @@ export default function HospitalsClient({
             }`}
           >
             <SlidersHorizontal className="w-3 h-3" />
-            {selectedSpecialty ?? "বিশেষত্ব"}
+            {selectedSpecialty
+              ? t(SPECIALTIES.find((s) => s.id === selectedSpecialty)!.labelKey)
+              : t("hosp.specialty")}
           </button>
         </div>
 
@@ -402,18 +416,18 @@ export default function HospitalsClient({
           <div className="flex flex-wrap gap-1.5 bg-gray-50 rounded-xl p-3">
             {SPECIALTIES.map((s) => (
               <button
-                key={s.label}
+                key={s.id}
                 onClick={() => {
-                  setSelectedSpecialty((v) => (v === s.label ? null : s.label));
+                  setSelectedSpecialty((v) => (v === s.id ? null : s.id));
                   setShowSpecialtyPanel(false);
                 }}
                 className={`text-xs px-3 py-1.5 rounded-full border transition-all ${
-                  selectedSpecialty === s.label
+                  selectedSpecialty === s.id
                     ? "bg-purple-500 text-white border-purple-500"
                     : "bg-white text-gray-600 border-gray-200 hover:border-purple-300"
                 }`}
               >
-                {s.label}
+                {t(s.labelKey)}
               </button>
             ))}
           </div>
@@ -431,7 +445,9 @@ export default function HospitalsClient({
             <div className="flex items-center gap-2 flex-wrap">
               <GitCompare className="w-3.5 h-3.5 text-blue-600 shrink-0" />
               <span className="text-xs text-blue-700 font-medium">
-                {compareList.length}টি হাসপাতাল নির্বাচিত
+                {compareList.length === 1
+                  ? t("hosp.selectedOne")
+                  : t("hosp.selected", { n: n(compareList.length) })}
               </span>
               <div className="flex gap-1 flex-wrap">
                 {compareList.map((h) => (
@@ -453,7 +469,7 @@ export default function HospitalsClient({
                 className="h-7 text-xs bg-blue-600 hover:bg-blue-700 shrink-0"
                 onClick={() => setShowCompare(true)}
               >
-                তুলনা করুন
+                {t("hosp.compare")}
               </Button>
             )}
           </div>
@@ -461,8 +477,10 @@ export default function HospitalsClient({
 
         {!loading && (
           <p className="text-xs text-gray-500">
-            {finalFiltered.length}টি হাসপাতাল পাওয়া গেছে
-            {totalCount > 0 && ` (মোট: ${totalCount})`}
+            {finalFiltered.length === 1
+              ? t("hosp.foundOne")
+              : t("hosp.found", { n: n(finalFiltered.length) })}
+            {totalCount > 0 && t("hosp.totalSuffix", { n: n(totalCount) })}
           </p>
         )}
 
@@ -474,12 +492,12 @@ export default function HospitalsClient({
 
         {!loading && finalFiltered.length === 0 && (
           <div className="bg-white rounded-xl border border-gray-100 text-center py-16 space-y-2">
-            <p className="text-sm text-gray-400">কোনো হাসপাতাল পাওয়া যায়নি</p>
+            <p className="text-sm text-gray-400">{t("hosp.none")}</p>
             <button
               onClick={resetFilters}
               className="text-xs text-green-600 hover:underline"
             >
-              সব ফিল্টার সরিয়ে দিন
+              {t("hosp.clearFilters")}
             </button>
           </div>
         )}
@@ -508,13 +526,13 @@ export default function HospitalsClient({
                       {hospital.has_emergency && (
                         <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
                           <AlertCircle className="w-3 h-3" />
-                          জরুরি
+                          {t("hosp.emergencyBadge")}
                         </span>
                       )}
                       {hospital.distance !== undefined && (
                         <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
                           <Navigation className="w-3 h-3" />
-                          {formatDistance(hospital.distance)}
+                          {formatDistance(hospital.distance, t, locale)}
                         </span>
                       )}
                     </div>
@@ -528,7 +546,7 @@ export default function HospitalsClient({
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       onClick={() => handleToggleFavorite(hospital.id)}
-                      title={fav ? "সরিয়ে দিন" : "সেভ করুন"}
+                      title={fav ? t("hosp.unfav") : t("hosp.fav")}
                       className={`p-1.5 rounded-full transition-colors ${
                         fav
                           ? "text-pink-500 bg-pink-50"
@@ -544,7 +562,7 @@ export default function HospitalsClient({
                       onClick={() =>
                         canCompare && handleToggleCompare(hospital)
                       }
-                      title="তুলনায় যোগ করুন"
+                      title={t("hosp.addCompare")}
                       disabled={!canCompare}
                       className={`p-1.5 rounded-full transition-colors ${
                         inCompare
@@ -558,7 +576,7 @@ export default function HospitalsClient({
                     </button>
                     <button
                       onClick={() => handleShare(hospital)}
-                      title="শেয়ার করুন"
+                      title={t("hosp.share")}
                       className="p-1.5 rounded-full text-gray-300 hover:text-green-500 transition-colors"
                     >
                       <Share2 className="w-3.5 h-3.5" />
@@ -577,7 +595,11 @@ export default function HospitalsClient({
                   )}
                   {(hospital.district || hospital.upazila) && (
                     <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full inline-block">
-                      {[hospital.upazila, hospital.district, hospital.division]
+                      {[
+                        localizeLocation("upazila", hospital.upazila, locale),
+                        localizeLocation("district", hospital.district, locale),
+                        localizeLocation("division", hospital.division, locale),
+                      ]
                         .filter(Boolean)
                         .join(", ")}
                     </span>
@@ -586,7 +608,7 @@ export default function HospitalsClient({
                     <div className="flex items-center gap-2">
                       <BedDouble className="w-3.5 h-3.5 text-gray-400" />
                       <p className="text-xs text-gray-600">
-                        {hospital.beds} শয্যা
+                        {t("hosp.beds", { n: n(hospital.beds) })}
                       </p>
                     </div>
                   )}
@@ -603,7 +625,9 @@ export default function HospitalsClient({
                         className="w-full h-9 text-xs gap-1.5 text-red-600 border-red-200 hover:bg-red-50"
                       >
                         <Phone className="w-3.5 h-3.5" />
-                        জরুরি: {hospital.emergency_phone}
+                        {t("hosp.emergencyCall", {
+                          phone: hospital.emergency_phone,
+                        })}
                       </Button>
                     </a>
                   )}
@@ -627,7 +651,7 @@ export default function HospitalsClient({
                       }
                     >
                       <MapPin className="w-3.5 h-3.5" />
-                      মানচিত্রে দেখুন
+                      {t("hosp.viewMap")}
                     </Button>
                   )}
                 </div>

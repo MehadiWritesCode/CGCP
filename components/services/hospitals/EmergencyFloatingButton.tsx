@@ -14,14 +14,17 @@
 
 import { useState } from "react";
 import { Phone, X, AlertCircle } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 
-const EMERGENCY_NUMBERS = [
-  { label: "জাতীয় জরুরি সেবা", number: "999" },
-  { label: "অ্যাম্বুলেন্স", number: "199" },
-  { label: "ফায়ার সার্ভিস", number: "102" },
+const EMERGENCY_NUMBERS: { labelKey: MessageKey; number: string }[] = [
+  { labelKey: "em.s.natl.name", number: "999" },
+  { labelKey: "em.s.ambulance.name", number: "199" },
+  { labelKey: "em.s.fire.name", number: "102" },
 ];
 
 export default function EmergencyFloatingButton() {
+  const t = useT();
   const [open, setOpen] = useState(false);
 
   return (
@@ -30,7 +33,7 @@ export default function EmergencyFloatingButton() {
       {open && (
         <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-3 space-y-2 min-w-[190px] animate-in slide-in-from-bottom-2 duration-150">
           <p className="text-xs font-semibold text-gray-500 px-1">
-            জরুরি নম্বর
+            {t("hosp.fab.title")}
           </p>
           {EMERGENCY_NUMBERS.map((e) => (
             <a
@@ -38,7 +41,7 @@ export default function EmergencyFloatingButton() {
               href={`tel:${e.number}`}
               className="flex items-center justify-between px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 transition-colors group"
             >
-              <span className="text-xs text-gray-700">{e.label}</span>
+              <span className="text-xs text-gray-700">{t(e.labelKey)}</span>
               <span className="text-sm font-bold text-red-600 flex items-center gap-1">
                 <Phone className="w-3 h-3" />
                 {e.number}

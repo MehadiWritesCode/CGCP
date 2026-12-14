@@ -14,43 +14,36 @@
 
 import { LineChart } from "lucide-react";
 import type { PublicStats } from "@/lib/schemas/public-stats";
-import { toBanglaNum } from "./config";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { dateLocale, localizeDigits } from "@/lib/i18n/translate";
 
 interface Props {
   historicalTrend: PublicStats["historicalTrend"];
 }
 
-function formatMonth(dateStr: string): string {
-  const months = [
-    "জানু",
-    "ফেব্রু",
-    "মার্চ",
-    "এপ্রিল",
-    "মে",
-    "জুন",
-    "জুলাই",
-    "আগস্ট",
-    "সেপ্টে",
-    "অক্টো",
-    "নভে",
-    "ডিসে",
-  ];
-  const d = new Date(dateStr);
-  return months[d.getMonth()];
+function formatMonth(dateStr: string, locale: string): string {
+  // snapshot_date is a calendar date, so format it in UTC to avoid month drift
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(dateStr));
 }
 
-export function HistoricalTrendChart({ historicalTrend }: Props) {
+export async function HistoricalTrendChart({ historicalTrend }: Props) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const fmtLocale = dateLocale(locale);
+
   if (historicalTrend.length === 0) {
     return (
       <div className="bg-white border-y md:border border-gray-200 md:rounded-xl overflow-hidden">
         <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center gap-2">
           <LineChart className="w-3.5 h-3.5 text-green-600" />
           <h3 className="text-sm font-semibold text-gray-700">
-            ঐতিহাসিক ট্রেন্ড
+            {t("ps.hist.title")}
           </h3>
         </div>
         <p className="text-sm text-gray-400 text-center py-6">
-          এখনো পর্যাপ্ত ঐতিহাসিক ডেটা নেই
+          {t("ps.hist.empty")}
         </p>
       </div>
     );
@@ -63,7 +56,9 @@ export function HistoricalTrendChart({ historicalTrend }: Props) {
       <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center gap-2">
         <LineChart className="w-3.5 h-3.5 text-green-600" />
         <h3 className="text-sm font-semibold text-gray-700">
-          ঐতিহাসিক ট্রেন্ড ({toBanglaNum(historicalTrend.length)} মাস)
+          {t("ps.hist.titleMonths", {
+            n: localizeDigits(historicalTrend.length, locale),
+          })}
         </h3>
       </div>
 
@@ -85,7 +80,7 @@ export function HistoricalTrendChart({ historicalTrend }: Props) {
                 />
               </div>
               <span className="text-[10px] text-gray-400 truncate w-full text-center">
-                {formatMonth(snap.date)}
+                {formatMonth(snap.date, fmtLocale)}
               </span>
             </div>
           ))}
@@ -94,11 +89,11 @@ export function HistoricalTrendChart({ historicalTrend }: Props) {
         <div className="flex items-center gap-4 mt-3 text-[11px] text-gray-400">
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-green-100 inline-block" />
-            মোট রিপোর্ট
+            {t("stats.total")}
           </span>
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
-            সমাধান
+            {t("ps.resolved")}
           </span>
         </div>
       </div>

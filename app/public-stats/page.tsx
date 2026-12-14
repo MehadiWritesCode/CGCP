@@ -15,6 +15,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { getPublicStats } from "./actions";
+import LanguageToggle from "@/components/layout/LanguageToggle";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { currentYear } from "@/lib/i18n/translate";
 import { CoreStatsGrid } from "@/components/public-stats/CoreStatsGrid";
 import {
   MonthlyTrendPanel,
@@ -67,7 +70,11 @@ function SectionTitle({
 }
 
 export default async function PublicStatsPage() {
-  const stats = await getPublicStats();
+  const [stats, t, locale] = await Promise.all([
+    getPublicStats(),
+    getT(),
+    getLocale(),
+  ]);
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-gradient-to-b from-green-50/70 via-gray-50 to-gray-50">
@@ -82,7 +89,7 @@ export default async function PublicStatsPage() {
           <Link
             href="/"
             className="w-9 h-9 rounded-full border border-green-200 bg-white flex items-center justify-center hover:bg-green-50 hover:border-green-300 transition-colors shrink-0"
-            aria-label="হোম"
+            aria-label={t("ps.home")}
           >
             <ArrowLeft className="w-4 h-4 text-green-700" />
           </Link>
@@ -104,14 +111,16 @@ export default async function PublicStatsPage() {
 
           <div className="flex-1 min-w-0">
             <span className="block truncate font-semibold text-gray-800 text-sm">
-              নাগরিক রিপোর্ট পরিসংখ্যান
+              {t("ps.navTitle")}
             </span>
           </div>
 
+          <LanguageToggle className="shrink-0" />
+
           <div className="flex items-center gap-1.5 shrink-0 rounded-full bg-green-50 border border-green-200 px-3 py-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-            <span className="text-[11px] font-medium text-green-700">
-              লাইভ ডেটা
+            <span className="hidden sm:inline text-[11px] font-medium text-green-700">
+              {t("ps.live")}
             </span>
           </div>
         </div>
@@ -138,11 +147,10 @@ export default async function PublicStatsPage() {
             </div>
             <div>
               <h1 className="text-lg md:text-2xl font-bold text-gray-900">
-                রিপোর্ট পরিসংখ্যান
+                {t("ps.title")}
               </h1>
               <p className="text-xs md:text-sm text-gray-600 mt-1 max-w-xl">
-                CGCP প্ল্যাটফর্মে দাখিলকৃত সকল নাগরিক রিপোর্টের তথ্য, সম্পূর্ণ
-                উন্মুক্ত ও লগইন ছাড়াই দেখা যায়।
+                {t("ps.intro")}
               </p>
             </div>
           </div>
@@ -181,8 +189,8 @@ export default async function PublicStatsPage() {
 
         {/* Section label: accountability */}
         <SectionTitle
-          title="স্বচ্ছতা ও জবাবদিহিতা"
-          subtitle="AI যাচাই, বিভাগীয় কার্যক্রম ও অভিযোগের চিত্র"
+          title={t("ps.sec.accountability")}
+          subtitle={t("ps.sec.accountabilitySub")}
         />
 
         {/* AI verification + Department performance */}
@@ -196,8 +204,8 @@ export default async function PublicStatsPage() {
 
         {/* Section label: category and location */}
         <SectionTitle
-          title="বিভাগ ও এলাকাভিত্তিক চিত্র"
-          subtitle="কোন ধরনের সমস্যা কোথায় বেশি"
+          title={t("ps.sec.area")}
+          subtitle={t("ps.sec.areaSub")}
         />
 
         {/* Parent category */}
@@ -229,39 +237,39 @@ export default async function PublicStatsPage() {
           <div className="relative">
             <div className="inline-flex items-center gap-2 rounded-full bg-white border border-green-200 px-3 py-1 text-[11px] font-medium text-green-700 mb-3">
               <ShieldCheck className="w-3.5 h-3.5" />
-              স্বয়ংক্রিয়ভাবে হালনাগাদ হয়
+              {t("ps.cta.auto")}
             </div>
             <h3 className="text-base md:text-lg font-bold text-gray-900">
-              আপনার এলাকার সমস্যা জানাতে চান?
+              {t("ps.cta.title")}
             </h3>
             <p className="text-xs md:text-sm text-gray-600 mt-1.5">
-              নিবন্ধন করে রিপোর্ট দিন এবং সমাধানের প্রতিটি ধাপ নিজে দেখুন।
+              {t("ps.cta.sub")}
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 mt-5">
               <Link href="/register" className="w-full sm:w-auto">
                 <span className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-6 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 shadow-md shadow-green-600/25 transition-all">
                   <UserPlus className="w-4 h-4" />
-                  নিবন্ধন করুন
+                  {t("ps.cta.register")}
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </Link>
               <Link href="/chatbot" className="w-full sm:w-auto">
                 <span className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-5 rounded-full text-sm font-medium text-green-700 bg-white border border-green-200 hover:bg-green-50 hover:border-green-300 shadow-sm transition-all">
                   <Bot className="w-4 h-4" />
-                  AI সহায়তা
+                  {t("ps.cta.ai")}
                 </span>
               </Link>
               <Link href="/" className="w-full sm:w-auto">
                 <span className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-11 px-5 rounded-full text-sm font-medium text-gray-700 bg-white border border-gray-200 hover:text-green-700 hover:border-green-300 shadow-sm transition-all">
                   <Home className="w-4 h-4" />
-                  হোমপেজ
+                  {t("ps.cta.home")}
                 </span>
               </Link>
             </div>
 
             <p className="text-[11px] text-gray-400 mt-5">
-              মিথ্যা তথ্য দাখিল আইনত দণ্ডনীয়।
+              {t("ps.cta.warning")}
             </p>
           </div>
         </div>
@@ -270,7 +278,7 @@ export default async function PublicStatsPage() {
       </main>
 
       <footer className="relative border-t border-green-100 bg-white/70 backdrop-blur py-5 text-center text-[11px] text-gray-400">
-        © ২০২৬ CGCP — নাগরিক সরকার সংযোগ প্ল্যাটফর্ম
+        {t("footer.copy", { year: currentYear(locale) })}
       </footer>
     </div>
   );

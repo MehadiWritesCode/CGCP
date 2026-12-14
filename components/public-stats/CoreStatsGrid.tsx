@@ -14,7 +14,8 @@
 
 import { FileText, CheckCircle, Clock, Users } from "lucide-react";
 import type { PublicStats } from "@/lib/schemas/public-stats";
-import { toBanglaNum } from "./config";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { localizeDigits } from "@/lib/i18n/translate";
 
 interface Props {
   stats: Pick<
@@ -29,31 +30,34 @@ interface Props {
   >;
 }
 
-export function CoreStatsGrid({ stats }: Props) {
+export async function CoreStatsGrid({ stats }: Props) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const n = (v: number) => localizeDigits(v, locale);
+
   const items = [
     {
-      label: "মোট রিপোর্ট",
-      value: toBanglaNum(stats.total),
+      label: t("stats.total"),
+      value: n(stats.total),
       icon: FileText,
-      sub: `এই মাসে ${toBanglaNum(stats.thisMonthTotal)}টি নতুন`,
+      sub: t("ps.core.newThisMonth", { n: n(stats.thisMonthTotal) }),
     },
     {
-      label: "সমাধানের হার",
-      value: `${toBanglaNum(stats.resolutionRate)}%`,
+      label: t("stats.rate"),
+      value: `${n(stats.resolutionRate)}%`,
       icon: CheckCircle,
-      sub: `${toBanglaNum(stats.resolved)}টি সমাধান হয়েছে`,
+      sub: t("ps.core.resolvedCount", { n: n(stats.resolved) }),
     },
     {
-      label: "গড় সমাধান সময়",
-      value: `${toBanglaNum(stats.avgResolutionHours)} ঘণ্টা`,
+      label: t("ps.core.avgTime"),
+      value: t("ps.core.hours", { n: n(stats.avgResolutionHours) }),
       icon: Clock,
-      sub: `${toBanglaNum(stats.pending)}টি অপেক্ষমান`,
+      sub: t("ps.core.pendingCount", { n: n(stats.pending) }),
     },
     {
-      label: "নিবন্ধিত নাগরিক",
-      value: toBanglaNum(stats.totalUsers),
+      label: t("stats.citizens"),
+      value: n(stats.totalUsers),
       icon: Users,
-      sub: "মোট ব্যবহারকারী",
+      sub: t("ps.core.totalUsers"),
     },
   ] as const;
 

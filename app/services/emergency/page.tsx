@@ -22,149 +22,203 @@ import {
   ShieldCheck,
   Users,
   CloudLightning,
+  type LucideIcon,
 } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 
-const emergencyServices = [
+type EmergencyService = {
+  nameKey: MessageKey;
+  descKey: MessageKey;
+  number: string;
+  icon: LucideIcon;
+  primary: boolean;
+};
+
+type EmergencyGroup = {
+  categoryKey: MessageKey;
+  color: string;
+  services: EmergencyService[];
+};
+
+const emergencyServices: EmergencyGroup[] = [
   {
-    category: "জাতীয় জরুরি সেবা",
+    categoryKey: "em.cat.national",
     color: "red",
     services: [
       {
-        name: "জাতীয় জরুরি সেবা",
+        nameKey: "em.s.natl.name",
+        descKey: "em.s.natl.desc",
         number: "999",
-        desc: "পুলিশ, ফায়ার, অ্যাম্বুলেন্স",
         icon: AlertTriangle,
         primary: true,
       },
       {
-        name: "স্বাস্থ্য বাতায়ন",
+        nameKey: "em.s.batayon.name",
+        descKey: "em.s.batayon.desc",
         number: "16110",
-        desc: "স্বাস্থ্য সেবা হেল্পলাইন",
         icon: Heart,
         primary: false,
       },
       {
-        name: "জাতীয় হেল্পলাইন",
+        nameKey: "em.s.helpline333.name",
+        descKey: "em.s.helpline333.desc",
         number: "333",
-        desc: "সরকারি সেবা তথ্য",
         icon: Phone,
         primary: false,
       },
     ],
   },
   {
-    category: "পুলিশ সেবা",
+    categoryKey: "em.cat.police",
     color: "blue",
     services: [
       {
-        name: "পুলিশ হেল্পলাইন",
+        nameKey: "em.s.police.name",
+        descKey: "em.s.police.desc",
         number: "100",
-        desc: "জরুরি পুলিশ সহায়তা",
         icon: Shield,
         primary: true,
       },
       {
-        name: "র‍্যাব হেল্পলাইন",
+        nameKey: "em.s.rab.name",
+        descKey: "em.s.rab.desc",
         number: "01711-689999",
-        desc: "র‍্যাপিড অ্যাকশন ব্যাটালিয়ন",
         icon: ShieldCheck,
         primary: false,
       },
       {
-        name: "ট্যুরিস্ট পুলিশ",
+        nameKey: "em.s.tourist.name",
+        descKey: "em.s.tourist.desc",
         number: "01769-690000",
-        desc: "পর্যটন নিরাপত্তা",
         icon: Users,
         primary: false,
       },
     ],
   },
   {
-    category: "ফায়ার সার্ভিস",
+    categoryKey: "em.cat.fire",
     color: "orange",
     services: [
       {
-        name: "ফায়ার সার্ভিস",
+        nameKey: "em.s.fire.name",
+        descKey: "em.s.fire.desc",
         number: "102",
-        desc: "অগ্নিকাণ্ড ও উদ্ধার",
         icon: Flame,
         primary: true,
       },
       {
-        name: "ফায়ার হেডকোয়ার্টার",
+        nameKey: "em.s.firehq.name",
+        descKey: "em.s.firehq.desc",
         number: "02-9555555",
-        desc: "ফায়ার সার্ভিস সদর দপ্তর",
         icon: Flame,
         primary: false,
       },
     ],
   },
   {
-    category: "স্বাস্থ্য সেবা",
+    categoryKey: "em.cat.health",
     color: "green",
     services: [
       {
-        name: "অ্যাম্বুলেন্স",
+        nameKey: "em.s.ambulance.name",
+        descKey: "em.s.ambulance.desc",
         number: "199",
-        desc: "জরুরি অ্যাম্বুলেন্স সেবা",
         icon: Ambulance,
         primary: true,
       },
       {
-        name: "বিষক্রিয়া নিয়ন্ত্রণ",
+        nameKey: "em.s.poison.name",
+        descKey: "em.s.poison.desc",
         number: "01779-235352",
-        desc: "বিষক্রিয়া জরুরি সেবা",
         icon: AlertTriangle,
         primary: false,
       },
       {
-        name: "মানসিক স্বাস্থ্য",
+        nameKey: "em.s.mental.name",
+        descKey: "em.s.mental.desc",
         number: "16789",
-        desc: "মানসিক স্বাস্থ্য হেল্পলাইন",
         icon: Heart,
         primary: false,
       },
     ],
   },
   {
-    category: "নারী ও শিশু সুরক্ষা",
+    categoryKey: "em.cat.women",
     color: "purple",
     services: [
       {
-        name: "নারী নির্যাতন হেল্পলাইন",
+        nameKey: "em.s.women.name",
+        descKey: "em.s.women.desc",
         number: "109",
-        desc: "নারী ও শিশু নির্যাতন প্রতিরোধ",
         icon: ShieldCheck,
         primary: true,
       },
       {
-        name: "চাইল্ড হেল্পলাইন",
+        nameKey: "em.s.child.name",
+        descKey: "em.s.child.desc",
         number: "1098",
-        desc: "শিশু সুরক্ষা হেল্পলাইন",
         icon: Heart,
         primary: false,
       },
     ],
   },
   {
-    category: "দুর্যোগ ব্যবস্থাপনা",
+    categoryKey: "em.cat.disaster",
     color: "yellow",
     services: [
       {
-        name: "দুর্যোগ হেল্পলাইন",
+        nameKey: "em.s.disaster.name",
+        descKey: "em.s.disaster.desc",
         number: "1090",
-        desc: "প্রাকৃতিক দুর্যোগ সহায়তা",
         icon: CloudLightning,
         primary: true,
       },
       {
-        name: "বন্যা সতর্কতা",
+        nameKey: "em.s.flood.name",
+        descKey: "em.s.flood.desc",
         number: "01711-666222",
-        desc: "বন্যা পূর্বাভাস ও সতর্কতা",
         icon: CloudLightning,
         primary: false,
       },
     ],
+  },
+];
+
+const quickCalls: {
+  labelKey: MessageKey;
+  number: string;
+  Icon: LucideIcon;
+  color: string;
+  bg: string;
+}[] = [
+  {
+    labelKey: "em.q.police",
+    number: "100",
+    Icon: Shield,
+    color: "text-blue-600",
+    bg: "bg-blue-50",
+  },
+  {
+    labelKey: "em.q.fire",
+    number: "102",
+    Icon: Flame,
+    color: "text-orange-600",
+    bg: "bg-orange-50",
+  },
+  {
+    labelKey: "em.q.ambulance",
+    number: "199",
+    Icon: Ambulance,
+    color: "text-green-600",
+    bg: "bg-green-50",
+  },
+  {
+    labelKey: "em.q.health",
+    number: "16110",
+    Icon: Heart,
+    color: "text-purple-600",
+    bg: "bg-purple-50",
   },
 ];
 
@@ -237,6 +291,8 @@ const colorMap: Record<
 };
 
 export default function EmergencyPage() {
+  const t = useT();
+
   return (
     <div
       className="flex flex-col min-h-screen bg-gray-50"
@@ -250,10 +306,8 @@ export default function EmergencyPage() {
               <AlertTriangle className="w-5 h-5 text-white" />
             </div>
             <div>
-              <p className="font-bold text-base">জাতীয় জরুরি নম্বর</p>
-              <p className="text-red-200 text-xs">
-                যেকোনো জরুরি অবস্থায় কল করুন
-              </p>
+              <p className="font-bold text-base">{t("em.nationalNumber")}</p>
+              <p className="text-red-200 text-xs">{t("em.callAny")}</p>
             </div>
           </div>
           <a href="tel:999">
@@ -263,7 +317,7 @@ export default function EmergencyPage() {
                   999
                 </p>
                 <p className="text-[11px] text-gray-400 mt-0.5">
-                  পুলিশ • ফায়ার • অ্যাম্বুলেন্স
+                  {t("em.pfa")}
                 </p>
               </div>
               <div className="w-11 h-11 rounded-xl bg-red-100 flex items-center justify-center">
@@ -277,40 +331,11 @@ export default function EmergencyPage() {
         <div className="bg-white md:rounded-2xl md:border md:border-gray-100 md:shadow-sm -mx-4 md:mx-0 overflow-hidden">
           <div className="px-4 pt-4 pb-3 border-b border-gray-50">
             <span className="text-[13px] font-semibold text-gray-800">
-              দ্রুত কল করুন
+              {t("em.quickCall")}
             </span>
           </div>
           <div className="grid grid-cols-4 gap-0 divide-x divide-gray-50">
-            {[
-              {
-                label: "পুলিশ",
-                number: "100",
-                Icon: Shield,
-                color: "text-blue-600",
-                bg: "bg-blue-50",
-              },
-              {
-                label: "ফায়ার",
-                number: "102",
-                Icon: Flame,
-                color: "text-orange-600",
-                bg: "bg-orange-50",
-              },
-              {
-                label: "অ্যাম্বুলেন্স",
-                number: "199",
-                Icon: Ambulance,
-                color: "text-green-600",
-                bg: "bg-green-50",
-              },
-              {
-                label: "স্বাস্থ্য",
-                number: "16110",
-                Icon: Heart,
-                color: "text-purple-600",
-                bg: "bg-purple-50",
-              },
-            ].map((item) => (
+            {quickCalls.map((item) => (
               <a
                 key={item.number}
                 href={`tel:${item.number}`}
@@ -328,7 +353,7 @@ export default function EmergencyPage() {
                     {item.number}
                   </p>
                   <p className="text-[11px] text-gray-400 text-center leading-tight">
-                    {item.label}
+                    {t(item.labelKey)}
                   </p>
                 </div>
               </a>
@@ -342,7 +367,7 @@ export default function EmergencyPage() {
             const colors = colorMap[group.color];
             return (
               <div
-                key={group.category}
+                key={group.categoryKey}
                 className="bg-white md:rounded-2xl md:border md:border-gray-100 md:shadow-sm -mx-4 md:mx-0 overflow-hidden"
               >
                 {/* Header */}
@@ -352,7 +377,7 @@ export default function EmergencyPage() {
                   <h3
                     className={`font-semibold text-[13px] ${colors.badgeText}`}
                   >
-                    {group.category}
+                    {t(group.categoryKey)}
                   </h3>
                 </div>
 
@@ -372,10 +397,10 @@ export default function EmergencyPage() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-[13px] font-medium text-gray-800 truncate">
-                            {service.name}
+                            {t(service.nameKey)}
                           </p>
                           <p className="text-[11px] text-gray-400 mt-0.5">
-                            {service.desc}
+                            {t(service.descKey)}
                           </p>
                         </div>
                         <a href={`tel:${service.number}`}>
@@ -404,8 +429,7 @@ export default function EmergencyPage() {
         {/* Disclaimer */}
         <div className="bg-white md:rounded-2xl md:border md:border-gray-100 -mx-4 md:mx-0 px-4 py-4">
           <p className="text-[11px] text-gray-400 leading-relaxed text-center">
-            জরুরি সেবা নম্বরগুলো বাংলাদেশ সরকার কর্তৃক অনুমোদিত। মিথ্যা কল করা
-            আইনত দণ্ডনীয় অপরাধ।
+            {t("em.disclaimer")}
           </p>
         </div>
       </main>

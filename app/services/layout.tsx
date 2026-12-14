@@ -14,24 +14,31 @@
 
 import { useRouter, usePathname } from "next/navigation";
 import { ChevronLeft, Phone } from "lucide-react";
+import LanguageToggle from "@/components/layout/LanguageToggle";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 
-const routeMeta: Record<string, { title: string; accent: string }> = {
+const routeMeta: Record<string, { titleKey: MessageKey; accent: string }> = {
   "/services/emergency": {
-    title: "জরুরি সেবা",
+    titleKey: "quick.emergency",
     accent: "from-red-600 to-red-500",
   },
   "/services/hospitals": {
-    title: "হাসপাতাল",
+    titleKey: "svc.hospitals",
     accent: "from-green-600 to-emerald-500",
   },
+  "/services/bazar-dor": {
+    titleKey: "quick.bazar",
+    accent: "from-gray-700 to-gray-600",
+  },
   "/services/exam-results": {
-    title: "পরীক্ষার ফলাফল",
+    titleKey: "svc.exam",
     accent: "from-blue-600 to-blue-500",
   },
 };
 
-const fallbackMeta = {
-  title: "সেবা",
+const fallbackMeta: { titleKey: MessageKey; accent: string } = {
+  titleKey: "svc.default",
   accent: "from-gray-700 to-gray-600",
 };
 
@@ -40,6 +47,7 @@ export default function ServicesLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -59,7 +67,7 @@ export default function ServicesLayout({
           {/* Back button */}
           <button
             onClick={() => router.back()}
-            aria-label="পেছনে যান"
+            aria-label={t("svc.back")}
             className="flex items-center justify-center w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition-all duration-150 shrink-0"
           >
             <ChevronLeft className="w-5 h-5 text-white" strokeWidth={2.5} />
@@ -68,9 +76,11 @@ export default function ServicesLayout({
           {/* Title */}
           <div className="flex-1 min-w-0">
             <h1 className="text-white font-bold text-[16px] leading-tight truncate">
-              {meta.title}
+              {t(meta.titleKey)}
             </h1>
           </div>
+
+          <LanguageToggle className="shrink-0" />
 
           {/* Emergency quick-dial pill (only on non-emergency pages) */}
           {!pathname.startsWith("/services/emergency") && (

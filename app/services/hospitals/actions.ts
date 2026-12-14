@@ -13,6 +13,7 @@
  */
 
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 
 const PAGE_SIZE = 20;
 
@@ -93,6 +94,7 @@ export async function getHospitalsPage(
   params: HospitalQueryParams,
 ): Promise<GetHospitalsPageResponse> {
   const supabase = await createClient();
+  const t = await getT();
   const from = params.page * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
@@ -109,7 +111,7 @@ export async function getHospitalsPage(
 
       if (error) {
         console.error("RPC error:", error);
-        throw new Error("নিকটতম হাসপাতাল খুঁজতে সমস্যা হয়েছে");
+        throw new Error(t("hosp.errNearby"));
       }
 
       const base = (data ?? []) as unknown as HospitalBase[];
@@ -157,7 +159,7 @@ export async function getHospitalsPage(
 
     if (error) {
       console.error("Query error:", error);
-      throw new Error("হাসপাতাল তালিকা আনতে সমস্যা হয়েছে");
+      throw new Error(t("hosp.errList"));
     }
 
     const rows = (data ?? []) as unknown as HospitalBase[];

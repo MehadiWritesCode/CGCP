@@ -14,34 +14,38 @@
 
 import { ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
 import type { PublicStats } from "@/lib/schemas/public-stats";
-import { toBanglaNum, pct } from "./config";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { localizeDigits } from "@/lib/i18n/translate";
+import { pct } from "./config";
 
 interface Props {
   aiStats: PublicStats["aiStats"];
   total: number;
 }
 
-export function AIVerificationPanel({ aiStats, total }: Props) {
+export async function AIVerificationPanel({ aiStats, total }: Props) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const n = (v: number) => localizeDigits(v, locale);
   const { verified, rejected, unchecked, avgConfidence } = aiStats;
   const maxCount = Math.max(verified, rejected, unchecked, 1);
 
   const rows = [
     {
-      label: "AI যাচাইকৃত",
+      label: t("ps.ai.verified"),
       count: verified,
       icon: ShieldCheck,
       color: "text-green-600",
       bar: "bg-green-500",
     },
     {
-      label: "AI প্রত্যাখ্যাত",
+      label: t("ps.ai.rejected"),
       count: rejected,
       icon: ShieldAlert,
       color: "text-red-500",
       bar: "bg-red-400",
     },
     {
-      label: "এখনো যাচাই হয়নি",
+      label: t("ps.ai.unchecked"),
       count: unchecked,
       icon: ShieldQuestion,
       color: "text-gray-400",
@@ -54,10 +58,12 @@ export function AIVerificationPanel({ aiStats, total }: Props) {
       <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-3.5 h-3.5 text-green-600" />
-          <h3 className="text-sm font-semibold text-gray-700">AI যাচাইকরণ</h3>
+          <h3 className="text-sm font-semibold text-gray-700">
+            {t("ps.ai.title")}
+          </h3>
         </div>
         <span className="text-xs text-gray-400">
-          গড় আস্থা {toBanglaNum(avgConfidence)}%
+          {t("ps.ai.avgConfidence", { n: n(avgConfidence) })}
         </span>
       </div>
 
@@ -70,10 +76,8 @@ export function AIVerificationPanel({ aiStats, total }: Props) {
                 {label}
               </span>
               <div className="flex items-center gap-3 text-gray-400">
-                <span className="font-medium text-gray-700">
-                  {toBanglaNum(count)}
-                </span>
-                <span>{pct(count, total)}</span>
+                <span className="font-medium text-gray-700">{n(count)}</span>
+                <span>{pct(count, total, locale)}</span>
               </div>
             </div>
             <div className="h-1 bg-gray-100 rounded-full overflow-hidden">

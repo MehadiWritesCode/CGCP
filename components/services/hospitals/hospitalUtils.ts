@@ -10,6 +10,13 @@
  * Original Author: Md. Mehadi Hasan
  */
 
+import type { Locale } from "@/lib/i18n/config";
+import {
+  localizeDigits,
+  type MessageKey,
+  type Translator,
+} from "@/lib/i18n/translate";
+
 // Haversine distance in km
 export function getDistanceKm(
   lat1: number,
@@ -29,8 +36,14 @@ export function getDistanceKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export function formatDistance(km: number): string {
-  return km < 1 ? `${Math.round(km * 1000)} মি` : `${km.toFixed(1)} কি.মি`;
+export function formatDistance(
+  km: number,
+  t: Translator,
+  locale: Locale,
+): string {
+  return km < 1
+    ? t("hosp.m", { n: localizeDigits(Math.round(km * 1000), locale) })
+    : t("hosp.km", { n: localizeDigits(km.toFixed(1), locale) });
 }
 
 // Bangla <-> English transliteration map for smart search
@@ -79,18 +92,23 @@ export function smartSearch(query: string, text: string): boolean {
   return false;
 }
 
-export function shareHospital(hospital: {
-  name: string;
-  address?: string | null;
-  phone?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-}) {
+export function shareHospital(
+  hospital: {
+    name: string;
+    address?: string | null;
+    phone?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+  },
+  t: Translator,
+) {
   const mapLink =
     hospital.latitude && hospital.longitude
-      ? `\nমানচিত্র: https://www.google.com/maps?q=${hospital.latitude},${hospital.longitude}`
+      ? `\n${t("hosp.shareMap")}: https://www.google.com/maps?q=${hospital.latitude},${hospital.longitude}`
       : "";
-  const phone = hospital.phone ? `\nফোন: ${hospital.phone}` : "";
+  const phone = hospital.phone
+    ? `\n${t("hosp.sharePhone")}: ${hospital.phone}`
+    : "";
   const text = `🏥 ${hospital.name}\n📍 ${hospital.address ?? ""}${phone}${mapLink}`;
 
   if (navigator.share) {
@@ -127,19 +145,52 @@ export function isFavorite(id: string): boolean {
   return getFavorites().includes(id);
 }
 
-// Specialty keywords mapping
-export const SPECIALTIES = [
-  { label: "শিশু", keywords: ["শিশু", "pediatric", "children"] },
-  { label: "হৃদরোগ", keywords: ["হৃদরোগ", "cardiac", "heart", "cardio"] },
+// Specialty keywords mapping (keywords stay bilingual: they match hospital names)
+export const SPECIALTIES: {
+  id: string;
+  labelKey: MessageKey;
+  keywords: string[];
+}[] = [
   {
-    label: "অর্থোপেডিক",
+    id: "child",
+    labelKey: "hosp.spec.child",
+    keywords: ["শিশু", "pediatric", "children"],
+  },
+  {
+    id: "heart",
+    labelKey: "hosp.spec.heart",
+    keywords: ["হৃদরোগ", "cardiac", "heart", "cardio"],
+  },
+  {
+    id: "ortho",
+    labelKey: "hosp.spec.ortho",
     keywords: ["অর্থোপেডিক", "orthopedic", "bone", "হাড়"],
   },
-  { label: "চক্ষু", keywords: ["চক্ষু", "eye", "ophthalmology"] },
-  { label: "মাতৃসেবা", keywords: ["মাতৃ", "maternity", "gynecology", "নারী"] },
-  { label: "ক্যান্সার", keywords: ["ক্যান্সার", "cancer", "oncology"] },
-  { label: "দাঁত", keywords: ["দন্ত", "দাঁত", "dental"] },
-  { label: "মানসিক", keywords: ["মানসিক", "mental", "psychiatry"] },
+  {
+    id: "eye",
+    labelKey: "hosp.spec.eye",
+    keywords: ["চক্ষু", "eye", "ophthalmology"],
+  },
+  {
+    id: "maternity",
+    labelKey: "hosp.spec.maternity",
+    keywords: ["মাতৃ", "maternity", "gynecology", "নারী"],
+  },
+  {
+    id: "cancer",
+    labelKey: "hosp.spec.cancer",
+    keywords: ["ক্যান্সার", "cancer", "oncology"],
+  },
+  {
+    id: "dental",
+    labelKey: "hosp.spec.dental",
+    keywords: ["দন্ত", "দাঁত", "dental"],
+  },
+  {
+    id: "mental",
+    labelKey: "hosp.spec.mental",
+    keywords: ["মানসিক", "mental", "psychiatry"],
+  },
 ];
 
 export function matchesSpecialty(

@@ -14,7 +14,8 @@
 
 import { FileWarning } from "lucide-react";
 import type { PublicStats } from "@/lib/schemas/public-stats";
-import { toBanglaNum } from "./config";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { localizeDigits, type MessageKey } from "@/lib/i18n/translate";
 
 interface Props {
   complaintStats: PublicStats["complaintStats"];
@@ -22,16 +23,18 @@ interface Props {
 
 const STATUS_LABELS: {
   key: "submitted" | "underReview" | "resolved" | "rejected";
-  label: string;
+  labelKey: MessageKey;
   color: string;
 }[] = [
-  { key: "submitted", label: "দাখিলকৃত", color: "bg-blue-400" },
-  { key: "underReview", label: "পর্যালোচনাধীন", color: "bg-amber-400" },
-  { key: "resolved", label: "সমাধানকৃত", color: "bg-green-500" },
-  { key: "rejected", label: "প্রত্যাখ্যাত", color: "bg-red-400" },
+  { key: "submitted", labelKey: "ps.cmp.submitted", color: "bg-blue-400" },
+  { key: "underReview", labelKey: "ps.cmp.underReview", color: "bg-amber-400" },
+  { key: "resolved", labelKey: "ps.cmp.resolved", color: "bg-green-500" },
+  { key: "rejected", labelKey: "ps.cmp.rejected", color: "bg-red-400" },
 ];
 
-export function ComplaintsPanel({ complaintStats }: Props) {
+export async function ComplaintsPanel({ complaintStats }: Props) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const n = (v: number) => localizeDigits(v, locale);
   const { total } = complaintStats;
 
   return (
@@ -40,15 +43,17 @@ export function ComplaintsPanel({ complaintStats }: Props) {
         <div className="flex items-center gap-2">
           <FileWarning className="w-3.5 h-3.5 text-green-600" />
           <h3 className="text-sm font-semibold text-gray-700">
-            বিভাগের বিরুদ্ধে অভিযোগ
+            {t("ps.cmp.title")}
           </h3>
         </div>
-        <span className="text-xs text-gray-400">মোট {toBanglaNum(total)}</span>
+        <span className="text-xs text-gray-400">
+          {t("ps.totalN", { n: n(total) })}
+        </span>
       </div>
 
       {total === 0 ? (
         <p className="text-sm text-gray-400 text-center py-6">
-          কোনো অভিযোগ নেই
+          {t("ps.cmp.none")}
         </p>
       ) : (
         <>
@@ -63,12 +68,12 @@ export function ComplaintsPanel({ complaintStats }: Props) {
               ))}
             </div>
             <div className="flex flex-wrap gap-3 text-[11px] text-gray-400">
-              {STATUS_LABELS.map(({ key, label, color }) => (
+              {STATUS_LABELS.map(({ key, labelKey, color }) => (
                 <span key={key} className="flex items-center gap-1">
                   <span
                     className={`w-2 h-2 rounded-full ${color} inline-block`}
                   />
-                  {label} {toBanglaNum(complaintStats[key])}
+                  {t(labelKey)} {n(complaintStats[key])}
                 </span>
               ))}
             </div>
@@ -83,12 +88,12 @@ export function ComplaintsPanel({ complaintStats }: Props) {
                 >
                   <span className="flex items-center gap-1.5 text-gray-600">
                     <span className="text-gray-300 w-4 shrink-0">
-                      {toBanglaNum(i + 1)}.
+                      {n(i + 1)}.
                     </span>
                     {name}
                   </span>
                   <span className="text-gray-400">
-                    {toBanglaNum(count)} টি অভিযোগ
+                    {t("ps.cmp.count", { n: n(count) })}
                   </span>
                 </div>
               ))}

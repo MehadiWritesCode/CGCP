@@ -10,25 +10,27 @@
  * Original Author: Md. Mehadi Hasan
  */
 
+import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
+import PriceMapLoading from "@/components/services/PriceMapLoading";
 
 import dynamic from "next/dynamic";
 
 const DistrictPriceMap = dynamic(
   () => import("@/components/services/DistrictMap"),
   {
-    loading: () => (
-      <div className="p-6 text-center text-sm text-gray-500">
-        মানচিত্র লোড হচ্ছে...
-      </div>
-    ),
+    loading: () => <PriceMapLoading />,
   },
 );
-export const metadata = {
-  title: "পণ্যমূল্য বিশ্লেষণ | CGCP",
-  description:
-    "বাংলাদেশের নিত্যপ্রয়োজনীয় পণ্যের মূল্য তুলনা করুন এবং সরবরাহ সংকট চিহ্নিত করুন।",
-};
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("bazar.metaTitle"),
+    description: t("bazar.metaDesc"),
+  };
+}
 
 export const revalidate = 300;
 

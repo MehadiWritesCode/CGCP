@@ -14,32 +14,30 @@
 
 import { Building2, Trophy } from "lucide-react";
 import type { PublicStats } from "@/lib/schemas/public-stats";
-import { toBanglaNum } from "./config";
-
-const TYPE_LABELS: Record<string, string> = {
-  police: "পুলিশ",
-  urban_local: "স্থানীয় সরকার",
-  fire_service: "ফায়ার সার্ভিস",
-  health: "স্বাস্থ্য",
-  education: "শিক্ষা",
-};
+import { getLocale, getT } from "@/lib/i18n/server";
+import { localizeDigits, tOr } from "@/lib/i18n/translate";
 
 interface Props {
   topDepartments: PublicStats["topDepartments"];
 }
 
-export function DepartmentPerformance({ topDepartments }: Props) {
+export async function DepartmentPerformance({ topDepartments }: Props) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const n = (v: number) => localizeDigits(v, locale);
+
   return (
     <div className="bg-white border-y md:border border-gray-200 md:rounded-xl overflow-hidden">
       <div className="px-4 md:px-5 py-3 border-b border-gray-100 flex items-center gap-2">
         <Building2 className="w-3.5 h-3.5 text-green-600" />
         <h3 className="text-sm font-semibold text-gray-700">
-          বিভাগ অনুযায়ী পারফরম্যান্স
+          {t("ps.dept.title")}
         </h3>
       </div>
 
       {topDepartments.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-6">ডেটা নেই</p>
+        <p className="text-sm text-gray-400 text-center py-6">
+          {t("ps.noData")}
+        </p>
       ) : (
         <div className="divide-y divide-gray-100">
           {topDepartments.map((dept, i) => (
@@ -50,20 +48,26 @@ export function DepartmentPerformance({ topDepartments }: Props) {
                     <Trophy className="w-3.5 h-3.5 text-yellow-500 shrink-0" />
                   ) : (
                     <span className="text-gray-300 w-4 shrink-0">
-                      {toBanglaNum(i + 1)}.
+                      {n(i + 1)}.
                     </span>
                   )}
                   <span className="truncate font-medium">{dept.name}</span>
                   <span className="text-gray-400 shrink-0">
-                    ({TYPE_LABELS[dept.type] ?? dept.type})
+                    (
+                    {tOr(
+                      t,
+                      `chat.dtype.${dept.type}`,
+                      tOr(t, `ps.dept.${dept.type}`, dept.type),
+                    )}
+                    )
                   </span>
                 </span>
                 <div className="flex items-center gap-3 text-gray-400 shrink-0">
                   <span>
-                    {toBanglaNum(dept.resolved)}/{toBanglaNum(dept.assigned)}
+                    {n(dept.resolved)}/{n(dept.assigned)}
                   </span>
                   <span className="font-semibold text-green-600">
-                    {toBanglaNum(dept.resolutionRate)}%
+                    {n(dept.resolutionRate)}%
                   </span>
                 </div>
               </div>
@@ -74,7 +78,7 @@ export function DepartmentPerformance({ topDepartments }: Props) {
                 />
               </div>
               <p className="text-[11px] text-gray-400">
-                গড় সমাধান সময়: {toBanglaNum(dept.avgResolutionHours)} ঘণ্টা
+                {t("ps.dept.avgTime", { n: n(dept.avgResolutionHours) })}
               </p>
             </div>
           ))}

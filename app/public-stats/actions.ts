@@ -27,6 +27,7 @@ import {
   PublicStatsSchema,
   type PublicStats,
 } from "@/lib/schemas/public-stats";
+import { getT } from "@/lib/i18n/server";
 
 // ── Category / parent mappings ────────────────────────────────────────────────
 
@@ -99,6 +100,8 @@ const ACTIVE_STATUSES = new Set([
 // ── Main action ───────────────────────────────────────────────────────────────
 
 export async function getPublicStats(): Promise<PublicStats> {
+  const t = await getT();
+
   // Fetch all data in parallel — DB errors propagate as user-safe strings
   const [
     reports,
@@ -315,7 +318,7 @@ export async function getPublicStats(): Promise<PublicStats> {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
     .map(([deptId, count]) => ({
-      name: deptMap[deptId]?.name ?? "অজানা বিভাগ",
+      name: deptMap[deptId]?.name ?? t("ps.unknownDept"),
       count,
     }));
 
@@ -367,7 +370,7 @@ export async function getPublicStats(): Promise<PublicStats> {
       "[public-stats] aggregation schema error:",
       result.error.flatten(),
     );
-    throw new Error("পরিসংখ্যান তৈরি করতে সমস্যা হয়েছে।");
+    throw new Error(t("ps.error"));
   }
 
   return result.data;

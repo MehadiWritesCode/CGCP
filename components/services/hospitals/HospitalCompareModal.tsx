@@ -14,6 +14,10 @@
 
 import { X, BedDouble, Phone, AlertCircle, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { localizeDigits } from "@/lib/i18n/translate";
+import { localizeLocation } from "@/lib/i18n/location";
+import { formatDistance } from "./hospitalUtils";
 
 interface Hospital {
   id: string;
@@ -40,41 +44,54 @@ export default function HospitalCompareModal({
   onClose,
   onRemove,
 }: CompareModalProps) {
+  const t = useT();
+  const locale = useLocale();
+
   const rows = [
     {
-      label: "ধরন",
+      key: "type",
+      label: t("hosp.cmp.type"),
       render: (h: Hospital) => h.type ?? "—",
     },
     {
-      label: "জেলা / উপজেলা",
+      key: "area",
+      label: t("hosp.cmp.area"),
       render: (h: Hospital) =>
-        [h.upazila, h.district].filter(Boolean).join(", ") || "—",
+        [
+          localizeLocation("upazila", h.upazila, locale),
+          localizeLocation("district", h.district, locale),
+        ]
+          .filter(Boolean)
+          .join(", ") || "—",
     },
     {
-      label: "শয্যা সংখ্যা",
+      key: "beds",
+      label: t("hosp.cmp.beds"),
       render: (h: Hospital) =>
         h.beds ? (
           <span className="flex items-center gap-1">
             <BedDouble className="w-3.5 h-3.5 text-gray-400" />
-            {h.beds}
+            {localizeDigits(h.beds, locale)}
           </span>
         ) : (
           "—"
         ),
     },
     {
-      label: "জরুরি সেবা",
+      key: "emergency",
+      label: t("hosp.cmp.emergency"),
       render: (h: Hospital) =>
         h.has_emergency ? (
           <span className="text-red-500 font-medium flex items-center gap-1">
-            <AlertCircle className="w-3.5 h-3.5" /> আছে
+            <AlertCircle className="w-3.5 h-3.5" /> {t("hosp.cmp.yes")}
           </span>
         ) : (
-          <span className="text-gray-400">নেই</span>
+          <span className="text-gray-400">{t("hosp.cmp.no")}</span>
         ),
     },
     {
-      label: "ফোন",
+      key: "phone",
+      label: t("hosp.cmp.phone"),
       render: (h: Hospital) =>
         h.phone ? (
           <a
@@ -88,7 +105,8 @@ export default function HospitalCompareModal({
         ),
     },
     {
-      label: "জরুরি ফোন",
+      key: "emergencyPhone",
+      label: t("hosp.cmp.emergencyPhone"),
       render: (h: Hospital) =>
         h.emergency_phone ? (
           <a
@@ -102,13 +120,10 @@ export default function HospitalCompareModal({
         ),
     },
     {
-      label: "দূরত্ব",
+      key: "distance",
+      label: t("hosp.cmp.distance"),
       render: (h: Hospital) =>
-        h.distance !== undefined
-          ? h.distance < 1
-            ? `${Math.round(h.distance * 1000)} মি`
-            : `${h.distance.toFixed(1)} কি.মি`
-          : "—",
+        h.distance !== undefined ? formatDistance(h.distance, t, locale) : "—",
     },
   ];
 
@@ -118,7 +133,9 @@ export default function HospitalCompareModal({
         {/* Header */}
         <div className="sticky top-0 bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between">
           <h2 className="font-semibold text-sm text-gray-800">
-            হাসপাতাল তুলনা ({hospitals.length}টি)
+            {t("hosp.cmp.title", {
+              n: localizeDigits(hospitals.length, locale),
+            })}
           </h2>
           <button onClick={onClose}>
             <X className="w-4 h-4 text-gray-500" />
@@ -152,7 +169,7 @@ export default function HospitalCompareModal({
         <div className="px-4 pb-4 space-y-0">
           {rows.map((row, i) => (
             <div
-              key={row.label}
+              key={row.key}
               className={`grid gap-2 py-2.5 ${i !== rows.length - 1 ? "border-b border-gray-50" : ""}`}
               style={{
                 gridTemplateColumns: `120px repeat(${hospitals.length}, 1fr)`,
@@ -181,7 +198,7 @@ export default function HospitalCompareModal({
             className="w-full text-xs h-8"
             onClick={onClose}
           >
-            বন্ধ করুন
+            {t("hosp.cmp.close")}
           </Button>
         </div>
       </div>
