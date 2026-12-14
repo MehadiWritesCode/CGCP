@@ -17,6 +17,8 @@ import Image from "next/image";
 import { Check, CheckCheck, ImageOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/hooks/useChatMessages";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { formatBubbleTime } from "./chatTime";
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -31,11 +33,10 @@ export function MessageBubble({
   isOwnMessage,
   showSender = true,
 }: MessageBubbleProps) {
+  const t = useT();
+  const locale = useLocale();
   const [imageError, setImageError] = useState(false);
-  const time = new Date(message.createdAt).toLocaleTimeString("bn-BD", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const time = formatBubbleTime(message.createdAt, locale);
 
   return (
     <div
@@ -47,56 +48,73 @@ export function MessageBubble({
     >
       <div
         className={cn(
-          "min-w-0 max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2.5 shadow-sm",
+          "min-w-0 max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2 shadow-sm",
           isOwnMessage
             ? "bg-emerald-600 text-white rounded-br-md"
             : "bg-white text-neutral-900 rounded-bl-md border border-neutral-200",
+          !showSender && (isOwnMessage ? "rounded-tr-md" : "rounded-tl-md"),
         )}
       >
         {!isOwnMessage && showSender && (
-          <p className="text-xs font-semibold mb-1 text-emerald-700">
+          <p className="mb-0.5 text-xs font-semibold text-emerald-700">
             {message.senderName}
           </p>
         )}
 
         {message.mediaUrl && message.mediaType === "image" && (
-          <div className="mb-1.5 overflow-hidden rounded-lg bg-black/5">
+          <div className="mb-1.5 mt-0.5 overflow-hidden rounded-xl bg-black/5">
             {imageError ? (
-              <div className="flex items-center justify-center gap-2 h-32 w-full min-w-[200px] text-xs text-neutral-400">
-                <ImageOff className="w-4 h-4" />
-                ছবি লোড করা যায়নি
+              <div className="flex h-32 w-full min-w-[200px] items-center justify-center gap-2 text-xs text-neutral-400">
+                <ImageOff className="h-4 w-4" />
+                {t("chat.imageFailed")}
               </div>
             ) : (
-              <Image
-                src={message.mediaUrl}
-                alt="Shared image"
-                width={320}
-                height={220}
-                className="object-cover w-full h-auto max-h-72"
-                onError={() => setImageError(true)}
-              />
+              <a
+                href={message.mediaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t("chat.openImage")}
+                className="block"
+              >
+                <Image
+                  src={message.mediaUrl}
+                  alt={t("chat.imageAlt")}
+                  width={320}
+                  height={220}
+                  className="h-auto max-h-72 w-full object-cover"
+                  onError={() => setImageError(true)}
+                />
+              </a>
             )}
           </div>
         )}
 
         {message.content && (
-          <p className="text-[0.9rem] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+          <p className="whitespace-pre-wrap break-words text-[0.92rem] leading-relaxed [overflow-wrap:anywhere]">
             {message.content}
           </p>
         )}
 
         <div
           className={cn(
-            "flex items-center gap-1 mt-1 justify-end select-none",
+            "mt-0.5 flex select-none items-center justify-end gap-1",
             isOwnMessage ? "text-emerald-100/80" : "text-neutral-400",
           )}
         >
           <span className="text-[10px] tabular-nums">{time}</span>
           {isOwnMessage &&
             (message.isRead ? (
-              <CheckCheck className="w-3.5 h-3.5" />
+              <CheckCheck
+                className="h-3.5 w-3.5"
+                aria-label={t("chat.read")}
+                role="img"
+              />
             ) : (
-              <Check className="w-3.5 h-3.5" />
+              <Check
+                className="h-3.5 w-3.5"
+                aria-label={t("chat.sent")}
+                role="img"
+              />
             ))}
         </div>
       </div>

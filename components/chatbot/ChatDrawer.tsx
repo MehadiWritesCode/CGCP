@@ -14,6 +14,8 @@
 
 import { Plus, Trash2, MessageSquare, X } from "lucide-react";
 import type { ChatSession } from "./ChatInterface";
+import { useT } from "@/lib/i18n/client";
+import { sessionTitle } from "./sessionTitle";
 
 interface Props {
   open: boolean;
@@ -34,6 +36,7 @@ export default function ChatDrawer({
   onSelect,
   onDelete,
 }: Props) {
+  const t = useT();
   return (
     <>
       {open && (
@@ -46,7 +49,7 @@ export default function ChatDrawer({
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 shrink-0">
           <h2 className="font-semibold text-sm text-gray-700">
-            চ্যাট হিস্ট্রি
+            {t("cb.history")}
           </h2>
           <div className="flex items-center gap-1">
             <button
@@ -54,7 +57,7 @@ export default function ChatDrawer({
               className="flex items-center gap-1.5 text-xs font-medium text-green-600 bg-green-50 hover:bg-green-100 px-3 py-1.5 rounded-lg transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              নতুন চ্যাট
+              {t("cb.newChat")}
             </button>
             <button
               onClick={onClose}
@@ -68,7 +71,7 @@ export default function ChatDrawer({
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-hide">
           {sessions.length === 0 && (
             <p className="text-xs text-gray-400 text-center py-8">
-              কোনো চ্যাট নেই
+              {t("cb.noChats")}
             </p>
           )}
           {sessions.map((s) => (
@@ -82,7 +85,7 @@ export default function ChatDrawer({
               }`}
             >
               <MessageSquare className="w-4 h-4 shrink-0 opacity-60" />
-              <span className="text-sm flex-1 truncate">{s.title}</span>
+              <span className="text-sm flex-1 truncate">{sessionTitle(s.title, t)}</span>
               <button
                 onClick={(e) => {
                   e.stopPropagation();

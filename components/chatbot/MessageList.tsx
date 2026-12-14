@@ -16,13 +16,9 @@ import { useEffect, useRef, useState } from "react";
 import { Bot, User, Volume2, VolumeX } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import type { Message } from "./ChatInterface";
+import { useT } from "@/lib/i18n/client";
 
-const suggestions = [
-  "জমির আইন সম্পর্কে জানতে চাই",
-  "ডায়াবেটিসের লক্ষণ কী?",
-  "ধানের রোগ হলে কী করবো?",
-  "SSC পরীক্ষার তারিখ কবে?",
-];
+const SUGGESTION_KEYS = ["cb.suggest1", "cb.suggest2", "cb.suggest3", "cb.suggest4"] as const;
 
 const currentAudios: HTMLAudioElement[] = [];
 
@@ -30,6 +26,8 @@ let stopRequested = false;
 
 function speak(text: string) {
   stopRequested = false;
+  // Pick the voice from the script of the text, so it matches what the AI actually wrote
+  const lang = /[\u0980-\u09FF]/.test(text) ? "bn" : "en";
   currentAudios.forEach((a) => {
     a.pause();
     a.src = "";
@@ -45,7 +43,7 @@ function speak(text: string) {
   let idx = 0;
   function playNext() {
     if (idx >= chunks.length || stopRequested) return;
-    const url = `/api/tts?text=${encodeURIComponent(chunks[idx])}`;
+    const url = `/api/tts?lang=${lang}&text=${encodeURIComponent(chunks[idx])}`;
     idx++;
     const audio = new Audio(url);
     currentAudios.push(audio);
@@ -77,6 +75,7 @@ export default function MessageList({
   loading,
   onSuggestion,
 }: Props) {
+  const t = useT();
   const endRef = useRef<HTMLDivElement>(null);
   const unlockedRef = useRef(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -125,11 +124,11 @@ export default function MessageList({
         >
           {voiceEnabled ? (
             <>
-              <Volume2 className="w-3.5 h-3.5" /> ভয়েস চালু
+              <Volume2 className="w-3.5 h-3.5" /> {t("cb.voiceOn")}
             </>
           ) : (
             <>
-              <VolumeX className="w-3.5 h-3.5" /> ভয়েস বন্ধ
+              <VolumeX className="w-3.5 h-3.5" /> {t("cb.voiceOff")}
             </>
           )}
         </button>
@@ -141,21 +140,24 @@ export default function MessageList({
             <Bot className="w-7 h-7 text-green-600" />
           </div>
           <div>
-            <h2 className="font-semibold text-gray-800">CGCP AI সহায়ক</h2>
+            <h2 className="font-semibold text-gray-800">{t("cb.title")}</h2>
             <p className="text-sm text-gray-400 mt-1 max-w-xs">
-              আইন, স্বাস্থ্য, কৃষি বা শিক্ষা বিষয়ে যেকোনো প্রশ্ন করুন
+              {t("cb.welcomeSub")}
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-sm">
-            {suggestions.map((q) => (
-              <button
-                key={q}
-                onClick={() => onSuggestion(q)}
-                className="text-xs text-left px-3 py-2.5 bg-white border border-gray-200 rounded-xl hover:border-green-300 hover:bg-green-50 transition-all text-gray-600"
-              >
-                {q}
-              </button>
-            ))}
+            {SUGGESTION_KEYS.map((key) => {
+              const q = t(key);
+              return (
+                <button
+                  key={key}
+                  onClick={() => onSuggestion(q)}
+                  className="text-xs text-left px-3 py-2.5 bg-white border border-gray-200 rounded-xl hover:border-green-300 hover:bg-green-50 transition-all text-gray-600"
+                >
+                  {q}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -185,13 +187,13 @@ export default function MessageList({
                   onClick={() => speak(msg.content)}
                   className="flex items-center gap-1 text-[10px] text-gray-400 hover:text-green-600 transition-colors"
                 >
-                  <Volume2 className="w-3 h-3" /> আবার শুনুন
+                  <Volume2 className="w-3 h-3" /> {t("cb.listenAgain")}
                 </button>
                 <button
                   onClick={stopSpeaking}
                   className="flex items-center gap-1 text-[10px] text-gray-400 hover:text-red-500 transition-colors"
                 >
-                  <VolumeX className="w-3 h-3" /> থামাও
+                  <VolumeX className="w-3 h-3" /> {t("cb.stop")}
                 </button>
               </div>
             )}

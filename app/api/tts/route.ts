@@ -13,8 +13,9 @@
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const text = searchParams.get("text") ?? "";
+  const lang = searchParams.get("lang") === "en" ? "en" : "bn";
 
-  const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=bn&client=tw-ob`;
+  const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${lang}&client=tw-ob`;
 
   const res = await fetch(url, {
     headers: { "User-Agent": "Mozilla/5.0" },

@@ -14,6 +14,8 @@
 
 import Groq from "groq-sdk";
 import { createClient } from "@/lib/supabase/client";
+import { getLocale, getT } from "@/lib/i18n/server";
+import type { Locale } from "@/lib/i18n/config";
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY! });
 
@@ -42,7 +44,7 @@ async function getEmbedding(text: string): Promise<number[] | null> {
   }
 }
 
-async function retrieveLawContext(query: string): Promise<string> {
+async function retrieveLawContext(query: string, locale: Locale): Promise<string> {
   const queryEmbedding = await getEmbedding(query);
   if (!queryEmbedding) return "";
 
@@ -59,23 +61,38 @@ async function retrieveLawContext(query: string): Promise<string> {
   return data
     .map(
       (d: { title: string; content: string }) =>
-        `[উৎস: ${d.title}]\n${d.content}`,
+        `[${locale === "bn" ? "উৎস" : "Source"}: ${d.title}]\n${d.content}`,
     )
     .join("\n\n---\n\n");
 }
 
-export async function sendChatMessage(messages: Message[], topic: string) {
-  const lastUserMessage = messages[messages.length - 1]?.content ?? "";
+const LAW_KEYWORDS_BN = /আইন|ধারা|কানুন|অধিকার|মামলা|শাস্তি|জরিমানা/;
+const LAW_KEYWORDS_EN = /\b(law|act|section|legal|right|rights|court|case|penalty|fine|punishment)\b/i;
 
-  let lawContext = "";
-  if (
-    topic === "আইন" ||
-    /আইন|ধারা|কানুন|অধিকার|মামলা|শাস্তি|জরিমানা/.test(lastUserMessage)
-  ) {
-    lawContext = await retrieveLawContext(lastUserMessage);
+function buildSystemPrompt(locale: Locale, topic: string, lawContext: string): string {
+  if (locale === "en") {
+    return `You are the AI assistant of CGCP (Citizen-Government Connect Platform). You help the citizens of Bangladesh.
+
+Your areas of expertise:
+- Law: the laws of Bangladesh, citizen rights, legal guidance
+- Health: health advice, symptoms, remedies
+- Farming: crops, fertilizer, farming methods, weather
+- Education: exams, admission, scholarships, institutions
+- General: any question about citizen services
+
+Current topic: ${topic}
+
+${lawContext ? `Answer from the legal information below (cite sections and sources where needed):\n\n${lawContext}\n\n` : ""}
+
+Instructions:
+- Reply in English. If the user writes in Bangla, reply in Bangla.
+- Use simple and clear language
+- Do not give wrong information
+- Do not guess legal sections that are not in the legal information provided
+- For urgent health problems, advise seeing a doctor`;
   }
 
-  const systemPrompt = `তুমি CGCP (নাগরিক সরকার সংযোগ প্ল্যাটফর্ম) এর AI সহায়ক। তুমি বাংলাদেশের নাগরিকদের সাহায্য করো।
+  return `তুমি CGCP (নাগরিক সরকার সংযোগ প্ল্যাটফর্ম) এর AI সহায়ক। তুমি বাংলাদেশের নাগরিকদের সাহায্য করো।
 
 তোমার বিশেষজ্ঞতার ক্ষেত্র:
 - আইন: বাংলাদেশের আইন, নাগরিক অধিকার, আইনি পরামর্শ
@@ -94,6 +111,23 @@ ${lawContext ? `নিচের আইনি তথ্য থেকে উত্
 - ভুল তথ্য দেওয়া থেকে বিরত থাকো
 - প্রদত্ত আইনি তথ্যের বাইরে অনুমান করে আইনি ধারা উল্লেখ করো না
 - জরুরি স্বাস্থ্য সমস্যায় ডাক্তারের পরামর্শ নিতে বলো`;
+}
+
+export async function sendChatMessage(messages: Message[], topic: string) {
+  const locale = await getLocale();
+  const t = await getT();
+  const lastUserMessage = messages[messages.length - 1]?.content ?? "";
+
+  let lawContext = "";
+  if (
+    topic === "law" ||
+    LAW_KEYWORDS_BN.test(lastUserMessage) ||
+    LAW_KEYWORDS_EN.test(lastUserMessage)
+  ) {
+    lawContext = await retrieveLawContext(lastUserMessage, locale);
+  }
+
+  const systemPrompt = buildSystemPrompt(locale, topic, lawContext);
 
   try {
     const response = await groq.chat.completions.create({
@@ -107,9 +141,9 @@ ${lawContext ? `নিচের আইনি তথ্য থেকে উত্
 
     return {
       success: true,
-      message: response.choices[0]?.message?.content ?? "উত্তর পাওয়া যায়নি।",
+      message: response.choices[0]?.message?.content ?? t("cb.noAnswer"),
     };
   } catch {
-    return { success: false, message: "সার্ভার সমস্যা হয়েছে" };
+    return { success: false, message: t("cb.serverError") };
   }
 }

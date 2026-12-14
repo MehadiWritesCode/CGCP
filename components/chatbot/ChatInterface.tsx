@@ -19,6 +19,8 @@ import { sendChatMessage } from "@/app/chatbot/actions";
 import MessageList from "./MessageList";
 import InputBar from "./InputBar";
 import TopicPills, { type ChatTopic } from "./TopicPills";
+import LanguageToggle from "@/components/layout/LanguageToggle";
+import { useT } from "@/lib/i18n/client";
 
 import dynamic from "next/dynamic";
 
@@ -45,7 +47,7 @@ function generateId() {
 function newSession(topic: ChatTopic = "general"): ChatSession {
   return {
     id: generateId(),
-    title: "নতুন চ্যাট",
+    title: "",
     messages: [],
     topic,
     createdAt: new Date(),
@@ -77,6 +79,7 @@ export default function ChatInterface() {
   const [hydrated, setHydrated] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const t = useT();
 
   useEffect(() => {
     const loaded = loadSessions();
@@ -146,7 +149,7 @@ export default function ChatInterface() {
           ...updated,
           {
             role: "assistant",
-            content: data.message ?? "দুঃখিত, উত্তর পাওয়া যায়নি।",
+            content: data.message ?? t("cb.noAnswer"),
           },
         ],
         title,
@@ -157,7 +160,7 @@ export default function ChatInterface() {
           ...updated,
           {
             role: "assistant",
-            content: "দুঃখিত, সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+            content: t("cb.connError"),
           },
         ],
       });
@@ -213,16 +216,19 @@ export default function ChatInterface() {
                 <Bot className="w-4 h-4 text-green-600" />
               </div>
               <span className="text-sm font-semibold text-gray-800">
-                CGCP AI সহায়ক
+                {t("cb.title")}
               </span>
             </div>
 
-            <button
-              onClick={() => router.back()}
-              className="w-9 h-9 rounded-xl hover:bg-gray-100 flex items-center justify-center transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5 text-gray-600" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <LanguageToggle />
+              <button
+                onClick={() => router.back()}
+                className="w-9 h-9 rounded-xl hover:bg-gray-100 flex items-center justify-center transition-colors"
+              >
+                <ArrowLeft className="w-5 h-5 text-gray-600" />
+              </button>
+            </div>
           </div>
 
           <div className="bg-white px-3 pb-2 shrink-0">

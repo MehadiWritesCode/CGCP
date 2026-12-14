@@ -13,15 +13,16 @@
  */
 
 import { useRef, useState, useEffect } from "react";
+import { useT } from "@/lib/i18n/client";
 
 export type ChatTopic = "law" | "health" | "farming" | "education" | "general";
 
-export const topics: { value: ChatTopic; label: string; emoji: string }[] = [
-  { value: "general", label: "সাধারণ", emoji: "💬" },
-  { value: "law", label: "আইন", emoji: "⚖️" },
-  { value: "health", label: "স্বাস্থ্য", emoji: "🏥" },
-  { value: "farming", label: "কৃষি", emoji: "🌾" },
-  { value: "education", label: "শিক্ষা", emoji: "📚" },
+export const topics: { value: ChatTopic; emoji: string }[] = [
+  { value: "general", emoji: "💬" },
+  { value: "law", emoji: "⚖️" },
+  { value: "health", emoji: "🏥" },
+  { value: "farming", emoji: "🌾" },
+  { value: "education", emoji: "📚" },
 ];
 
 interface Props {
@@ -30,6 +31,7 @@ interface Props {
 }
 
 export default function TopicPills({ active, onChange }: Props) {
+  const tr = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [progress, setProgress] = useState(0);
   const [scrollable, setScrollable] = useState(false);
@@ -71,7 +73,7 @@ export default function TopicPills({ active, onChange }: Props) {
             }`}
           >
             <span>{t.emoji}</span>
-            <span>{t.label}</span>
+            <span>{tr(`cb.topic.${t.value}`)}</span>
           </button>
         ))}
       </div>

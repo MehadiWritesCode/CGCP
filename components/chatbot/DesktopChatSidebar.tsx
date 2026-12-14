@@ -15,6 +15,8 @@
 import { Plus, Trash2, MessageSquare, Bot } from "lucide-react";
 import type { ChatSession } from "./ChatInterface";
 import Image from "next/image";
+import { useT } from "@/lib/i18n/client";
+import { sessionTitle } from "./sessionTitle";
 
 interface Props {
   sessions: ChatSession[];
@@ -31,6 +33,7 @@ export default function DesktopSidebar({
   onDelete,
   onNewChat,
 }: Props) {
+  const t = useT();
   return (
     <aside className="hidden md:flex flex-col w-64 bg-white border-r border-gray-100 shrink-0">
       {/* Top */}
@@ -52,7 +55,7 @@ export default function DesktopSidebar({
           className="flex items-center gap-1 text-xs font-medium text-green-600 bg-green-50 hover:bg-green-100 px-2.5 py-1.5 rounded-lg transition-colors"
         >
           <Plus className="w-3.5 h-3.5" />
-          নতুন
+          {t("cb.newShort")}
         </button>
       </div>
 
@@ -69,7 +72,7 @@ export default function DesktopSidebar({
             }`}
           >
             <MessageSquare className="w-4 h-4 shrink-0 opacity-60" />
-            <span className="text-sm flex-1 truncate">{s.title}</span>
+            <span className="text-sm flex-1 truncate">{sessionTitle(s.title, t)}</span>
             <button
               onClick={(e) => {
                 e.stopPropagation();

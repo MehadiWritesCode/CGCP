@@ -12,22 +12,31 @@
  * Original Author: Md. Mehadi Hasan
  */
 
+import { useT } from "@/lib/i18n/client";
+
 interface TypingIndicatorProps {
   visible: boolean;
   label?: string;
 }
 
 export function TypingIndicator({ visible, label }: TypingIndicatorProps) {
+  const t = useT();
   if (!visible) return null;
 
+  const text = label ? t("chat.typingName", { name: label }) : t("chat.typing");
+
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 text-xs text-neutral-500">
-      <div className="flex gap-1">
-        <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 animate-bounce [animation-delay:-0.3s]" />
-        <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 animate-bounce [animation-delay:-0.15s]" />
-        <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 animate-bounce" />
+    <div
+      className="mt-2 flex items-center gap-2"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-neutral-200 bg-white px-3.5 py-3 shadow-sm">
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400 [animation-delay:-0.3s]" />
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400 [animation-delay:-0.15s]" />
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400" />
       </div>
-      <span>{label ? `${label} লিখছেন...` : "লিখছেন..."}</span>
+      <span className="sr-only">{text}</span>
     </div>
   );
 }

@@ -15,6 +15,7 @@
 import { Send, Loader2, Mic, Square } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useRef, useState, useEffect } from "react";
+import { useLocale, useT } from "@/lib/i18n/client";
 
 interface SpeechRecognitionEvent extends Event {
   results: SpeechRecognitionResultList;
@@ -47,6 +48,8 @@ export default function InputBar({
   onSend,
   onFocusRef,
 }: Props) {
+  const t = useT();
+  const locale = useLocale();
   const [recording, setRecording] = useState(false);
   const [supported, setSupported] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
@@ -66,7 +69,7 @@ export default function InputBar({
     if (!SR) return;
 
     const recognition = new SR();
-    recognition.lang = "bn-BD";
+    recognition.lang = locale === "bn" ? "bn-BD" : "en-US";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
     recognition.continuous = false;
@@ -127,11 +130,7 @@ export default function InputBar({
               onSend();
             }
           }}
-          placeholder={
-            recording
-              ? "বলুন... (থামাতে ক্লিক করুন)"
-              : "আপনার প্রশ্ন লিখুন বা বলুন..."
-          }
+          placeholder={recording ? t("cb.placeholderRec") : t("cb.placeholder")}
           className="flex-1 h-11 rounded-xl border-gray-200 text-sm bg-gray-50 focus:bg-white"
           disabled={loading || recording}
         />
@@ -149,7 +148,7 @@ export default function InputBar({
         </button>
       </div>
       <p className="text-center text-[10px] text-gray-300 mt-1.5">
-        AI ভুল তথ্য দিতে পারে — গুরুত্বপূর্ণ বিষয়ে বিশেষজ্ঞের পরামর্শ নিন
+        {t("cb.disclaimer")}
       </p>
     </div>
   );

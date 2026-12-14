@@ -15,14 +15,14 @@
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function RetryButton() {
+export function RetryButton({ label }: { label: string }) {
   return (
     <Button
       onClick={() => window.location.reload()}
       className="w-full gap-2 bg-green-600 hover:bg-green-700"
     >
       <RefreshCw className="w-4 h-4" />
-      আবার চেষ্টা করুন
+      {label}
     </Button>
   );
 }
