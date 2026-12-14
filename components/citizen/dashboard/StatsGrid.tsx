@@ -14,6 +14,7 @@
 
 import { FileText, Clock, CheckCircle, AlertTriangle } from "lucide-react";
 import type { DashboardStats } from "@/lib/queries/citizen/dashboard";
+import { getT } from "@/lib/i18n/server";
 
 interface StatsGridProps {
   stats: DashboardStats;
@@ -22,35 +23,37 @@ interface StatsGridProps {
 const statConfig = [
   {
     key: "total" as const,
-    label: "মোট রিপোর্ট",
+    labelKey: "stats.total" as const,
     icon: FileText,
     color: "text-blue-600",
     bg: "bg-blue-50",
   },
   {
     key: "pending" as const,
-    label: "অপেক্ষমান",
+    labelKey: "status.pending" as const,
     icon: Clock,
     color: "text-yellow-600",
     bg: "bg-yellow-50",
   },
   {
     key: "resolved" as const,
-    label: "সমাধান হয়েছে",
+    labelKey: "stats.resolved" as const,
     icon: CheckCircle,
     color: "text-green-600",
     bg: "bg-green-50",
   },
   {
     key: "emergency" as const,
-    label: "জরুরি",
+    labelKey: "dash.emergencyStat" as const,
     icon: AlertTriangle,
     color: "text-red-600",
     bg: "bg-red-50",
   },
 ];
 
-export function StatsGrid({ stats }: StatsGridProps) {
+export async function StatsGrid({ stats }: StatsGridProps) {
+  const t = await getT();
+
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {statConfig.map((stat) => (
@@ -66,7 +69,7 @@ export function StatsGrid({ stats }: StatsGridProps) {
               {stats[stat.key]}
             </p>
             <p className="text-xs text-gray-500 mt-1 leading-tight">
-              {stat.label}
+              {t(stat.labelKey)}
             </p>
           </div>
         </div>

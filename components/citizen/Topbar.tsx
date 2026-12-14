@@ -17,6 +17,8 @@ import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
+import LanguageToggle from "@/components/layout/LanguageToggle";
+import { useT } from "@/lib/i18n/client";
 
 interface TopbarProps {
   title?: string;
@@ -26,11 +28,12 @@ interface TopbarProps {
 }
 
 export function Topbar({
-  title = "ড্যাশবোর্ড",
+  title,
   userName,
   avatarUrl,
   hasUnreadNotifications = false,
 }: TopbarProps) {
+  const t = useT();
   const [avatarError, setAvatarError] = useState(false);
   const showImage = Boolean(avatarUrl) && !avatarError;
 
@@ -40,7 +43,7 @@ export function Topbar({
         {/* Mobile logo — tap to go to the public home page */}
         <Link
           href="/"
-          aria-label="CGCP হোমপেজে যান"
+          aria-label={t("cnav.goHome")}
           className="md:hidden flex items-center gap-2 active:scale-90 transition-transform"
         >
           <div className="w-7 h-7 rounded-md overflow-hidden">
@@ -53,10 +56,13 @@ export function Topbar({
             />
           </div>
         </Link>
-        <h1 className="font-semibold text-gray-900 text-base">{title}</h1>
+        <h1 className="font-semibold text-gray-900 text-base">
+          {title ?? t("cnav.dashboard")}
+        </h1>
       </div>
 
       <div className="flex items-center gap-2">
+        <LanguageToggle />
         <Link href="/notifications">
           <Button variant="ghost" size="icon" className="relative">
             <Bell className="w-4 h-4 text-gray-500" />

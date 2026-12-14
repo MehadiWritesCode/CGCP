@@ -50,30 +50,32 @@ import {
   BottomSheetTitle,
   BottomSheetTrigger,
 } from "./BottomSheet";
+import { useT } from "@/lib/i18n/client";
+import type { Translator } from "@/lib/i18n/translate";
 
-const contactItems = [
+const buildContactItems = (t: Translator) => [
   {
-    label: "AI চ্যাটবট",
-    desc: "স্বয়ংক্রিয় সহায়তা",
+    label: t("cnav.chatbot"),
+    desc: t("bottom.chatbotDesc"),
     href: "/chatbot",
     icon: MessageSquare,
   },
   {
-    label: "বিভাগের সাথে চ্যাট",
-    desc: "সংশ্লিষ্ট বিভাগের সাথে সরাসরি যোগাযোগ",
+    label: t("bottom.deptChat"),
+    desc: t("bottom.deptChatDesc"),
     href: "/chat",
     icon: MessagesSquare,
   },
 ];
 
 // Everything lower-frequency lives behind so the bar never overflows
-const moreItems = [
-  { label: "হোমপেজ", href: "/", icon: Globe },
-  { label: "বিজ্ঞপ্তি", href: "/notifications", icon: Bell },
-  { label: "হাসপাতাল", href: "/services/hospitals", icon: Hospital },
-  { label: "জরুরি সেবা", href: "/services/emergency", icon: Phone },
-  { label: "অভিযোগ", href: "/services/complaints", icon: FileWarning },
-  { label: "প্রোফাইল", href: "/profile", icon: User },
+const buildMoreItems = (t: Translator) => [
+  { label: t("bottom.homepage"), href: "/", icon: Globe },
+  { label: t("cnav.notifications"), href: "/notifications", icon: Bell },
+  { label: t("cnav.hospitals"), href: "/services/hospitals", icon: Hospital },
+  { label: t("cnav.emergency"), href: "/services/emergency", icon: Phone },
+  { label: t("cnav.complaints"), href: "/services/complaints", icon: FileWarning },
+  { label: t("cnav.profile"), href: "/profile", icon: User },
 ];
 
 function NavLink({
@@ -202,6 +204,9 @@ function SheetRow({
 }
 
 export function BottomNav() {
+  const t = useT();
+  const contactItems = buildContactItems(t);
+  const moreItems = buildMoreItems(t);
   const pathname = usePathname();
   const router = useRouter();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -239,13 +244,13 @@ export function BottomNav() {
         <div className="h-16 grid grid-cols-5 items-center px-1">
           <NavLink
             href="/dashboard"
-            label="হোম"
+            label={t("bottom.home")}
             icon={LayoutDashboard}
             active={isActive("/dashboard")}
           />
           <NavLink
             href="/report/history"
-            label="রিপোর্ট"
+            label={t("bottom.reports")}
             icon={FileText}
             active={isActive("/report/history")}
           />
@@ -261,7 +266,7 @@ export function BottomNav() {
               <Plus className="w-6 h-6 text-white" strokeWidth={2.5} />
             </span>
             <span className="text-[11px] leading-tight mt-1 text-gray-400">
-              নতুন
+              {t("bottom.new")}
             </span>
           </Link>
 
@@ -269,14 +274,14 @@ export function BottomNav() {
           <BottomSheet open={contactOpen} onOpenChange={setContactOpen}>
             <BottomSheetTrigger asChild>
               <NavSheetTrigger
-                label="যোগাযোগ"
+                label={t("cnav.contact")}
                 icon={MessagesSquare}
                 active={contactActive}
               />
             </BottomSheetTrigger>
             <BottomSheetContent>
               <BottomSheetHeader>
-                <BottomSheetTitle>যোগাযোগ</BottomSheetTitle>
+                <BottomSheetTitle>{t("cnav.contact")}</BottomSheetTitle>
               </BottomSheetHeader>
               <div className="overflow-y-auto divide-y divide-gray-50">
                 {contactItems.map((item) => (
@@ -295,14 +300,14 @@ export function BottomNav() {
           <BottomSheet open={moreOpen} onOpenChange={setMoreOpen}>
             <BottomSheetTrigger asChild>
               <NavSheetTrigger
-                label="আরও"
+                label={t("bottom.more")}
                 icon={MoreHorizontal}
                 active={moreActive}
               />
             </BottomSheetTrigger>
             <BottomSheetContent>
               <BottomSheetHeader>
-                <BottomSheetTitle>আরও</BottomSheetTitle>
+                <BottomSheetTitle>{t("bottom.more")}</BottomSheetTitle>
               </BottomSheetHeader>
               <div className="overflow-y-auto divide-y divide-gray-50">
                 {moreItems.map((item) => (
@@ -324,7 +329,7 @@ export function BottomNav() {
                     <LogOut className="w-4.5 h-4.5 text-red-600" />
                   </span>
                   <span className="text-sm font-medium text-red-600">
-                    লগআউট
+                    {t("cnav.logout")}
                   </span>
                 </button>
               </div>
@@ -341,10 +346,10 @@ export function BottomNav() {
             </div>
             <AlertDialogHeader className="items-start text-left space-y-1.5">
               <AlertDialogTitle className="text-lg font-semibold text-gray-900">
-                আপনি কি লগআউট করতে চান?
+                {t("logout.title")}
               </AlertDialogTitle>
               <AlertDialogDescription className="text-sm text-gray-500 leading-relaxed">
-                লগআউট করলে আপনাকে আবার লগইন করতে হবে।
+                {t("logout.desc")}
               </AlertDialogDescription>
             </AlertDialogHeader>
           </div>
@@ -355,7 +360,7 @@ export function BottomNav() {
               disabled={loggingOut}
               className="flex-1 sm:flex-none mt-0 border-gray-200 text-gray-700 font-medium hover:bg-gray-100 hover:text-gray-900"
             >
-              বাতিল
+              {t("logout.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleLogout}
@@ -365,10 +370,10 @@ export function BottomNav() {
               {loggingOut ? (
                 <span className="flex items-center gap-2">
                   <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  লগআউট হচ্ছে...
+                  {t("logout.loading")}
                 </span>
               ) : (
-                "লগআউট"
+                t("cnav.logout")
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -50,3 +50,18 @@ export function localizeDigits(value: number | string, locale: Locale): string {
 export function currentYear(locale: Locale): string {
   return localizeDigits(new Date().getFullYear(), locale);
 }
+
+/** True when `key` is a real message key (for dynamic keys like `status.${value}`). */
+export function hasMessage(key: string): key is MessageKey {
+  return key in bn;
+}
+
+/** Dynamic lookup with a fallback, e.g. tOr(t, `status.${s}`, s). */
+export function tOr(t: Translator, key: string, fallback: string): string {
+  return hasMessage(key) ? t(key) : fallback;
+}
+
+/** Locale tag for Date / Intl formatting. */
+export function dateLocale(locale: Locale): string {
+  return locale === "bn" ? "bn-BD" : "en-GB";
+}

@@ -42,24 +42,24 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useT } from "@/lib/i18n/client";
+import type { Translator } from "@/lib/i18n/translate";
 
-const navItems = [
-  { label: "ড্যাশবোর্ড", href: "/dashboard", icon: LayoutDashboard },
-  { label: "রিপোর্ট করুন", href: "/report/new", icon: FilePlus },
-  { label: "আমার রিপোর্ট", href: "/report/history", icon: FileText },
-  { label: "AI চ্যাটবট", href: "/chatbot", icon: MessageSquare },
-  {
-    label: "যোগাযোগ",
-    href: "/chat",
-    icon: MessagesSquare,
-  },
-  { label: "বিজ্ঞপ্তি", href: "/notifications", icon: Bell },
-  { label: "হাসপাতাল", href: "/services/hospitals", icon: Hospital },
-  { label: "জরুরি সেবা", href: "/services/emergency", icon: Phone },
-  { label: "অভিযোগ", href: "/services/complaints", icon: FileWarning },
+const buildNavItems = (t: Translator) => [
+  { label: t("cnav.dashboard"), href: "/dashboard", icon: LayoutDashboard },
+  { label: t("cnav.report"), href: "/report/new", icon: FilePlus },
+  { label: t("cnav.myReports"), href: "/report/history", icon: FileText },
+  { label: t("cnav.chatbot"), href: "/chatbot", icon: MessageSquare },
+  { label: t("cnav.contact"), href: "/chat", icon: MessagesSquare },
+  { label: t("cnav.notifications"), href: "/notifications", icon: Bell },
+  { label: t("cnav.hospitals"), href: "/services/hospitals", icon: Hospital },
+  { label: t("cnav.emergency"), href: "/services/emergency", icon: Phone },
+  { label: t("cnav.complaints"), href: "/services/complaints", icon: FileWarning },
 ];
 
 export function Sidebar() {
+  const t = useT();
+  const navItems = buildNavItems(t);
   const pathname = usePathname();
   const router = useRouter();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -99,7 +99,9 @@ export function Sidebar() {
               <p className="font-semibold text-gray-900 text-sm leading-none">
                 CGCP
               </p>
-              <p className="text-xs text-gray-400 mt-0.5">নাগরিক পোর্টাল</p>
+              <p className="text-xs text-gray-400 mt-0.5">
+                {t("nav.portal")}
+              </p>
             </div>
           </Link>
         </div>
@@ -145,14 +147,14 @@ export function Sidebar() {
             )}
           >
             <PendingIcon icon={User} className="w-4 h-4 shrink-0 text-gray-400" />
-            প্রোফাইল
+            {t("cnav.profile")}
           </Link>
           <button
             onClick={() => setShowLogoutConfirm(true)}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-600 hover:bg-red-50 hover:text-red-600 transition-all"
           >
             <LogOut className="w-4 h-4 shrink-0 text-gray-400" />
-            লগআউট
+            {t("cnav.logout")}
           </button>
         </div>
       </aside>
@@ -165,10 +167,10 @@ export function Sidebar() {
             </div>
             <AlertDialogHeader className="items-start text-left space-y-1.5">
               <AlertDialogTitle className="text-lg font-semibold text-gray-900">
-                আপনি কি লগআউট করতে চান?
+                {t("logout.title")}
               </AlertDialogTitle>
               <AlertDialogDescription className="text-sm text-gray-500 leading-relaxed">
-                লগআউট করলে আপনাকে আবার লগইন করতে হবে।
+                {t("logout.desc")}
               </AlertDialogDescription>
             </AlertDialogHeader>
           </div>
@@ -179,7 +181,7 @@ export function Sidebar() {
               disabled={loggingOut}
               className="flex-1 sm:flex-none mt-0 border-gray-200 text-gray-700 font-medium hover:bg-gray-100 hover:text-gray-900"
             >
-              বাতিল
+              {t("logout.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleLogout}
@@ -189,10 +191,10 @@ export function Sidebar() {
               {loggingOut ? (
                 <span className="flex items-center gap-2">
                   <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  লগআউট হচ্ছে...
+                  {t("logout.loading")}
                 </span>
               ) : (
-                "লগআউট"
+                t("cnav.logout")
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

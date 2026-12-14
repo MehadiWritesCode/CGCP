@@ -13,18 +13,22 @@
 // components/citizen/dashboard/QuickActions.tsx
 
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 
-const actions = [
-  { label: "হাসপাতাল খুঁজুন", href: "/services/hospitals", emoji: "🏥" },
-  { label: "জরুরি সেবা", href: "/services/emergency", emoji: "🚨" },
-  { label: "AI চ্যাটবট", href: "/chatbot", emoji: "🤖" },
-  { label: "অভিযোগ করুন", href: "/services/complaints", emoji: "📝" },
-];
+export async function QuickActions() {
+  const t = await getT();
+  const actions = [
+    { label: t("quick.hospital"), href: "/services/hospitals", emoji: "🏥" },
+    { label: t("quick.emergency"), href: "/services/emergency", emoji: "🚨" },
+    { label: t("cnav.chatbot"), href: "/chatbot", emoji: "🤖" },
+    { label: t("dash.fileComplaint"), href: "/services/complaints", emoji: "📝" },
+  ];
 
-export function QuickActions() {
   return (
     <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
-      <h3 className="font-semibold text-gray-800 mb-3 text-sm">দ্রুত সেবা</h3>
+      <h3 className="font-semibold text-gray-800 mb-3 text-sm">
+        {t("dash.quickServices")}
+      </h3>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {actions.map((action) => (
           <Link

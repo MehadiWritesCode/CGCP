@@ -16,6 +16,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { FilePlus, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getT } from "@/lib/i18n/server";
 import { StatsGrid } from "./StatsGrid";
 import { QuickActions } from "./QuickActions";
 import { RecentReports } from "./RecentReports";
@@ -79,12 +80,13 @@ async function RecentSection({
   return <RecentReports reports={await promise} />;
 }
 
-export function DashboardContent({
+export async function DashboardContent({
   profile,
   reportsPromise,
   statsPromise,
 }: DashboardContentProps) {
-  const firstName = profile.full_name?.split(" ")[0] ?? "নাগরিক";
+  const t = await getT();
+  const firstName = profile.full_name?.split(" ")[0] ?? t("dash.citizen");
 
   return (
     <main className="flex-1 w-full max-w-5xl mx-auto px-4 md:px-6 pt-4 md:pt-6 pb-2 md:pb-6 space-y-4 md:space-y-6">
@@ -92,17 +94,17 @@ export function DashboardContent({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">
-            স্বাগতম, {firstName} 👋
+            {t("dash.welcome", { name: firstName })}
           </h2>
           <p className="text-sm text-gray-500 mt-0.5 flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5 shrink-0" />
-            {profile.district ?? "অবস্থান অজানা"}
+            {profile.district ?? t("dash.locationUnknown")}
           </p>
         </div>
         <Link href="/report/new">
           <Button className="bg-green-600 hover:bg-green-700 text-white gap-2 h-10 w-full sm:w-auto">
             <FilePlus className="w-4 h-4" />
-            নতুন রিপোর্ট করুন
+            {t("dash.newReport")}
           </Button>
         </Link>
       </div>

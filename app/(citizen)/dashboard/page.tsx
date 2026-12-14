@@ -19,8 +19,10 @@ import {
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { Topbar } from "@/components/citizen/Topbar";
 import { DashboardContent } from "@/components/citizen/dashboard/DashboardContent";
+import { getT } from "@/lib/i18n/server";
 
 export default async function DashboardPage() {
+  const t = await getT();
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -36,7 +38,7 @@ export default async function DashboardPage() {
   return (
     <div className="flex flex-col min-h-screen pb-14 md:pb-0">
       <Topbar
-        title="ড্যাশবোর্ড"
+        title={t("cnav.dashboard")}
         userName={profile.full_name}
         avatarUrl={user.avatarUrl}
       />
