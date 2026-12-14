@@ -12,6 +12,8 @@
 
 // components/citizen/report-details/ReportTimeline.tsx
 import { Clock, CheckCircle2 } from "lucide-react";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { dateLocale } from "@/lib/i18n/translate";
 import type { ReportDetail } from "@/lib/schemas/citizen/report-details";
 
 interface TimelineStep {
@@ -24,25 +26,27 @@ interface ReportTimelineProps {
   report: ReportDetail;
 }
 
-export function ReportTimeline({ report }: ReportTimelineProps) {
+export async function ReportTimeline({ report }: ReportTimelineProps) {
+  const t = await getT();
+  const locale = await getLocale();
   const steps: TimelineStep[] = [
     {
-      label: "রিপোর্ট জমা হয়েছে",
+      label: t("rd.tlSubmitted"),
       date: report.created_at,
       done: true,
     },
     {
-      label: "AI যাচাই",
+      label: t("rd.tlAi"),
       date: report.ai_checked_at,
       done: report.ai_verified !== null,
     },
     {
-      label: "বিভাগে নিযুক্ত",
+      label: t("rd.tlAssigned"),
       date: report.assigned_at,
       done: !!report.assigned_at,
     },
     {
-      label: "সমাধান হয়েছে",
+      label: t("status.resolved"),
       date: report.resolved_at,
       done: !!report.resolved_at,
     },
@@ -50,7 +54,9 @@ export function ReportTimeline({ report }: ReportTimelineProps) {
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-      <h2 className="font-semibold text-gray-800 text-sm mb-5">অগ্রগতি</h2>
+      <h2 className="font-semibold text-gray-800 text-sm mb-5">
+        {t("rd.tlTitle")}
+      </h2>
 
       <div className="relative">
         {/* Vertical line */}
@@ -85,7 +91,7 @@ export function ReportTimeline({ report }: ReportTimelineProps) {
                 </p>
                 {step.date ? (
                   <p className="text-xs text-gray-400 mt-0.5">
-                    {new Date(step.date).toLocaleDateString("bn-BD", {
+                    {new Date(step.date).toLocaleDateString(dateLocale(locale), {
                       year: "numeric",
                       month: "long",
                       day: "numeric",
@@ -93,7 +99,9 @@ export function ReportTimeline({ report }: ReportTimelineProps) {
                   </p>
                 ) : (
                   !step.done && (
-                    <p className="text-xs text-gray-300 mt-0.5">অপেক্ষমান</p>
+                    <p className="text-xs text-gray-300 mt-0.5">
+                      {t("status.pending")}
+                    </p>
                   )
                 )}
               </div>

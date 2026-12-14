@@ -13,20 +13,26 @@
 // components/citizen/report-details/MediaGallery.tsx
 import Image from "next/image";
 import Link from "next/link";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { localizeDigits } from "@/lib/i18n/translate";
 import type { ReportMedia } from "@/lib/schemas/citizen/report-details";
 
 interface MediaGalleryProps {
   media: ReportMedia[];
 }
 
-export function MediaGallery({ media }: MediaGalleryProps) {
+export async function MediaGallery({ media }: MediaGalleryProps) {
   if (media.length === 0) return null;
+  const t = await getT();
+  const locale = await getLocale();
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
       <h2 className="font-semibold text-gray-800 text-sm mb-3">
-        সংযুক্ত মিডিয়া{" "}
-        <span className="font-normal text-gray-400">({media.length}টি)</span>
+        {t("rd.media")}{" "}
+        <span className="font-normal text-gray-400">
+          {t("rd.count", { n: localizeDigits(media.length, locale) })}
+        </span>
       </h2>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -42,7 +48,7 @@ export function MediaGallery({ media }: MediaGalleryProps) {
               <>
                 <Image
                   src={item.public_url}
-                  alt="রিপোর্টের ছবি"
+                  alt={t("rd.mediaAlt")}
                   fill
                   sizes="(max-width: 640px) 50vw, 33vw"
                   className="object-cover transition-opacity group-hover:opacity-90"
@@ -50,7 +56,7 @@ export function MediaGallery({ media }: MediaGalleryProps) {
                 {/* Hover overlay */}
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
                   <span className="opacity-0 group-hover:opacity-100 text-white text-xs bg-black/50 px-2 py-1 rounded-full transition-opacity">
-                    বড় করুন
+                    {t("rd.enlarge")}
                   </span>
                 </div>
               </>

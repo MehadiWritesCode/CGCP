@@ -12,19 +12,27 @@
 
 import { z } from "zod";
 
-export const reportSchema = z.object({
-  title: z
-    .string()
-    .min(5, "শিরোনাম কমপক্ষে ৫ অক্ষরের হতে হবে")
-    .max(150, "শিরোনাম ১৫০ অক্ষরের বেশি হবে না"),
-  description: z.string().min(20, "বিবরণ কমপক্ষে ২০ অক্ষরের হতে হবে"),
-  division: z.string().min(1, "বিভাগ নির্বাচন করুন"),
-  district: z.string().min(1, "জেলা নির্বাচন করুন"),
-  upazila: z.string().min(1, "উপজেলা নির্বাচন করুন"),
-  union_or_ward: z.string().min(1, "ইউনিয়ন / ওয়ার্ড নির্বাচন করুন"),
-  address: z.string().min(1, "বিস্তারিত ঠিকানা দেওয়া আবশ্যক"),
-  is_anonymous: z.boolean().default(false),
-  is_emergency: z.boolean().default(false),
-});
+import { createT, type Translator } from "@/lib/i18n/translate";
+
+/** Builds the schema with error messages in the given language. */
+export function createReportSchema(t: Translator) {
+  return z.object({
+    title: z
+      .string()
+      .min(5, t("v.rTitleMin"))
+      .max(150, t("v.rTitleMax")),
+    description: z.string().min(20, t("v.rDescMin")),
+    division: z.string().min(1, t("v.rDivision")),
+    district: z.string().min(1, t("v.rDistrict")),
+    upazila: z.string().min(1, t("v.rUpazila")),
+    union_or_ward: z.string().min(1, t("v.rUnion")),
+    address: z.string().min(1, t("v.rAddress")),
+    is_anonymous: z.boolean().default(false),
+    is_emergency: z.boolean().default(false),
+  });
+}
+
+/** Default (Bangla) schema — kept for backwards compatibility. */
+export const reportSchema = createReportSchema(createT("bn"));
 
 export type ReportFormData = z.infer<typeof reportSchema>;

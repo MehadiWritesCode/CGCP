@@ -12,22 +12,26 @@
 
 // components/citizen/report-details/UpdateHistory.tsx
 import { STATUS_CONFIG } from "./constants";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { dateLocale, localizeDigits, tOr } from "@/lib/i18n/translate";
 import type { ReportUpdate } from "@/lib/schemas/citizen/report-details";
 
 interface UpdateHistoryProps {
   updates: ReportUpdate[];
 }
 
-export function UpdateHistory({ updates }: UpdateHistoryProps) {
+export async function UpdateHistory({ updates }: UpdateHistoryProps) {
   const publicUpdates = updates.filter((u) => u.is_public);
   if (publicUpdates.length === 0) return null;
+  const t = await getT();
+  const locale = await getLocale();
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
       <h2 className="font-semibold text-gray-800 text-sm mb-4">
-        আপডেট ইতিহাস{" "}
+        {t("rd.updates")}{" "}
         <span className="font-normal text-gray-400">
-          ({publicUpdates.length}টি)
+          {t("rd.count", { n: localizeDigits(publicUpdates.length, locale) })}
         </span>
       </h2>
 
@@ -50,14 +54,14 @@ export function UpdateHistory({ updates }: UpdateHistoryProps) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-medium text-gray-700">
-                    {update.updated_by?.full_name ?? "কর্তৃপক্ষ"}
+                    {update.updated_by?.full_name ?? t("rd.authority")}
                   </span>
 
                   {statusCfg && (
                     <span
                       className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusCfg.bg} ${statusCfg.color}`}
                     >
-                      {statusCfg.label}
+                      {tOr(t, `status.${update.new_status}`, update.new_status)}
                     </span>
                   )}
                 </div>
@@ -69,7 +73,7 @@ export function UpdateHistory({ updates }: UpdateHistoryProps) {
                 )}
 
                 <p className="text-[11px] text-gray-400 mt-1">
-                  {new Date(update.created_at).toLocaleString("bn-BD", {
+                  {new Date(update.created_at).toLocaleString(dateLocale(locale), {
                     year: "numeric",
                     month: "short",
                     day: "numeric",

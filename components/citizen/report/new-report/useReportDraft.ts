@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
+import { useT } from "@/lib/i18n/client";
 import type { ReportFormData } from "@/lib/schemas/citizen/reportSchema";
 
 /**
@@ -53,6 +54,7 @@ export function useReportDraft(
   methods: UseFormReturn<ReportFormData>,
   userId?: string,
 ) {
+  const t = useT();
   const key = `cgcp:report-draft:v1:${userId ?? "anon"}`;
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const disabledRef = useRef(false); // set after a successful submit
@@ -93,9 +95,9 @@ export function useReportDraft(
       if (typeof v.is_emergency === "boolean")
         methods.setValue("is_emergency", v.is_emergency);
 
-      toast.info("আপনার অসমাপ্ত লেখা ফিরিয়ে আনা হয়েছে", {
+      toast.info(t("rn.draftRestored"), {
         action: {
-          label: "মুছে ফেলুন",
+          label: t("common.undo"),
           onClick: () => {
             methods.reset({ is_anonymous: false, is_emergency: false });
             try {

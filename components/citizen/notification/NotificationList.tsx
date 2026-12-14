@@ -16,20 +16,23 @@
 
 import { BellOff } from "lucide-react";
 import type { NotificationRow } from "@/lib/schemas/citizen/notification";
+import { getLocale, getT } from "@/lib/i18n/server";
 import { NOTIF_CONFIG, FALLBACK_NOTIF_CONFIG, formatNotifDate } from "./config";
 
 interface Props {
   notifications: NotificationRow[];
 }
 
-export function NotificationList({ notifications }: Props) {
+export async function NotificationList({ notifications }: Props) {
+  const t = await getT();
+  const locale = await getLocale();
   if (notifications.length === 0) {
     return (
       <div className="bg-white rounded-xl border border-gray-100 text-center py-16">
         <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-3">
           <BellOff className="w-6 h-6 text-gray-300" />
         </div>
-        <p className="text-sm text-gray-400">কোনো বিজ্ঞপ্তি নেই</p>
+        <p className="text-sm text-gray-400">{t("nt.empty")}</p>
       </div>
     );
   }
@@ -77,7 +80,7 @@ export function NotificationList({ notifications }: Props) {
               )}
 
               <p className="text-xs text-gray-400 mt-1.5">
-                {formatNotifDate(notif.created_at)}
+                {formatNotifDate(notif.created_at, locale)}
               </p>
             </div>
           </div>

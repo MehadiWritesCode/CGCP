@@ -13,6 +13,8 @@
 // components/citizen/notifications/config.ts
 
 import type { NotificationType } from "@/lib/schemas/citizen/notification";
+import { dateLocale } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/config";
 
 export const NOTIF_CONFIG: Record<
   NotificationType,
@@ -30,8 +32,8 @@ export const NOTIF_CONFIG: Record<
 
 export const FALLBACK_NOTIF_CONFIG = { emoji: "🔔", color: "bg-gray-50" };
 
-export function formatNotifDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("bn-BD", {
+export function formatNotifDate(iso: string, locale: Locale = "bn"): string {
+  return new Date(iso).toLocaleDateString(dateLocale(locale), {
     year: "numeric",
     month: "long",
     day: "numeric",

@@ -24,6 +24,8 @@ import {
   CheckCircle2,
   RotateCw,
 } from "lucide-react";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { localizeDigits } from "@/lib/i18n/translate";
 import { Section } from "./ui/Section";
 import { prepareImageForUpload } from "@/lib/media/compressImage";
 
@@ -59,6 +61,8 @@ export function MediaSection({
   onRetry,
   nonRetryable = [],
 }: MediaSectionProps) {
+  const t = useT();
+  const locale = useLocale();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [processing, setProcessing] = useState(false);
 
@@ -69,7 +73,7 @@ export function MediaSection({
     input.value = "";
     if (!selected.length) return;
     if (files.length + selected.length > 5) {
-      toast.error("সর্বোচ্চ ৫টি ফাইল আপলোড করা যাবে");
+      toast.error(t("rn.maxFiles", { n: localizeDigits(5, locale) }));
       return;
     }
 
@@ -78,7 +82,7 @@ export function MediaSection({
       (f) => f.type.startsWith("video/") && f.size > MAX_BYTES,
     );
     if (bigVideo) {
-      toast.error("প্রতিটি ফাইল সর্বোচ্চ ২০ MB হতে হবে");
+      toast.error(t("rn.fileTooBig", { size: localizeDigits(20, locale) }));
       return;
     }
 
@@ -96,7 +100,7 @@ export function MediaSection({
 
       // The cap still applies to what will actually be uploaded.
       if (prepared.some((f) => f.size > MAX_BYTES)) {
-        toast.error("প্রতিটি ফাইল সর্বোচ্চ ২০ MB হতে হবে");
+        toast.error(t("rn.fileTooBig", { size: localizeDigits(20, locale) }));
         return;
       }
 
@@ -121,10 +125,11 @@ export function MediaSection({
 
   return (
     <Section
-      title="ছবি / ভিডিও"
-      badge="(ঐচ্ছিক)"
+      title={t("rn.media")}
+      badge={t("common.optional")}
       action={
-        <span className="text-[12px] text-gray-400">{files.length}/৫</span>
+        <span className="text-[12px] text-gray-400">{localizeDigits(files.length, locale)}/{localizeDigits(5, locale)}
+        </span>
       }
     >
       {files.length > 0 && (
@@ -157,7 +162,7 @@ export function MediaSection({
                 <div
                   className="absolute inset-0 bg-black/45 flex items-center justify-center"
                   role="status"
-                  aria-label="আপলোড হচ্ছে"
+                  aria-label={t("rn.uploadingAria")}
                 >
                   <Loader2 className="w-6 h-6 text-white animate-spin" />
                 </div>
@@ -170,7 +175,7 @@ export function MediaSection({
               {statuses?.[i] === "failed" && (
                 <div className="absolute inset-0 bg-red-600/70 flex flex-col items-center justify-center gap-1 px-1">
                   <span className="text-[11px] font-medium text-white text-center leading-tight">
-                    আপলোড হয়নি
+                    {t("rn.uploadFailed")}
                   </span>
                   {onRetry && !nonRetryable.includes(i) && (
                     <button
@@ -179,7 +184,7 @@ export function MediaSection({
                       className="flex items-center gap-1 bg-white text-red-600 text-[11px] font-semibold rounded-md px-2 py-1"
                     >
                       <RotateCw className="w-3 h-3" />
-                      আবার
+                      {t("rn.retryShort")}
                     </button>
                   )}
                 </div>
@@ -220,7 +225,7 @@ export function MediaSection({
             )}
           </div>
           <p className="text-[13px] font-medium text-gray-600">
-            {processing ? "ছবি প্রস্তুত হচ্ছে..." : "ছবি বা ভিডিও যোগ করুন"}
+            {processing ? t("rn.preparing") : t("rn.addMedia")}
           </p>
         </button>
       )}

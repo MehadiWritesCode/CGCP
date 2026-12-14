@@ -17,6 +17,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getT } from "@/lib/i18n/server";
 
 // Validate that userId is a proper UUID before touching the DB
 const UserIdSchema = z.string().uuid();
@@ -26,7 +27,7 @@ export async function markAllNotificationsRead(userId: string): Promise<void> {
   const parsed = UserIdSchema.safeParse(userId);
   if (!parsed.success) {
     console.error("[citizen-notifications] markAllRead: invalid userId");
-    throw new Error("অনুরোধটি গ্রহণযোগ্য নয়।");
+    throw new Error((await getT())("nt.errBadRequest"));
   }
 
   const supabase = await createClient();
@@ -39,7 +40,7 @@ export async function markAllNotificationsRead(userId: string): Promise<void> {
 
   if (error) {
     console.error("[citizen-notifications] markAllRead error:", error.message);
-    throw new Error("বিজ্ঞপ্তি আপডেট করতে সমস্যা হয়েছে।");
+    throw new Error((await getT())("nt.errUpdate"));
   }
 
   revalidatePath("/notifications");

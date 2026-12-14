@@ -12,17 +12,27 @@
 
 // components/citizen/report/report-history/ReportHistorySummary.tsx
 
+import { getT } from "@/lib/i18n/server";
+import { localizeDigits } from "@/lib/i18n/translate";
+import { getLocale } from "@/lib/i18n/server";
+
 interface Props {
   total: number;
   pending: number;
   resolved: number;
 }
 
-export function ReportHistorySummary({ total, pending, resolved }: Props) {
+export async function ReportHistorySummary({
+  total,
+  pending,
+  resolved,
+}: Props) {
+  const t = await getT();
+  const locale = await getLocale();
   const items = [
-    { label: "মোট", value: total, color: "text-gray-800" },
-    { label: "অপেক্ষমান", value: pending, color: "text-yellow-600" },
-    { label: "সমাধান", value: resolved, color: "text-green-600" },
+    { label: t("rh.sumTotal"), value: total, color: "text-gray-800" },
+    { label: t("status.pending"), value: pending, color: "text-yellow-600" },
+    { label: t("stats.resolved"), value: resolved, color: "text-green-600" },
   ];
 
   return (
@@ -32,7 +42,7 @@ export function ReportHistorySummary({ total, pending, resolved }: Props) {
           key={s.label}
           className="bg-white rounded-xl border border-gray-100 p-4 text-center"
         >
-          <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
+          <p className={`text-2xl font-bold ${s.color}`}>{localizeDigits(s.value, locale)}</p>
           <p className="text-xs text-gray-500 mt-0.5">{s.label}</p>
         </div>
       ))}

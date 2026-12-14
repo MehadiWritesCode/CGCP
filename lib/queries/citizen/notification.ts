@@ -15,6 +15,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 import {
   NotificationRowSchema,
   type NotificationRow,
@@ -37,7 +38,7 @@ export async function fetchUserNotifications(
       "[citizen-notifications] fetchUserNotifications error:",
       error.message,
     );
-    throw new Error("বিজ্ঞপ্তি লোড করতে সমস্যা হয়েছে।");
+    throw new Error((await getT())("nt.errLoad"));
   }
 
   const parsed = NotificationRowSchema.array().safeParse(data ?? []);
@@ -46,7 +47,7 @@ export async function fetchUserNotifications(
       "[citizen-notifications] fetchUserNotifications parse error:",
       parsed.error.flatten(),
     );
-    throw new Error("ডেটা যাচাই করতে সমস্যা হয়েছে।");
+    throw new Error((await getT())("rh.errVerify"));
   }
 
   return parsed.data;

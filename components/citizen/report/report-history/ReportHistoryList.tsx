@@ -20,6 +20,8 @@ import { Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ReportHistoryRow } from "@/lib/schemas/citizen/report-history";
 import { ReportHistoryItem } from "./ReportHistoryItem";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { localizeDigits } from "@/lib/i18n/translate";
 
 interface Props {
   /** First page, rendered on the server. */
@@ -29,6 +31,8 @@ interface Props {
 }
 
 export function ReportHistoryList({ reports, hasMore, total }: Props) {
+  const t = useT();
+  const locale = useLocale();
   // Only the pages loaded *after* the first one live in client state, so a
   // server refresh of `reports` (e.g. after revalidation) is never shadowed.
   const [extra, setExtra] = useState<ReportHistoryRow[]>([]);
@@ -74,20 +78,20 @@ export function ReportHistoryList({ reports, hasMore, total }: Props) {
       <div className="bg-white rounded-xl border border-gray-100">
         <div className="px-4 py-3.5 border-b border-gray-100">
           <h2 className="font-semibold text-gray-800 text-sm">
-            সব রিপোর্ট (০টি)
+            {t("rh.allReports", { total: localizeDigits(0, locale) })}
           </h2>
         </div>
         <div className="text-center py-16">
           <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-3">
             <Search className="w-6 h-6 text-gray-300" />
           </div>
-          <p className="text-sm text-gray-400">এখনো কোনো রিপোর্ট নেই</p>
+          <p className="text-sm text-gray-400">{t("rh.empty")}</p>
           <Link href="/report/new">
             <Button
               variant="outline"
               className="mt-4 text-sm text-green-600 border-green-200"
             >
-              প্রথম রিপোর্ট করুন
+              {t("rh.first")}
             </Button>
           </Link>
         </div>
@@ -99,7 +103,7 @@ export function ReportHistoryList({ reports, hasMore, total }: Props) {
     <div className="bg-white rounded-xl border border-gray-100">
       <div className="px-4 py-3.5 border-b border-gray-100 flex items-center justify-between">
         <h2 className="font-semibold text-gray-800 text-sm">
-          সব রিপোর্ট ({total}টি)
+          {t("rh.allReports", { total: localizeDigits(total, locale) })}
         </h2>
       </div>
 
@@ -113,7 +117,7 @@ export function ReportHistoryList({ reports, hasMore, total }: Props) {
         <div className="p-3 border-t border-gray-50 text-center">
           {error && (
             <p className="text-xs text-red-500 mb-2">
-              আরও রিপোর্ট লোড করা যায়নি। আবার চেষ্টা করুন।
+              {t("rh.loadError")}
             </p>
           )}
           <Button
@@ -125,10 +129,10 @@ export function ReportHistoryList({ reports, hasMore, total }: Props) {
             {loading ? (
               <span className="flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                লোড হচ্ছে...
+                {t("common.loading")}
               </span>
             ) : (
-              "আরও দেখুন"
+              t("rh.loadMore")
             )}
           </Button>
         </div>

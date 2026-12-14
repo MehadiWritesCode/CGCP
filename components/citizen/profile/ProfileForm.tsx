@@ -12,7 +12,8 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useActionState } from "react";
+import { useActionState, useMemo } from "react";
+import { useT } from "@/lib/i18n/client";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
@@ -30,19 +31,21 @@ import {
 import { ProfileData } from "@/lib/queries/citizen/profile";
 import {
   UpdateProfileFormData,
-  updateProfileSchema,
+  createUpdateProfileSchema,
 } from "../../../lib/schemas/citizen/profileSchema";
 
 const initialState: UpdateProfileState = { success: false, message: "" };
 
 export function ProfileForm({ profile }: { profile: ProfileData }) {
+  const t = useT();
+  const schema = useMemo(() => createUpdateProfileSchema(t), [t]);
   const [state, formAction, isPending] = useActionState(
     updateProfileAction,
     initialState,
   );
 
   const methods = useForm<UpdateProfileFormData>({
-    resolver: zodResolver(updateProfileSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       full_name: profile.full_name ?? "",
       phone: profile.phone ?? "",
@@ -80,8 +83,8 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
     <FormProvider {...methods}>
       <form action={formAction} className="space-y-4 md:space-y-5">
         {/* Personal Information Section */}
-        <Section title="ব্যক্তিগত তথ্য">
-          <Field label="পূর্ণ নাম" error={errors.full_name?.message}>
+        <Section title={t("pf.personal")}>
+          <Field label={t("pf.fullName")} error={errors.full_name?.message}>
             <Input
               className={`h-11 rounded-xl border transition-all focus-visible:ring-green-500
                 ${errors.full_name ? "border-red-300 bg-red-50" : "border-gray-200"}
@@ -90,7 +93,7 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
             />
           </Field>
 
-          <Field label="ইমেইল">
+          <Field label={t("auth.email")}>
             <Input
               value={profile.email}
               disabled
@@ -98,7 +101,7 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
             />
           </Field>
 
-          <Field label="মোবাইল নম্বর" error={errors.phone?.message}>
+          <Field label={t("auth.phone")} error={errors.phone?.message}>
             <Input
               placeholder="01XXXXXXXXX"
               className={`h-11 rounded-xl border transition-all focus-visible:ring-green-500
@@ -110,23 +113,26 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
 
           {/* Date & Gender - Responsive Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="জন্ম তারিখ">
+            <Field label={t("pf.dob")}>
               <Input
                 type="date"
                 className="h-11 rounded-xl border border-gray-200 focus-visible:ring-green-500"
                 {...register("date_of_birth")}
               />
             </Field>
-            <Field label="লিঙ্গ">
-              <FormSelect placeholder="নির্বাচন করুন" {...register("gender")}>
-                <option value="male">পুরুষ</option>
-                <option value="female">মহিলা</option>
-                <option value="other">অন্যান্য</option>
+            <Field label={t("pf.gender")}>
+              <FormSelect
+                placeholder={t("common.select")}
+                {...register("gender")}
+              >
+                <option value="male">{t("pf.male")}</option>
+                <option value="female">{t("pf.female")}</option>
+                <option value="other">{t("pf.other")}</option>
               </FormSelect>
             </Field>
           </div>
 
-          <Field label="NID নম্বর" hint="NID পরিবর্তন করা যাবে না">
+          <Field label={t("pf.nid")} hint={t("pf.nidLocked")}>
             <Input
               value={profile.national_id ?? ""}
               disabled
@@ -136,7 +142,7 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
         </Section>
 
         {/* Address Section */}
-        <Section title="ঠিকানা">
+        <Section title={t("pf.address")}>
           <AddressFields
             initialDivision={profile.division}
             initialDistrict={profile.district}
@@ -153,7 +159,7 @@ export function ProfileForm({ profile }: { profile: ProfileData }) {
           {isPending ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
-            "প্রোফাইল আপডেট করুন"
+            t("pf.update")
           )}
         </Button>
       </form>

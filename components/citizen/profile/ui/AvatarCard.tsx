@@ -14,8 +14,12 @@
 
 import { Camera } from "lucide-react";
 import { ProfileData } from "@/lib/queries/citizen/profile";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { localizeDigits } from "@/lib/i18n/translate";
 
 export function AvatarCard({ profile }: { profile: ProfileData }) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <div className="bg-white md:rounded-2xl md:border md:border-gray-100 md:shadow-sm -mx-4 md:mx-0 px-4 py-4 flex items-center gap-4">
       <div className="relative">
@@ -46,20 +50,22 @@ export function AvatarCard({ profile }: { profile: ProfileData }) {
         <div className="flex items-center gap-2 mt-1">
           {profile.is_verified && (
             <span className="text-[11px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full">
-              ✓ যাচাইকৃত
+              {t("pf.verified")}
             </span>
           )}
           <span className="text-[11px] bg-green-50 text-green-600 px-2 py-0.5 rounded-full">
-            নাগরিক
+            {t("dash.citizen")}
           </span>
         </div>
       </div>
 
       <div className="ml-auto text-right">
         <p className="text-xl font-bold text-gray-900">
-          {profile.total_reports ?? 0}
+          {localizeDigits(profile.total_reports ?? 0, locale)}
         </p>
-        <p className="text-[11px] text-gray-400">মোট রিপোর্ট</p>
+        <p className="text-[11px] text-gray-400">
+          {t("pf.totalReports")}
+        </p>
       </div>
     </div>
   );

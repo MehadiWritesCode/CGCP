@@ -16,7 +16,8 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { reportSchema } from "@/lib/schemas/citizen/reportSchema";
+import { createReportSchema } from "@/lib/schemas/citizen/reportSchema";
+import { getT } from "@/lib/i18n/server";
 import type { TablesInsert } from "@/types/database.types";
 import { v4 as uuidv4 } from "uuid";
 import { z } from "zod";
@@ -26,6 +27,7 @@ import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 const TAG = "[createReport]";
 
 export async function createReportAction(formData: FormData) {
+  const t = await getT();
   const t0 = Date.now();
   const lap = () => `+${Date.now() - t0}ms`;
   console.log(`${TAG} ▶ started`);
@@ -52,7 +54,7 @@ export async function createReportAction(formData: FormData) {
     is_emergency: formData.get("is_emergency") === "true",
   };
 
-  const parsed = reportSchema.safeParse(raw);
+  const parsed = createReportSchema(t).safeParse(raw);
   if (!parsed.success) {
     console.warn(
       `${TAG} validation failed:`,
@@ -60,7 +62,7 @@ export async function createReportAction(formData: FormData) {
     );
     return {
       success: false as const,
-      message: "ফর্ম পূরণ সম্পন্ন করুন",
+      message: t("rn.fillForm"),
       errors: parsed.error.flatten().fieldErrors,
     };
   }
@@ -97,7 +99,7 @@ export async function createReportAction(formData: FormData) {
     console.error(`${TAG} report insert FAILED:`, error?.message, error);
     return {
       success: false as const,
-      message: error?.message ?? "রিপোর্ট জমা দিতে ব্যর্থ হয়েছে",
+      message: error?.message ?? t("server.reportFailed"),
     };
   }
   console.log(`${TAG} report inserted: ${report.id} (${lap()})`);
@@ -134,7 +136,7 @@ export async function createReportAction(formData: FormData) {
     console.log(`${TAG} done, no media (${lap()})`);
     return {
       success: true as const,
-      message: "রিপোর্ট জমা হয়েছে",
+      message: t("server.reportSubmitted"),
       reportId: report.id,
       uploads: [] as { index: number; path: string; token: string }[],
     };
@@ -159,7 +161,7 @@ export async function createReportAction(formData: FormData) {
   console.log(`${TAG} signed ${uploads.length}/${fileMetas.length} (${lap()})`);
   return {
     success: true as const,
-    message: "রিপোর্ট জমা হয়েছে",
+    message: t("server.reportSubmitted"),
     reportId: report.id,
     uploads,
   };
@@ -186,7 +188,12 @@ export async function finalizeReportAction(input: {
     .eq("citizen_id", user.id)
     .single();
 
-  if (!report) return { success: false as const, message: "রিপোর্ট পাওয়া যায়নি" };
+  if (!report) {
+    return {
+      success: false as const,
+      message: (await getT())("server.reportNotFound"),
+    };
+  }
 
   const prefix = `${user.id}/${report.id}/`;
   const rows = input.files

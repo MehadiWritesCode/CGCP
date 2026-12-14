@@ -12,7 +12,8 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useActionState } from "react";
+import { useActionState, useMemo } from "react";
+import { useT } from "@/lib/i18n/client";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
@@ -22,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Section, Field, FormSelect } from "@/components/ui/shared/ProfileForm";
 import { AddressFields } from "@/components/citizen/profile/ui/AddressFields";
 import {
-  completeProfileSchema,
+  createCompleteProfileSchema,
   type CompleteProfileFormData,
 } from "../../../lib/schemas/citizen/profileSchema";
 import {
@@ -33,13 +34,15 @@ import {
 const initialState: CompleteProfileState = { success: false, message: "" };
 
 export function ProfileCompleteForm() {
+  const t = useT();
+  const schema = useMemo(() => createCompleteProfileSchema(t), [t]);
   const [state, formAction, isPending] = useActionState(
     completeProfileAction,
     initialState,
   );
 
   const methods = useForm<CompleteProfileFormData>({
-    resolver: zodResolver(completeProfileSchema),
+    resolver: zodResolver(schema),
   });
 
   const {
@@ -63,14 +66,14 @@ export function ProfileCompleteForm() {
   return (
     <FormProvider {...methods}>
       <form action={formAction} className="space-y-3">
-        <Section title="ব্যক্তিগত তথ্য">
+        <Section title={t("pf.personal")}>
           <Field
-            label="জাতীয় পরিচয়পত্র নম্বর (NID)"
+            label={t("pf.nidFull")}
             required
             error={errors.national_id?.message}
           >
             <Input
-              placeholder="১০, ১৩ বা ১৭ সংখ্যার NID"
+              placeholder={t("pf.nidPh")}
               className={`h-11 rounded-xl border transition-all focus-visible:ring-green-500
                 ${errors.national_id ? "border-red-300 bg-red-50" : "border-gray-200"}
               `}
@@ -80,7 +83,7 @@ export function ProfileCompleteForm() {
 
           <div className="grid grid-cols-2 gap-3">
             <Field
-              label="জন্ম তারিখ"
+              label={t("pf.dob")}
               required
               error={errors.date_of_birth?.message}
             >
@@ -93,21 +96,21 @@ export function ProfileCompleteForm() {
               />
             </Field>
 
-            <Field label="লিঙ্গ" required error={errors.gender?.message}>
+            <Field label={t("pf.gender")} required error={errors.gender?.message}>
               <FormSelect
-                placeholder="নির্বাচন করুন"
+                placeholder={t("common.select")}
                 error={!!errors.gender}
                 {...register("gender")}
               >
-                <option value="male">পুরুষ</option>
-                <option value="female">মহিলা</option>
-                <option value="other">অন্যান্য</option>
+                <option value="male">{t("pf.male")}</option>
+                <option value="female">{t("pf.female")}</option>
+                <option value="other">{t("pf.other")}</option>
               </FormSelect>
             </Field>
           </div>
         </Section>
 
-        <Section title="স্থায়ী ঠিকানা">
+        <Section title={t("pf.permanentAddress")}>
           <AddressFields required />
         </Section>
 
@@ -119,7 +122,7 @@ export function ProfileCompleteForm() {
           {isPending ? (
             <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
           ) : (
-            "সংরক্ষণ করুন ও এগিয়ে যান →"
+            t("pf.saveContinue")
           )}
         </Button>
       </form>

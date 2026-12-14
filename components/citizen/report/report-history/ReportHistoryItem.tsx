@@ -12,19 +12,24 @@
 
 // components/citizen/report/report-history/ReportHistoryItem.tsx
 
+"use client";
+
 import Link from "next/link";
 import { ChevronRight, AlertTriangle, EyeOff } from "lucide-react";
 import type { ReportHistoryRow } from "@/lib/schemas/citizen/report-history";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { dateLocale, tOr } from "@/lib/i18n/translate";
 import {
   STATUS_CONFIG,
   FALLBACK_STATUS_CONFIG,
-  SUB_CATEGORY_LABEL,
   SUB_CATEGORY_EMOJI,
   FALLBACK_EMOJI,
 } from "./config";
 
 /** Presentational row — safe to render from both server and client components. */
 export function ReportHistoryItem({ report }: { report: ReportHistoryRow }) {
+  const t = useT();
+  const locale = useLocale();
   const status =
     STATUS_CONFIG[report.status as keyof typeof STATUS_CONFIG] ??
     FALLBACK_STATUS_CONFIG;
@@ -35,8 +40,9 @@ export function ReportHistoryItem({ report }: { report: ReportHistoryRow }) {
     ? (SUB_CATEGORY_EMOJI[subCat] ?? FALLBACK_EMOJI)
     : FALLBACK_EMOJI;
   const catLabel = subCat
-    ? (SUB_CATEGORY_LABEL[subCat] ?? subCat)
-    : "অন্যান্য";
+    ? tOr(t, `category.${subCat}`, subCat)
+    : t("category.other");
+  const statusLabel = tOr(t, `status.${report.status}`, t("common.unknown"));
 
   return (
     <Link
@@ -75,7 +81,7 @@ export function ReportHistoryItem({ report }: { report: ReportHistoryRow }) {
           )}
           <span className="text-gray-200">•</span>
           <span className="text-xs text-gray-400">
-            {new Date(report.created_at).toLocaleDateString("bn-BD")}
+            {new Date(report.created_at).toLocaleDateString(dateLocale(locale))}
           </span>
         </div>
       </div>
@@ -85,7 +91,7 @@ export function ReportHistoryItem({ report }: { report: ReportHistoryRow }) {
         <span
           className={`text-xs px-2 py-1 rounded-full font-medium ${status.bg} ${status.color}`}
         >
-          {status.label}
+          {statusLabel}
         </span>
         <ChevronRight className="w-4 h-4 text-gray-300" />
       </div>

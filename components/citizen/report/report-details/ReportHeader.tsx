@@ -18,19 +18,22 @@ import {
   AlertTriangle,
   EyeOff,
 } from "lucide-react";
-import { STATUS_CONFIG, CATEGORY_LABEL } from "./constants";
+import { STATUS_CONFIG } from "./constants";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { dateLocale, tOr } from "@/lib/i18n/translate";
 import type { ReportDetail } from "@/lib/schemas/citizen/report-details";
 
 interface ReportHeaderProps {
   report: ReportDetail;
 }
 
-export function ReportHeader({ report }: ReportHeaderProps) {
+export async function ReportHeader({ report }: ReportHeaderProps) {
+  const t = await getT();
+  const locale = await getLocale();
   const status = STATUS_CONFIG[report.status];
   const categoryLabel = report.sub_category
-    ? (CATEGORY_LABEL[report.sub_category as keyof typeof CATEGORY_LABEL] ??
-      report.sub_category)
-    : "অন্যান্য";
+    ? tOr(t, `category.${report.sub_category}`, report.sub_category)
+    : t("category.other");
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-3">
@@ -40,20 +43,20 @@ export function ReportHeader({ report }: ReportHeaderProps) {
           className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium ${status.bg} ${status.color}`}
         >
           <span className={`w-1.5 h-1.5 rounded-full ${status.dotColor}`} />
-          {status.label}
+          {tOr(t, `status.${report.status}`, t("common.unknown"))}
         </span>
 
         {report.is_emergency && (
           <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-red-100 text-red-700 flex items-center gap-1">
             <AlertTriangle className="w-3 h-3" />
-            জরুরি
+            {t("rd.emergency")}
           </span>
         )}
 
         {report.is_anonymous && (
           <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-purple-100 text-purple-700 flex items-center gap-1">
             <EyeOff className="w-3 h-3" />
-            গোপন
+            {t("rd.anonymous")}
           </span>
         )}
       </div>
@@ -67,7 +70,7 @@ export function ReportHeader({ report }: ReportHeaderProps) {
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-gray-500">
         <span className="flex items-center gap-1">
           <Calendar className="w-3.5 h-3.5 shrink-0" />
-          {new Date(report.created_at).toLocaleDateString("bn-BD", {
+          {new Date(report.created_at).toLocaleDateString(dateLocale(locale), {
             year: "numeric",
             month: "long",
             day: "numeric",
@@ -84,7 +87,9 @@ export function ReportHeader({ report }: ReportHeaderProps) {
 
         <span className="flex items-center gap-1">
           <ThumbsUp className="w-3.5 h-3.5 shrink-0" />
-          {report.upvote_count.toLocaleString("bn-BD")} সমর্থন
+          {t("rd.supports", {
+            n: report.upvote_count.toLocaleString(dateLocale(locale)),
+          })}
         </span>
       </div>
 

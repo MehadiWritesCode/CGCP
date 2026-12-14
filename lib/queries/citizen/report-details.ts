@@ -17,6 +17,7 @@ import {
   type ReportDetail,
 } from "@/lib/schemas/citizen/report-details";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { getT } from "@/lib/i18n/server";
 
 export type ReportDetailResult =
   | { data: ReportDetail; hasUpvoted: boolean; error: null }
@@ -140,6 +141,7 @@ export async function getReportDetail(
     ? (rawMatched[0] ?? null)
     : rawMatched;
 
+  const unknownPerson = (await getT())("rd.unknownPerson");
   const matched_report = matchedReportRaw
     ? {
         id: matchedReportRaw.id,
@@ -147,10 +149,10 @@ export async function getReportDetail(
         status: matchedReportRaw.status,
         is_anonymous: matchedReportRaw.is_anonymous,
         reporter_name: matchedReportRaw.is_anonymous
-          ? "অজ্ঞাত"
+          ? unknownPerson
           : (Array.isArray(matchedReportRaw.citizen)
               ? matchedReportRaw.citizen[0]?.full_name
-              : matchedReportRaw.citizen?.full_name) || "অজ্ঞাত",
+              : matchedReportRaw.citizen?.full_name) || unknownPerson,
       }
     : null;
 

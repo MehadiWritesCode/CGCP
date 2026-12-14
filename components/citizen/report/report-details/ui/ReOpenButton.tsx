@@ -26,12 +26,14 @@ import {
 } from "@/components/ui/dialog";
 import { reopenReportAction } from "@/app/(citizen)/report/[id]/actions";
 import { toast } from "sonner";
+import { useT } from "@/lib/i18n/client";
 
 interface ReopenButtonProps {
   reportId: string;
 }
 
 export function ReopenButton({ reportId }: ReopenButtonProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -39,7 +41,7 @@ export function ReopenButton({ reportId }: ReopenButtonProps) {
     startTransition(async () => {
       const result = await reopenReportAction(reportId);
       if (result.success) {
-        toast.success("রিপোর্টটি পুনরায় খোলা হয়েছে।");
+        toast.success(t("rd.reopenedToast"));
         setOpen(false);
       } else {
         toast.error(result.error);
@@ -56,16 +58,15 @@ export function ReopenButton({ reportId }: ReopenButtonProps) {
         className="border-yellow-300 text-yellow-700 hover:bg-yellow-100 gap-1.5"
       >
         <RotateCcw className="w-3.5 h-3.5" />
-        পুনরায় খুলুন
+        {t("rd.reopenBtn")}
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-sm mx-4">
           <DialogHeader>
-            <DialogTitle>রিপোর্ট পুনরায় খুলবেন?</DialogTitle>
+            <DialogTitle>{t("rd.reopenTitle")}</DialogTitle>
             <DialogDescription className="text-gray-500 text-sm leading-relaxed">
-              এই রিপোর্টটি আবার সক্রিয় হবে এবং কর্তৃপক্ষ পুনরায় পর্যালোচনা
-              করবে। নিশ্চিত হলে এগিয়ে যান।
+              {t("rd.reopenDesc")}
             </DialogDescription>
           </DialogHeader>
 
@@ -76,7 +77,7 @@ export function ReopenButton({ reportId }: ReopenButtonProps) {
               onClick={() => setOpen(false)}
               disabled={isPending}
             >
-              বাতিল
+              {t("common.cancel")}
             </Button>
             <Button
               size="sm"
@@ -84,7 +85,7 @@ export function ReopenButton({ reportId }: ReopenButtonProps) {
               disabled={isPending}
               className="bg-yellow-500 hover:bg-yellow-600 text-white"
             >
-              {isPending ? "অপেক্ষা করুন..." : "হ্যাঁ, খুলুন"}
+              {isPending ? t("rd.pleaseWait") : t("rd.reopenYes")}
             </Button>
           </DialogFooter>
         </DialogContent>

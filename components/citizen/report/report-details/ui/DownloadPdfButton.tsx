@@ -17,12 +17,14 @@ import { useState } from "react";
 import { FileDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 
 interface DownloadPdfButtonProps {
   reportId: string;
 }
 
 export function DownloadPdfButton({ reportId }: DownloadPdfButtonProps) {
+  const t = useT();
   const [loading, setLoading] = useState(false);
 
   async function handleDownload() {
@@ -36,7 +38,7 @@ export function DownloadPdfButton({ reportId }: DownloadPdfButtonProps) {
       });
 
       if (!res.ok) {
-        let errorMessage = "পিডিএফ তৈরি করতে ব্যর্থ হয়েছে।";
+        let errorMessage = t("rd.pdfFailed");
 
         try {
           const body = await res.json();
@@ -53,7 +55,7 @@ export function DownloadPdfButton({ reportId }: DownloadPdfButtonProps) {
 
       // Validate that we got a PDF
       if (!blob.type.includes("pdf")) {
-        toast.error("অবৈধ পিডিএফ ফাইল পাওয়া গেছে।");
+        toast.error(t("rd.pdfInvalid"));
         return;
       }
 
@@ -67,10 +69,10 @@ export function DownloadPdfButton({ reportId }: DownloadPdfButtonProps) {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      toast.success("পিডিএফ সফলভাবে ডাউনলোড হয়েছে।");
+      toast.success(t("rd.pdfOk"));
     } catch (err) {
       console.error("[DownloadPdfButton]", err);
-      toast.error("পিডিএফ ডাউনলোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+      toast.error(t("rd.pdfError"));
     } finally {
       setLoading(false);
     }
@@ -83,14 +85,14 @@ export function DownloadPdfButton({ reportId }: DownloadPdfButtonProps) {
       onClick={handleDownload}
       disabled={loading}
       className="gap-1.5 text-gray-600"
-      title="রিপোর্টটি পিডিএফ হিসাবে ডাউনলোড করুন"
+      title={t("rd.pdfTitle")}
     >
       {loading ? (
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
       ) : (
         <FileDown className="w-3.5 h-3.5" />
       )}
-      {loading ? "তৈরি হচ্ছে..." : "পিডিএফ ডাউনলোড"}
+      {loading ? t("rd.pdfMaking") : t("rd.pdfBtn")}
     </Button>
   );
 }

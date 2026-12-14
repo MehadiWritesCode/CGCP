@@ -16,6 +16,7 @@ import Image from "next/image";
 import { ProfileCompleteForm } from "@/components/citizen/profile/ProfileCompleteForm";
 import { getMyProfile } from "@/lib/queries/citizen/profile";
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 
 async function handleLogout() {
   "use server";
@@ -25,6 +26,7 @@ async function handleLogout() {
 }
 
 export default async function ProfileCompletePage() {
+  const t = await getT();
   const profile = await getMyProfile();
 
   if (!profile) redirect("/login");
@@ -58,7 +60,7 @@ export default async function ProfileCompletePage() {
               className="flex items-center gap-1.5 text-xs md:text-sm text-gray-500 hover:text-red-500 transition-colors"
             >
               <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">লগআউট</span>
+              <span className="hidden sm:inline">{t("cnav.logout")}</span>
             </button>
           </form>
         </div>
@@ -78,10 +80,10 @@ export default async function ProfileCompletePage() {
           {/* Header Section */}
           <div className="mb-6 md:mb-8 text-center">
             <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">
-              প্রোফাইল সম্পন্ন করুন
+              {t("pf.completeTitle")}
             </h1>
             <p className="text-sm md:text-base text-gray-600">
-              সেবা পেতে নিচের তথ্যগুলো পূরণ করুন
+              {t("pf.completeSub")}
             </p>
           </div>
 
@@ -93,7 +95,7 @@ export default async function ProfileCompletePage() {
           {/* Info Text - Trust/Security Message */}
           <div className="mt-6 md:mt-8 text-center">
             <p className="text-xs md:text-sm text-gray-500">
-              আপনার তথ্য সম্পূর্ণ নিরাপদ এবং গোপনীয় রাখা হবে
+              {t("pf.privacy")}
             </p>
           </div>
         </div>

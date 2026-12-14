@@ -12,6 +12,8 @@
 
 import { FilePlus } from "lucide-react";
 import type { Complaint, Department } from "./types";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { dateLocale, localizeDigits, tOr } from "@/lib/i18n/translate";
 import { statusConfig } from "./types";
 
 interface ComplaintsListProps {
@@ -25,13 +27,16 @@ export function ComplaintsList({
   departments,
   onNewComplaint,
 }: ComplaintsListProps) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <div className="bg-white md:rounded-2xl md:border md:border-gray-100 md:shadow-sm -mx-4 md:mx-0 overflow-hidden">
       <div className="px-4 pt-4 pb-3 border-b border-gray-50 flex items-center justify-between">
         <span className="text-[13px] font-semibold text-gray-800">
-          আমার অভিযোগসমূহ
+          {t("cs.mine")}
         </span>
-        <span className="text-[12px] text-gray-400">{complaints.length}টি</span>
+        <span className="text-[12px] text-gray-400">{t("cs.count", { n: localizeDigits(complaints.length, locale) })}
+        </span>
       </div>
 
       {complaints.length === 0 ? (
@@ -39,13 +44,13 @@ export function ComplaintsList({
           <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-3">
             <FilePlus className="w-5 h-5 text-gray-400" />
           </div>
-          <p className="text-[13px] text-gray-500 mb-4">এখনো কোনো অভিযোগ নেই</p>
+          <p className="text-[13px] text-gray-500 mb-4">{t("cs.empty")}</p>
           <button
             type="button"
             onClick={onNewComplaint}
             className="text-[13px] text-green-600 font-semibold border border-green-200 rounded-xl px-4 py-2 hover:bg-green-50 transition-colors"
           >
-            প্রথম অভিযোগ করুন
+            {t("cs.first")}
           </button>
         </div>
       ) : (
@@ -68,7 +73,7 @@ export function ComplaintsList({
                   <span
                     className={`text-[11px] px-2.5 py-1 rounded-full font-semibold shrink-0 ${status.bg} ${status.color}`}
                   >
-                    {status.label}
+                    {tOr(t, `cs.status.${complaint.status}`, complaint.status)}
                   </span>
                 </div>
 
@@ -84,7 +89,7 @@ export function ComplaintsList({
                   )}
                   <span className="text-[11px] text-gray-400">
                     {new Date(complaint.created_at).toLocaleDateString(
-                      "bn-BD",
+                      dateLocale(locale),
                       {
                         year: "numeric",
                         month: "long",

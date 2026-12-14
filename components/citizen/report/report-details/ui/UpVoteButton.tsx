@@ -18,6 +18,8 @@ import { ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toggleUpvoteAction } from "@/app/(citizen)/report/[id]/actions";
 import { toast } from "sonner";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { dateLocale } from "@/lib/i18n/translate";
 
 interface UpvoteButtonProps {
   reportId: string;
@@ -30,6 +32,8 @@ export function UpvoteButton({
   initialCount,
   initialUpvoted,
 }: UpvoteButtonProps) {
+  const t = useT();
+  const locale = useLocale();
   const [upvoted, setUpvoted] = useState(initialUpvoted);
   const [count, setCount] = useState(initialCount);
   const [isPending, startTransition] = useTransition();
@@ -71,7 +75,7 @@ export function UpvoteButton({
           upvoted ? "scale-110" : ""
         }`}
       />
-      {count.toLocaleString("bn-BD")} সমর্থন
+      {t("rd.supports", { n: count.toLocaleString(dateLocale(locale)) })}
     </Button>
   );
 }

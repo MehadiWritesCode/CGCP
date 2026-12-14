@@ -16,45 +16,52 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { getT } from "@/lib/i18n/server";
+import type { Translator } from "@/lib/i18n/translate";
 
-const updateProfileSchema = z.object({
-  full_name: z.string().min(2, "নাম কমপক্ষে ২ অক্ষরের হতে হবে"),
-  phone: z
-    .string()
-    .regex(/^(\+880|880|0)?1[3-9]\d{8}$/, "সঠিক বাংলাদেশি নম্বর দিন")
-    .optional()
-    .or(z.literal("")),
-  date_of_birth: z.string().optional(),
-  gender: z.enum(["male", "female", "other"]).optional().or(z.literal("")),
-  division: z.string().optional(),
-  district: z.string().optional(),
-  upazila: z.string().optional(),
-  union_or_ward: z.string().optional(),
-  village_or_area: z.string().optional(),
-  road_or_house: z.string().optional(),
-  postal_code: z
-    .string()
-    .regex(/^\d{4}$/, "পোস্টাল কোড ৪ সংখ্যার হতে হবে")
-    .optional()
-    .or(z.literal("")),
-});
+function makeUpdateProfileSchema(t: Translator) {
+  return z.object({
+    full_name: z.string().min(2, t("v.pName")),
+    phone: z
+      .string()
+      .regex(/^(\+880|880|0)?1[3-9]\d{8}$/, t("v.pPhone"))
+      .optional()
+      .or(z.literal("")),
+    date_of_birth: z.string().optional(),
+    gender: z.enum(["male", "female", "other"]).optional().or(z.literal("")),
+    division: z.string().optional(),
+    district: z.string().optional(),
+    upazila: z.string().optional(),
+    union_or_ward: z.string().optional(),
+    village_or_area: z.string().optional(),
+    road_or_house: z.string().optional(),
+    postal_code: z
+      .string()
+      .regex(/^\d{4}$/, t("v.pPostal"))
+      .optional()
+      .or(z.literal("")),
+  });
+}
 
 export type UpdateProfileState = {
   success: boolean;
   message: string;
-  errors?: Partial<Record<keyof z.infer<typeof updateProfileSchema>, string>>;
+  errors?: Partial<
+    Record<keyof z.infer<ReturnType<typeof makeUpdateProfileSchema>>, string>
+  >;
 };
 
 export async function updateProfileAction(
   _prev: UpdateProfileState,
   formData: FormData,
 ): Promise<UpdateProfileState> {
+  const t = await getT();
   // 1. Auth — always verify server-side
   const supabase = await createClient();
   const user = await getCurrentUser();
 
   if (!user) {
-    return { success: false, message: "অননুমোদিত অ্যাক্সেস" };
+    return { success: false, message: t("server.unauthorized") };
   }
 
   // 2. Parse & validate
@@ -72,7 +79,7 @@ export async function updateProfileAction(
     postal_code: formData.get("postal_code"),
   };
 
-  const parsed = updateProfileSchema.safeParse(raw);
+  const parsed = makeUpdateProfileSchema(t).safeParse(raw);
 
   if (!parsed.success) {
     const errors: UpdateProfileState["errors"] = {};
@@ -81,7 +88,7 @@ export async function updateProfileAction(
     )) {
       errors[key as keyof typeof errors] = issues?.[0];
     }
-    return { success: false, message: "ফর্ম যাচাই ব্যর্থ হয়েছে", errors };
+    return { success: false, message: t("server.formInvalid"), errors };
   }
 
   const data = parsed.data;
@@ -111,5 +118,5 @@ export async function updateProfileAction(
   revalidatePath("/profile");
   // name/avatar appear in the Topbar on many pages → clear cached copies of all of them
   revalidatePath("/", "layout");
-  return { success: true, message: "প্রোফাইল আপডেট হয়েছে!" };
+  return { success: true, message: t("pf.updated") };
 }

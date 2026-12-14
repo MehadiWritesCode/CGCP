@@ -15,8 +15,10 @@ import { createClient } from "@/lib/supabase/server";
 import { CitizenTopbar } from "@/components/citizen/CitizenTopbar";
 import { ComplaintsClient } from "@/components/citizen/services/ComplaintsClient";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { getT } from "@/lib/i18n/server";
 
 export default async function ComplaintsPage() {
+  const t = await getT();
   const supabase = await createClient();
   const user = await getCurrentUser();
 
@@ -46,7 +48,7 @@ export default async function ComplaintsPage() {
       className="flex flex-col min-h-screen bg-gray-50"
       style={{ paddingBottom: "calc(56px + 1.25rem)" }}
     >
-      <CitizenTopbar title="অভিযোগ" />
+      <CitizenTopbar title={t("cnav.complaints")} />
 
       <main className="flex-1 py-4 max-w-4xl w-full mx-auto space-y-3 px-4 md:px-6">
         <ComplaintsClient

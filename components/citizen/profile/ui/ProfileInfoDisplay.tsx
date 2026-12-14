@@ -13,6 +13,7 @@
  */
 
 import { ProfileData } from "@/lib/queries/citizen/profile";
+import { useT } from "@/lib/i18n/client";
 
 interface InfoItemProps {
   label: string;
@@ -49,11 +50,12 @@ function InfoSection({ title, children }: SectionProps) {
 }
 
 export function ProfileInfoDisplay({ profile }: { profile: ProfileData }) {
+  const t = useT();
   const genderLabel =
     {
-      male: "পুরুষ",
-      female: "মহিলা",
-      other: "অন্যান্য",
+      male: t("pf.male"),
+      female: t("pf.female"),
+      other: t("pf.other"),
     }[profile.gender as string] || profile.gender;
 
   const hasPersonalInfo =
@@ -72,37 +74,37 @@ export function ProfileInfoDisplay({ profile }: { profile: ProfileData }) {
     <div className="space-y-3">
       {/* Personal Information */}
       {hasPersonalInfo && (
-        <InfoSection title="ব্যক্তিগত তথ্য">
-          <InfoItem label="লিঙ্গ" value={genderLabel} />
-          <InfoItem label="জন্ম তারিখ" value={profile.date_of_birth} />
-          <InfoItem label="NID নম্বর" value={profile.national_id} />
+        <InfoSection title={t("pf.personal")}>
+          <InfoItem label={t("pf.gender")} value={genderLabel} />
+          <InfoItem label={t("pf.dob")} value={profile.date_of_birth} />
+          <InfoItem label={t("pf.nid")} value={profile.national_id} />
         </InfoSection>
       )}
 
       {/* Contact Information */}
       {hasContactInfo && (
-        <InfoSection title="যোগাযোগ তথ্য">
-          <InfoItem label="মোবাইল নম্বর" value={profile.phone} />
+        <InfoSection title={t("pf.contact")}>
+          <InfoItem label={t("auth.phone")} value={profile.phone} />
         </InfoSection>
       )}
 
       {/* Address Information */}
       {hasAddressInfo && (
-        <InfoSection title="ঠিকানা">
-          <InfoItem label="বিভাগ" value={profile.division} />
-          <InfoItem label="জেলা" value={profile.district} />
-          <InfoItem label="উপজেলা" value={profile.upazila} />
-          <InfoItem label="ইউনিয়ন/ওয়ার্ড" value={profile.union_or_ward} />
-          <InfoItem label="গ্রাম/এলাকা" value={profile.village_or_area} />
-          <InfoItem label="রাস্তা/বাড়ি নম্বর" value={profile.road_or_house} />
-          <InfoItem label="পোস্টাল কোড" value={profile.postal_code} />
+        <InfoSection title={t("pf.address")}>
+          <InfoItem label={t("rn.division")} value={profile.division} />
+          <InfoItem label={t("rn.district")} value={profile.district} />
+          <InfoItem label={t("rn.upazila")} value={profile.upazila} />
+          <InfoItem label={t("rn.union")} value={profile.union_or_ward} />
+          <InfoItem label={t("pf.village")} value={profile.village_or_area} />
+          <InfoItem label={t("pf.road")} value={profile.road_or_house} />
+          <InfoItem label={t("pf.postal")} value={profile.postal_code} />
         </InfoSection>
       )}
 
       {/* Empty State */}
       {!hasPersonalInfo && !hasContactInfo && !hasAddressInfo && (
         <div className="bg-gray-50 md:rounded-xl border border-dashed border-gray-300 p-5 md:p-6 text-center">
-          <p className="text-sm text-gray-500">তথ্য এখনও যোগ করা হয়নি</p>
+          <p className="text-sm text-gray-500">{t("pf.noInfo")}</p>
         </div>
       )}
     </div>

@@ -15,6 +15,7 @@
 import { useState, useRef, useEffect } from "react";
 import Fuse from "fuse.js";
 import { ChevronDown, Search, X } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
 
 interface Option {
   value: string;
@@ -35,10 +36,11 @@ export function SearchableSelect({
   options,
   value,
   onChange,
-  placeholder = "নির্বাচন করুন",
+  placeholder,
   disabled = false,
   error = false,
 }: SearchableSelectProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -99,7 +101,7 @@ export function SearchableSelect({
         `}
       >
         <span className={selected ? "text-gray-900" : "text-gray-400"}>
-          {selected ? selected.label : placeholder}
+          {selected ? selected.label : (placeholder ?? t("common.select"))}
         </span>
         <div className="flex items-center gap-1 shrink-0">
           {selected && !disabled && (
@@ -127,7 +129,7 @@ export function SearchableSelect({
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="খুঁজুন..."
+                placeholder={t("common.search")}
                 className="flex-1 bg-transparent text-sm outline-none text-gray-700 placeholder:text-gray-400"
               />
               {query && (
@@ -142,7 +144,7 @@ export function SearchableSelect({
           <ul className="max-h-52 overflow-y-auto py-1">
             {results.length === 0 ? (
               <li className="px-4 py-3 text-sm text-gray-400 text-center">
-                কোনো ফলাফল পাওয়া যায়নি
+                {t("common.noResults")}
               </li>
             ) : (
               results.map((opt) => (

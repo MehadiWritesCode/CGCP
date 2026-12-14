@@ -13,6 +13,8 @@
 // components/citizen/report-details/AIVerdict.tsx
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { dateLocale, localizeDigits } from "@/lib/i18n/translate";
 import type { ReportDetail } from "@/lib/schemas/citizen/report-details";
 
 interface AIVerdictProps {
@@ -26,8 +28,10 @@ interface AIVerdictProps {
   >;
 }
 
-export function AIVerdict({ report }: AIVerdictProps) {
+export async function AIVerdict({ report }: AIVerdictProps) {
   if (!report.ai_verdict) return null;
+  const t = await getT();
+  const locale = await getLocale();
 
   const isVerified = report.ai_verified === true;
   const isRejected = report.ai_verified === false;
@@ -56,15 +60,15 @@ export function AIVerdict({ report }: AIVerdictProps) {
         <p
           className={`text-xs font-semibold flex items-center gap-1 ${styles.title}`}
         >
-          🤖 AI বিশ্লেষণ
+          {t("rd.aiAnalysis")}
           {isVerified && (
             <span className="ml-1 bg-blue-200 text-blue-800 text-[10px] px-1.5 py-0.5 rounded-full">
-              যাচাইকৃত
+              {t("rd.verified")}
             </span>
           )}
           {isRejected && (
             <span className="ml-1 bg-red-200 text-red-800 text-[10px] px-1.5 py-0.5 rounded-full">
-              প্রত্যাখ্যাত
+              {t("rd.rejected")}
             </span>
           )}
         </p>
@@ -78,7 +82,9 @@ export function AIVerdict({ report }: AIVerdictProps) {
               />
             </div>
             <span className="text-[11px] text-gray-400">
-              {report.ai_confidence_score}% আস্থা
+              {t("rd.confidence", {
+                n: localizeDigits(report.ai_confidence_score, locale),
+              })}
             </span>
           </div>
         )}
@@ -94,12 +100,12 @@ export function AIVerdict({ report }: AIVerdictProps) {
           className="flex items-center justify-between gap-2 bg-white/70 hover:bg-white border border-red-200 rounded-lg px-3 py-2 transition-colors"
         >
           <div className="min-w-0">
-            <p className="text-[11px] text-gray-400">মূল রিপোর্ট</p>
+            <p className="text-[11px] text-gray-400">{t("rd.original")}</p>
             <p className="text-sm font-medium text-gray-800 truncate">
               {report.matched_report.title}
             </p>
             <p className="text-[11px] text-gray-400">
-              রিপোর্টকারী: {report.matched_report.reporter_name}
+              {t("rd.reporter", { name: report.matched_report.reporter_name })}
             </p>
           </div>
           <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
@@ -108,7 +114,7 @@ export function AIVerdict({ report }: AIVerdictProps) {
 
       {report.ai_checked_at && (
         <p className="text-[11px] text-gray-400">
-          {new Date(report.ai_checked_at).toLocaleString("bn-BD", {
+          {new Date(report.ai_checked_at).toLocaleString(dateLocale(locale), {
             year: "numeric",
             month: "short",
             day: "numeric",

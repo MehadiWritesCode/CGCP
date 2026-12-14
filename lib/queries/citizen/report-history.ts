@@ -15,6 +15,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 import { ACTIVE_STATUSES } from "@/components/citizen/report/report-history/config";
 import {
   ReportHistoryRowSchema,
@@ -57,7 +58,7 @@ export async function fetchCitizenReportsPage(
       "[citizen-report-history] fetchCitizenReportsPage error:",
       error.message,
     );
-    throw new Error("রিপোর্ট তালিকা লোড করতে সমস্যা হয়েছে।");
+    throw new Error((await getT())("rh.errList"));
   }
 
   const rows = data ?? [];
@@ -71,7 +72,7 @@ export async function fetchCitizenReportsPage(
       "[citizen-report-history] fetchCitizenReportsPage parse error:",
       parsed.error.flatten(),
     );
-    throw new Error("ডেটা যাচাই করতে সমস্যা হয়েছে।");
+    throw new Error((await getT())("rh.errVerify"));
   }
 
   return { reports: parsed.data, hasMore };
@@ -110,7 +111,7 @@ export async function fetchCitizenReportCounts(
   const err = total.error ?? resolved.error ?? pending.error;
   if (err) {
     console.error("[citizen-report-history] counts error:", err.message);
-    throw new Error("রিপোর্ট তালিকা লোড করতে সমস্যা হয়েছে।");
+    throw new Error((await getT())("rh.errList"));
   }
 
   return {

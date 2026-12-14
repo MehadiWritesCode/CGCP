@@ -16,6 +16,7 @@ import { ChevronLeft } from "lucide-react";
 
 import { CitizenTopbar } from "@/components/citizen/CitizenTopbar";
 import { getReportDetail } from "@/lib/queries/citizen/report-details";
+import { getT } from "@/lib/i18n/server";
 
 import {
   ReportHeader,
@@ -39,6 +40,7 @@ interface Props {
 
 export default async function ReportDetailPage({ params }: Props) {
   const { id } = await params;
+  const t = await getT();
 
   const result = await getReportDetail(id);
   if (result.error === "UNAUTHORIZED") redirect("/login");
@@ -50,7 +52,7 @@ export default async function ReportDetailPage({ params }: Props) {
 
   return (
     <div className="flex flex-col min-h-screen pb-24 md:pb-6">
-      <CitizenTopbar title="রিপোর্ট বিবরণ" />
+      <CitizenTopbar title={t("rd.pageTitle")} />
       <ReportViewTracker reportId={report.id} />
 
       <main className="flex-1 px-4 md:px-6 py-6 max-w-3xl w-full mx-auto space-y-4">
@@ -60,7 +62,7 @@ export default async function ReportDetailPage({ params }: Props) {
           className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
-          সব রিপোর্ট
+          {t("rd.back")}
         </Link>
 
         <ReportHeader report={report} />
@@ -78,7 +80,9 @@ export default async function ReportDetailPage({ params }: Props) {
         </div>
 
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-          <h2 className="font-semibold text-gray-800 text-sm mb-3">বিবরণ</h2>
+          <h2 className="font-semibold text-gray-800 text-sm mb-3">
+            {t("rd.description")}
+          </h2>
           <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
             {report.description}
           </p>
@@ -113,10 +117,10 @@ export default async function ReportDetailPage({ params }: Props) {
           <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 flex items-center justify-between gap-3 flex-wrap">
             <div>
               <p className="text-sm font-medium text-yellow-800">
-                সমস্যা এখনো আছে?
+                {t("rd.stillIssue")}
               </p>
               <p className="text-xs text-yellow-600 mt-0.5">
-                রিপোর্টটি পুনরায় খুলে কর্তৃপক্ষকে জানান
+                {t("rd.stillIssueSub")}
               </p>
             </div>
             <ReopenButton reportId={report.id} />

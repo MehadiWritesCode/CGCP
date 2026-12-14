@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useForm, FormProvider, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -26,9 +26,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  reportSchema,
+  createReportSchema,
   type ReportFormData,
 } from "@/lib/schemas/citizen/reportSchema";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { localizeDigits } from "@/lib/i18n/translate";
 import {
   createReportAction,
   finalizeReportAction,
@@ -79,6 +81,9 @@ export function NewReportForm({
   topbar,
   userId,
 }: NewReportFormProps) {
+  const t = useT();
+  const locale = useLocale();
+  const schema = useMemo(() => createReportSchema(t), [t]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
   const [statuses, setStatuses] = useState<UploadState[]>([]);
@@ -96,7 +101,7 @@ export function NewReportForm({
   } | null>(null);
 
   const methods = useForm<ReportFormData>({
-    resolver: zodResolver(reportSchema),
+    resolver: zodResolver(schema),
     defaultValues: { is_anonymous: false, is_emergency: false },
   });
 
@@ -131,7 +136,7 @@ export function NewReportForm({
   const onInvalid = () => {
     const firstError = Object.values(errors)[0];
     if (firstError?.message) {
-      toast.error("ফর্ম পূরণ সম্পন্ন করুন", {
+      toast.error(t("rn.fillForm"), {
         description: firstError.message as string,
       });
     }
@@ -190,7 +195,7 @@ export function NewReportForm({
       router.push(`/report/${pending.reportId}`);
     } catch (err) {
       console.error("[NewReportForm] finalize failed:", err);
-      toast.error("রিপোর্ট চূড়ান্ত করতে সমস্যা হয়েছে, আবার চেষ্টা করুন");
+      toast.error(t("rn.finalizeFailed"));
       setPhase("uploadsFailed");
     }
   }
@@ -210,7 +215,7 @@ export function NewReportForm({
     if (pending.slots.every((s) => pending.done.has(s.index))) {
       await finalizeAndGo();
     } else {
-      toast.warning("কিছু ফাইল এখনও আপলোড হয়নি");
+      toast.warning(t("rn.filesPending"));
       setPhase("uploadsFailed");
     }
   }
@@ -295,8 +300,8 @@ export function NewReportForm({
       if (allSlotsDone && missing.length === 0) {
         await finalizeAndGo();
       } else {
-        toast.warning("কিছু ছবি/ভিডিও আপলোড হয়নি", {
-          description: "আবার চেষ্টা করুন, অথবা বাকিগুলো সহ জমা দিন।",
+        toast.warning(t("rn.mediaFailed"), {
+          description: t("rn.mediaFailedDesc"),
         });
         setPhase("uploadsFailed");
       }
@@ -309,7 +314,7 @@ export function NewReportForm({
       }
 
       console.error("[NewReportForm] submit failed:", err);
-      toast.error("রিপোর্ট জমা দিতে সমস্যা হয়েছে, আবার চেষ্টা করুন");
+      toast.error(t("rn.submitFailed"));
       // Nothing was created if we are still before the upload step.
       if (!pendingRef.current) setPhase("idle");
       else setPhase("uploadsFailed");
@@ -323,17 +328,20 @@ export function NewReportForm({
 
   const buttonLabel =
     phase === "creating"
-      ? "রিপোর্ট তৈরি হচ্ছে..."
+      ? t("rn.creating")
       : phase === "uploading"
-        ? `ছবি/ভিডিও আপলোড হচ্ছে ${doneCount}/${mediaFiles.length}...`
+        ? t("rn.uploadingProgress", {
+            done: localizeDigits(doneCount, locale),
+            total: localizeDigits(mediaFiles.length, locale),
+          })
         : phase === "finalizing"
-          ? "চূড়ান্ত করা হচ্ছে..."
-          : "রিপোর্ট জমা দিন";
+          ? t("rn.finalizing")
+          : t("rn.submit");
 
   const steps = [
-    { key: "creating", label: "রিপোর্ট তৈরি" },
-    ...(hasMedia ? [{ key: "uploading", label: "ছবি/ভিডিও আপলোড" }] : []),
-    { key: "finalizing", label: "চূড়ান্ত করা" },
+    { key: "creating", label: t("rn.stepCreate") },
+    ...(hasMedia ? [{ key: "uploading", label: t("rn.stepUpload") }] : []),
+    { key: "finalizing", label: t("rn.stepFinalize") },
   ];
   const order = ["creating", "uploading", "finalizing"];
   const currentIdx = order.indexOf(phase === "uploadsFailed" ? "uploading" : phase);
@@ -374,8 +382,8 @@ export function NewReportForm({
                     className={`w-4 h-4 ${isEmergency ? "text-white" : "text-orange-400"}`}
                   />
                 }
-                title="জরুরি রিপোর্ট"
-                subtitle="জীবন বা সম্পদের তাৎক্ষণিক ঝুঁকি থাকলে চালু করুন"
+                title={t("rn.emergency")}
+                subtitle={t("rn.emergencySub")}
                 active={isEmergency}
                 activeColor="border-red-400 bg-gradient-to-r from-red-500 to-orange-500"
                 onClick={() => setValue("is_emergency", !isEmergency)}
@@ -409,8 +417,8 @@ export function NewReportForm({
                     className={`w-4 h-4 ${isAnonymous ? "text-white" : "text-purple-400"}`}
                   />
                 }
-                title="পরিচয় গোপন রাখুন"
-                subtitle="আপনার নাম ও তথ্য প্রকাশ করা হবে না"
+                title={t("rn.anonymous")}
+                subtitle={t("rn.anonymousSub")}
                 active={isAnonymous}
                 activeColor="border-purple-400 bg-gradient-to-r from-purple-500 to-indigo-500"
                 onClick={() => setValue("is_anonymous", !isAnonymous)}
@@ -468,7 +476,10 @@ export function NewReportForm({
                       />
                     </div>
                     <p className="text-[12px] text-gray-500 mt-1">
-                      {doneCount}/{mediaFiles.length}টি ফাইল আপলোড হয়েছে
+                      {t("rn.filesUploaded", {
+                        done: localizeDigits(doneCount, locale),
+                        total: localizeDigits(mediaFiles.length, locale),
+                      })}
                     </p>
                   </div>
                 )}
@@ -478,8 +489,9 @@ export function NewReportForm({
             {phase === "uploadsFailed" ? (
               <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 space-y-3">
                 <p className="text-[13px] text-orange-800">
-                  আপনার রিপোর্ট জমা হয়েছে, কিন্তু {failedCount}টি ছবি/ভিডিও
-                  আপলোড হয়নি।
+                  {t("rn.partialFail", {
+                    n: localizeDigits(failedCount, locale),
+                  })}
                 </p>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Button
@@ -488,7 +500,7 @@ export function NewReportForm({
                     className="flex-1 h-11 bg-green-600 hover:bg-green-700 text-white gap-2"
                   >
                     <RotateCw className="w-4 h-4" />
-                    আবার চেষ্টা করুন
+                    {t("rn.retryAll")}
                   </Button>
                   <Button
                     type="button"
@@ -496,7 +508,7 @@ export function NewReportForm({
                     onClick={finalizeAndGo}
                     className="flex-1 h-11"
                   >
-                    বাকিগুলো সহ চালিয়ে যান
+                    {t("rn.continueWithRest")}
                   </Button>
                 </div>
               </div>
@@ -512,7 +524,7 @@ export function NewReportForm({
                     {buttonLabel}
                   </span>
                 ) : (
-                  "রিপোর্ট জমা দিন"
+                  t("rn.submit")
                 )}
               </Button>
             )}

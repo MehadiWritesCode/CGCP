@@ -18,6 +18,7 @@ import { CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { markAllNotificationsRead } from "@/app/(citizen)/notifications/actions";
 import { useTransition } from "react";
+import { useT } from "@/lib/i18n/client";
 
 interface Props {
   userId: string;
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export function MarkAllReadButton({ userId, unreadCount }: Props) {
+  const t = useT();
   const [isPending, startTransition] = useTransition();
 
   if (unreadCount === 0) return null;
@@ -42,7 +44,7 @@ export function MarkAllReadButton({ userId, unreadCount }: Props) {
       disabled={isPending}
     >
       <CheckCheck className="w-3.5 h-3.5" />
-      {isPending ? "আপডেট হচ্ছে..." : "সব পড়া হয়েছে"}
+      {isPending ? t("nt.updating") : t("nt.markAll")}
     </Button>
   );
 }

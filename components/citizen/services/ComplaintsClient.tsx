@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { FilePlus, ChevronDown, ChevronUp } from "lucide-react";
 import { ComplaintForm } from "./ComplaintForm";
 import { ComplaintsList } from "./ComplaintsList";
+import { useT } from "@/lib/i18n/client";
 import { createComplaintAction } from "@/app/(citizen)/services/complaints/actions";
 import type { Department, Complaint, Report } from "./types";
 import type { ComplaintFormData } from "./ComplaintForm";
@@ -32,6 +33,7 @@ export function ComplaintsClient({
   initialComplaints,
   reports,
 }: ComplaintsClientProps) {
+  const t = useT();
   const [showForm, setShowForm] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -40,13 +42,13 @@ export function ComplaintsClient({
       const result = await createComplaintAction(data);
 
       if (!result.success) {
-        toast.error("অভিযোগ জমা ব্যর্থ হয়েছে", {
+        toast.error(t("cs.failed"), {
           description: result.message,
         });
         return;
       }
 
-      toast.success("অভিযোগ সফলভাবে জমা হয়েছে!");
+      toast.success(t("cs.success"));
       setShowForm(false);
     });
   }
@@ -61,7 +63,9 @@ export function ComplaintsClient({
       >
         <div className="flex items-center gap-2.5">
           <FilePlus className="w-4.5 h-4.5" />
-          <span className="font-semibold text-[13px]">নতুন অভিযোগ করুন</span>
+          <span className="font-semibold text-[13px]">
+            {t("cs.new")}
+          </span>
         </div>
         {showForm ? (
           <ChevronUp className="w-4 h-4 opacity-80" />

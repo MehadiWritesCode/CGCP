@@ -16,44 +16,51 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { getT } from "@/lib/i18n/server";
+import type { Translator } from "@/lib/i18n/translate";
 
-const completeProfileSchema = z.object({
-  national_id: z.string().refine((v) => [10, 13, 17].includes(v.length), {
-    message: "NID ১০, ১৩ বা ১৭ সংখ্যার হতে হবে",
-  }),
-  date_of_birth: z.string().min(1, "জন্ম তারিখ দিন"),
-  gender: z.enum(["male", "female", "other"], {
-    errorMap: () => ({ message: "লিঙ্গ নির্বাচন করুন" }),
-  }),
-  division: z.string().min(1, "বিভাগ নির্বাচন করুন"),
-  district: z.string().min(1, "জেলা নির্বাচন করুন"),
-  upazila: z.string().min(1, "উপজেলা নির্বাচন করুন"),
-  union_or_ward: z.string().min(1, "ইউনিয়ন নির্বাচন করুন"),
-  village_or_area: z.string().optional(),
-  road_or_house: z.string().optional(),
-  postal_code: z
-    .string()
-    .regex(/^\d{4}$/, "পোস্টাল কোড ৪ সংখ্যার হতে হবে")
-    .optional()
-    .or(z.literal("")),
-});
+function makeCompleteProfileSchema(t: Translator) {
+  return z.object({
+    national_id: z.string().refine((v) => [10, 13, 17].includes(v.length), {
+      message: t("v.pNid"),
+    }),
+    date_of_birth: z.string().min(1, t("v.pDob")),
+    gender: z.enum(["male", "female", "other"], {
+      errorMap: () => ({ message: t("v.pGender") }),
+    }),
+    division: z.string().min(1, t("v.rDivision")),
+    district: z.string().min(1, t("v.rDistrict")),
+    upazila: z.string().min(1, t("v.rUpazila")),
+    union_or_ward: z.string().min(1, t("v.pUnion")),
+    village_or_area: z.string().optional(),
+    road_or_house: z.string().optional(),
+    postal_code: z
+      .string()
+      .regex(/^\d{4}$/, t("v.pPostal"))
+      .optional()
+      .or(z.literal("")),
+  });
+}
 
 export type CompleteProfileState = {
   success: boolean;
   message: string;
-  errors?: Partial<Record<keyof z.infer<typeof completeProfileSchema>, string>>;
+  errors?: Partial<
+    Record<keyof z.infer<ReturnType<typeof makeCompleteProfileSchema>>, string>
+  >;
 };
 
 export async function completeProfileAction(
   _prev: CompleteProfileState,
   formData: FormData,
 ): Promise<CompleteProfileState> {
+  const t = await getT();
   // 1. Auth
   const supabase = await createClient();
   const user = await getCurrentUser();
 
   if (!user) {
-    return { success: false, message: "অননুমোদিত অ্যাক্সেস" };
+    return { success: false, message: t("server.unauthorized") };
   }
 
   // 2. Validate
@@ -70,7 +77,7 @@ export async function completeProfileAction(
     postal_code: formData.get("postal_code"),
   };
 
-  const parsed = completeProfileSchema.safeParse(raw);
+  const parsed = makeCompleteProfileSchema(t).safeParse(raw);
 
   if (!parsed.success) {
     const errors: CompleteProfileState["errors"] = {};
@@ -79,7 +86,7 @@ export async function completeProfileAction(
     )) {
       errors[key as keyof typeof errors] = issues?.[0];
     }
-    return { success: false, message: "ফর্ম যাচাই ব্যর্থ হয়েছে", errors };
+    return { success: false, message: t("server.formInvalid"), errors };
   }
 
   const data = parsed.data;
@@ -92,7 +99,7 @@ export async function completeProfileAction(
     .single();
 
   if (existing?.national_id) {
-    return { success: false, message: "NID ইতোমধ্যে সেট করা আছে" };
+    return { success: false, message: t("server.nidSet") };
   }
 
   // 4. Update

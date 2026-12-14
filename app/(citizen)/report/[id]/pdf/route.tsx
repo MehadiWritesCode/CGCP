@@ -17,6 +17,8 @@ import { buildReportHtml } from "@/lib/pdf/ReportPdfTemplate";
 import { generateReportPdfHtml } from "@/lib/pdf/GenerateReportPdf";
 
 export const runtime = "nodejs";
+import { getT } from "@/lib/i18n/server";
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -26,28 +28,29 @@ interface RouteParams {
 
 export async function GET(_request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
+  const t = await getT();
 
   if (!id || typeof id !== "string") {
-    return NextResponse.json({ error: "অবৈধ রিপোর্ট আইডি।" }, { status: 400 });
+    return NextResponse.json({ error: t("server.invalidId") }, { status: 400 });
   }
 
   try {
     const result = await getReportDetail(id);
 
     if (result.error === "UNAUTHORIZED") {
-      return NextResponse.json({ error: "লগইন প্রয়োজন।" }, { status: 401 });
+      return NextResponse.json({ error: t("server.loginRequired") }, { status: 401 });
     }
 
     if (result.error === "NOT_FOUND" || result.error === "PARSE_ERROR") {
       return NextResponse.json(
-        { error: "রিপোর্টটি পাওয়া যায়নি।" },
+        { error: t("server.reportMissing") },
         { status: 404 },
       );
     }
 
     if (!result.data) {
       return NextResponse.json(
-        { error: "রিপোর্ট ডেটা পাওয়া যায়নি।" },
+        { error: t("server.reportDataMissing") },
         { status: 500 },
       );
     }
@@ -78,7 +81,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       console.error("Error stack:", err.stack);
     }
     return NextResponse.json(
-      { error: "পিডিএফ তৈরি করতে ব্যর্থ হয়েছে। আবার চেষ্টা করুন।" },
+      { error: t("rd.pdfFailed") },
       { status: 500 },
     );
   }

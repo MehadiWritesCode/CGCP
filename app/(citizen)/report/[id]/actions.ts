@@ -21,6 +21,7 @@ import {
   ToggleUpvoteSchema,
 } from "@/lib/schemas/citizen/report-details";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { getT } from "@/lib/i18n/server";
 
 // ── Shared auth helper ────────────────────────────────────────────────────
 async function getAuthenticatedUser() {
@@ -40,14 +41,15 @@ export type ActionResult =
 export async function reopenReportAction(
   reportId: string,
 ): Promise<ActionResult> {
+  const t = await getT();
   // 1. Validate input
   const parsed = ReopenReportSchema.safeParse({ reportId });
   if (!parsed.success) {
-    return { success: false, error: "অবৈধ রিপোর্ট আইডি।" };
+    return { success: false, error: t("server.invalidId") };
   }
 
   const { user, supabase } = await getAuthenticatedUser();
-  if (!user) return { success: false, error: "আপনি লগইন করেননি।" };
+  if (!user) return { success: false, error: t("server.notLoggedIn") };
 
   // 2. Verify ownership — fetch only if citizen_id matches
   const { data: report } = await supabase
@@ -58,14 +60,14 @@ export async function reopenReportAction(
     .single();
 
   if (!report) {
-    return { success: false, error: "রিপোর্টটি পাওয়া যায়নি।" };
+    return { success: false, error: t("server.reportMissing") };
   }
 
   // 3. Business rule — only resolved reports can be reopened
   if (report.status !== "resolved") {
     return {
       success: false,
-      error: "শুধুমাত্র সমাধান হওয়া রিপোর্ট পুনরায় খোলা যাবে।",
+      error: t("server.onlyResolved"),
     };
   }
 
@@ -80,7 +82,7 @@ export async function reopenReportAction(
     console.error("[reopenReportAction]", updateError);
     return {
       success: false,
-      error: "পুনরায় খুলতে ব্যর্থ হয়েছে। আবার চেষ্টা করুন।",
+      error: t("server.reopenFailed"),
     };
   }
 
@@ -109,14 +111,15 @@ export type UpvoteResult =
 export async function toggleUpvoteAction(
   reportId: string,
 ): Promise<UpvoteResult> {
+  const t = await getT();
   // 1. Validate input
   const parsed = ToggleUpvoteSchema.safeParse({ reportId });
   if (!parsed.success) {
-    return { success: false, error: "অবৈধ রিপোর্ট আইডি।" };
+    return { success: false, error: t("server.invalidId") };
   }
 
   const { user, supabase } = await getAuthenticatedUser();
-  if (!user) return { success: false, error: "আপনি লগইন করেননি।" };
+  if (!user) return { success: false, error: t("server.notLoggedIn") };
 
   // 2. Check if report exists (no ownership check — any citizen can upvote).
   //    Reading other citizens' reports and bumping upvote_count is a trusted,
@@ -133,7 +136,7 @@ export async function toggleUpvoteAction(
   if (!report) {
     return {
       success: false,
-      error: "রিপোর্টটি পাওয়া যায়নি বা ভোট দেওয়া যাবে না।",
+      error: t("server.upvoteMissing"),
     };
   }
 

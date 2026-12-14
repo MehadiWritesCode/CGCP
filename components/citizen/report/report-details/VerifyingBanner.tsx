@@ -15,6 +15,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
 
 interface Props {
   reportId: string;
@@ -27,6 +28,7 @@ const MAX_WAIT_MS = 3 * 60 * 1000;
 
 export function VerifyingBanner({ reportId, active }: Props) {
   const router = useRouter();
+  const t = useT();
 
   useEffect(() => {
     if (!active) return;
@@ -97,11 +99,10 @@ export function VerifyingBanner({ reportId, active }: Props) {
       <Loader2 className="w-5 h-5 text-blue-600 animate-spin shrink-0 mt-0.5" />
       <div>
         <p className="text-sm font-semibold text-blue-800">
-          রিপোর্ট জমা হয়েছে — AI যাচাই চলছে
+          {t("report.verifyingTitle")}
         </p>
         <p className="text-xs text-blue-600 mt-0.5">
-          আপনার রিপোর্টটি যাচাইয়ের জন্য পাঠানো হয়েছে। ফলাফল এলে এই পেজ নিজে
-          থেকেই আপডেট হবে, আপনাকে অপেক্ষা করতে হবে না।
+          {t("report.verifyingDesc")}
         </p>
       </div>
     </div>

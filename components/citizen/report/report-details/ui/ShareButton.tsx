@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useT } from "@/lib/i18n/client";
 
 interface ShareButtonProps {
   reportId: string;
@@ -29,6 +30,7 @@ interface ShareButtonProps {
 }
 
 export function ShareButton({ reportId, title }: ShareButtonProps) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
 
   const reportUrl =
@@ -57,8 +59,8 @@ export function ShareButton({ reportId, title }: ShareButtonProps) {
   async function handleNativeShare() {
     if (navigator.share) {
       await navigator.share({
-        title: `রিপোর্ট: ${title}`,
-        text: `এই রিপোর্টটি দেখুন: ${title}`,
+        title: t("rd.shareTitle", { title }),
+        text: t("rd.shareText", { title }),
         url: reportUrl,
       });
     }
@@ -75,7 +77,7 @@ export function ShareButton({ reportId, title }: ShareButtonProps) {
         className="gap-1.5 text-gray-600"
       >
         <Share2 className="w-3.5 h-3.5" />
-        শেয়ার
+        {t("rd.share")}
       </Button>
     );
   }
@@ -85,7 +87,7 @@ export function ShareButton({ reportId, title }: ShareButtonProps) {
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5 text-gray-600">
           <Share2 className="w-3.5 h-3.5" />
-          শেয়ার
+          {t("rd.share")}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
@@ -95,7 +97,7 @@ export function ShareButton({ reportId, title }: ShareButtonProps) {
           ) : (
             <Copy className="w-3.5 h-3.5" />
           )}
-          {copied ? "কপি হয়েছে!" : "লিঙ্ক কপি করুন"}
+          {copied ? t("rd.copied") : t("rd.copyLink")}
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a
@@ -105,7 +107,7 @@ export function ShareButton({ reportId, title }: ShareButtonProps) {
             className="gap-2 cursor-pointer flex items-center"
           >
             <LinkIcon className="w-3.5 h-3.5" />
-            Facebook-এ শেয়ার
+            {t("rd.facebook")}
           </a>
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -13,6 +13,8 @@
 // components/citizen/report-details/AssignedDepartment.tsx
 import { Phone, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { dateLocale } from "@/lib/i18n/translate";
 import type { ReportDetail } from "@/lib/schemas/citizen/report-details";
 
 interface AssignedDepartmentProps {
@@ -20,15 +22,17 @@ interface AssignedDepartmentProps {
   assignedAt: string | null;
 }
 
-export function AssignedDepartment({
+export async function AssignedDepartment({
   department,
   assignedAt,
 }: AssignedDepartmentProps) {
+  const t = await getT();
+  const locale = await getLocale();
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
       <h2 className="font-semibold text-gray-800 text-sm mb-3 flex items-center gap-1.5">
         <Building2 className="w-4 h-4 text-gray-400" />
-        দায়িত্বপ্রাপ্ত বিভাগ
+        {t("rd.department")}
       </h2>
 
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -39,8 +43,8 @@ export function AssignedDepartment({
           </p>
           {assignedAt && (
             <p className="text-xs text-gray-400 mt-0.5">
-              নিযুক্ত:{" "}
-              {new Date(assignedAt).toLocaleDateString("bn-BD", {
+              {t("rd.assignedOn")}{" "}
+              {new Date(assignedAt).toLocaleDateString(dateLocale(locale), {
                 year: "numeric",
                 month: "long",
                 day: "numeric",
@@ -57,7 +61,7 @@ export function AssignedDepartment({
               className="text-green-600 border-green-200 hover:bg-green-50 gap-1.5"
             >
               <Phone className="w-3.5 h-3.5" />
-              যোগাযোগ করুন
+              {t("rd.contact")}
             </Button>
           </a>
         )}

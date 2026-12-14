@@ -17,8 +17,10 @@ import { ProfileForm } from "@/components/citizen/profile/ProfileForm";
 import { ProfileInfoDisplay } from "@/components/citizen/profile/ui/ProfileInfoDisplay";
 import { getMyProfile } from "@/lib/queries/citizen/profile";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { getT } from "@/lib/i18n/server";
 
 export default async function ProfilePage() {
+  const t = await getT();
   const [loaded, user] = await Promise.all([getMyProfile(), getCurrentUser()]);
 
   if (!loaded) redirect("/login");
@@ -32,7 +34,7 @@ export default async function ProfilePage() {
   return (
     <div className="flex flex-col min-h-screen bg-gray-50">
       <Topbar
-        title="প্রোফাইল"
+        title={t("cnav.profile")}
         userName={profile.full_name}
         avatarUrl={profile.avatar_url}
       />
@@ -52,7 +54,7 @@ export default async function ProfilePage() {
             <div className="lg:col-span-1">
               <div className="lg:sticky lg:top-24">
                 <h2 className="text-sm md:text-base font-bold text-gray-900 mb-3 px-4 md:px-0 -mx-4 md:mx-0 md:px-0">
-                  তথ্য সংক্ষিপ্ত
+                  {t("pf.summary")}
                 </h2>
                 <ProfileInfoDisplay profile={profile} />
               </div>
@@ -62,10 +64,10 @@ export default async function ProfilePage() {
             <div className="lg:col-span-2 -mx-4 md:mx-0 px-4 md:px-0">
               <div className="bg-white md:rounded-2xl md:border md:border-gray-100 md:shadow-sm p-4 md:p-6">
                 <h2 className="text-base md:text-lg font-bold text-gray-900 mb-1">
-                  প্রোফাইল আপডেট করুন
+                  {t("pf.update")}
                 </h2>
                 <p className="text-xs md:text-sm text-gray-500 mb-5 md:mb-6">
-                  আপনার তথ্য যেকোনো সময় আপডেট করতে পারেন
+                  {t("pf.updateSub")}
                 </p>
                 <ProfileForm profile={profile} />
               </div>

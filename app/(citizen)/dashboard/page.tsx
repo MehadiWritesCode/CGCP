@@ -26,8 +26,6 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  // তিনটা কোয়েরি একসাথে শুরু হয়। শুধু profile-এর জন্য অপেক্ষা করি (Topbar ও
-  // redirect-এর জন্য দরকার), রিপোর্ট ও পরিসংখ্যান Suspense-এ স্ট্রিম হয়।
   const profilePromise = getDashboardProfile(user.id);
   const reportsPromise = getDashboardReports(user.id);
   const statsPromise = getDashboardStats(user.id);

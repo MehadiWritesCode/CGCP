@@ -19,6 +19,7 @@ import { MapPin, Loader2, CheckCircle2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { divisions } from "@/data/location";
 import { useLocationDropdowns } from "@/components/citizen/hooks/useLocationDropdown";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { Section } from "./ui/Section";
 import { Field } from "./ui/Field";
 import { Select } from "./ui/Select";
@@ -37,6 +38,8 @@ export function LocationSection({
   gpsLocation,
   onGpsLocation,
 }: LocationSectionProps) {
+  const t = useT();
+  const isEn = useLocale() === "en";
   const [locating, setLocating] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const {
@@ -64,33 +67,31 @@ export function LocationSection({
       district: profileLocation.district,
       upazila: profileLocation.upazila,
     });
-    toast.success("প্রোফাইলের ঠিকানা যোগ করা হয়েছে");
+    toast.success(t("rn.profileAddrAdded"));
   }
 
   function getGpsLocation() {
     if (!navigator.geolocation) {
-      toast.error("আপনার ডিভাইসে GPS সাপোর্ট নেই");
+      toast.error(t("rn.gpsUnsupported"));
       return;
     }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         onGpsLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        toast.success("GPS অবস্থান পাওয়া গেছে");
+        toast.success(t("rn.gpsFound"));
         setPermissionDenied(false);
         setLocating(false);
       },
       (err) => {
         if (err.code === 1) {
           setPermissionDenied(true);
-          toast.error(
-            "অবস্থানের অনুমতি দেননি। ব্রাউজারের ঠিকানা বার-এর 🔒 আইকনে ক্লিক করে Location 'Allow' করুন, তারপর আবার চেষ্টা করুন। অথবা নিচে ম্যানুয়ালি ঠিকানা লিখুন।",
-          );
+          toast.error(t("rn.gpsDeniedToast"));
         } else {
           const msg =
             err.code === 2
-              ? "অবস্থান নির্ণয় করা যায়নি"
-              : "অবস্থান নিতে অনেক সময় লাগছে";
+              ? t("rn.gpsUnavailable")
+              : t("rn.gpsTimeout");
           toast.error(msg);
         }
         setLocating(false);
@@ -101,25 +102,25 @@ export function LocationSection({
 
   const districtOptions = filteredDistricts.map((d) => ({
     value: d.bn_name,
-    label: d.bn_name,
-    labelEn: d.name,
+    label: isEn ? d.name : d.bn_name,
+    labelEn: isEn ? d.bn_name : d.name,
   }));
 
   const upazilaOptions = filteredUpazilas.map((u) => ({
     value: u.bn_name,
-    label: u.bn_name,
-    labelEn: u.name,
+    label: isEn ? u.name : u.bn_name,
+    labelEn: isEn ? u.bn_name : u.name,
   }));
 
   const unionOptions = filteredUnions.map((u) => ({
     value: u.bn_name,
-    label: u.bn_name,
-    labelEn: u.name,
+    label: isEn ? u.name : u.bn_name,
+    labelEn: isEn ? u.bn_name : u.name,
   }));
 
   return (
     <Section
-      title="অবস্থান"
+      title={t("rn.location")}
       action={
         profileLocation ? (
           <button
@@ -127,7 +128,7 @@ export function LocationSection({
             onClick={applyProfileLocation}
             className="text-[12px] text-green-600 hover:text-green-700 font-semibold flex items-center gap-1"
           >
-            প্রোফাইলের ঠিকানা ব্যবহার করুন
+            {t("rn.useProfileAddr")}
           </button>
         ) : undefined
       }
@@ -154,63 +155,59 @@ export function LocationSection({
           <MapPin className="w-4 h-4" />
         )}
         {locating
-          ? "অবস্থান খোঁজা হচ্ছে..."
+          ? t("rn.gpsLocating")
           : gpsLocation
             ? `${gpsLocation.lat.toFixed(5)}, ${gpsLocation.lng.toFixed(5)}`
-            : "GPS অবস্থান নিন (ঐচ্ছিক)"}
+            : t("rn.gpsGet")}
       </button>
 
       {permissionDenied && !gpsLocation && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 leading-relaxed">
-          <p className="font-semibold">অবস্থানের অনুমতি দেননি</p>
-          <p className="mt-0.5 text-amber-700">
-            ব্রাউজারের ঠিকানা বার-এর 🔒 আইকনে ক্লিক করে Location{" "}
-            <span className="font-medium">&quot;Allow&quot;</span> করুন, তারপর
-            আবার চেষ্টা করুন। অথবা নিচে ম্যানুয়ালি ঠিকানা লিখুন।
-          </p>
+          <p className="font-semibold">{t("rn.gpsDeniedTitle")}</p>
+          <p className="mt-0.5 text-amber-700">{t("rn.gpsDeniedHelp")}</p>
         </div>
       )}
 
-      <Field label="বিভাগ" required error={errors.division?.message}>
+      <Field label={t("rn.division")} required error={errors.division?.message}>
         <Select
-          placeholder="বিভাগ নির্বাচন করুন"
+          placeholder={t("rn.divisionPh")}
           error={!!errors.division}
           {...register("division")}
         >
           {divisions.map((d) => (
             <option key={d.id} value={d.bn_name}>
-              {d.bn_name}
+              {isEn ? d.name : d.bn_name}
             </option>
           ))}
         </Select>
       </Field>
 
-      <Field label="জেলা" required error={errors.district?.message}>
+      <Field label={t("rn.district")} required error={errors.district?.message}>
         <SearchableSelect
           options={districtOptions}
           value={watch("district")}
           onChange={(val) =>
             setValue("district", val, { shouldValidate: true })
           }
-          placeholder="জেলা নির্বাচন করুন"
+          placeholder={t("rn.districtPh")}
           disabled={filteredDistricts.length === 0}
           error={!!errors.district}
         />
       </Field>
 
-      <Field label="উপজেলা" required error={errors.upazila?.message}>
+      <Field label={t("rn.upazila")} required error={errors.upazila?.message}>
         <SearchableSelect
           options={upazilaOptions}
           value={watch("upazila")}
           onChange={(val) => setValue("upazila", val, { shouldValidate: true })}
-          placeholder="উপজেলা নির্বাচন করুন"
+          placeholder={t("rn.upazilaPh")}
           disabled={filteredUpazilas.length === 0}
           error={!!errors.upazila}
         />
       </Field>
 
       <Field
-        label="ইউনিয়ন / ওয়ার্ড"
+        label={t("rn.union")}
         required
         error={errors.union_or_ward?.message}
       >
@@ -220,15 +217,15 @@ export function LocationSection({
           onChange={(val) =>
             setValue("union_or_ward", val, { shouldValidate: true })
           }
-          placeholder="ইউনিয়ন / ওয়ার্ড নির্বাচন করুন"
+          placeholder={t("rn.unionPh")}
           disabled={filteredUnions.length === 0}
           error={!!errors.union_or_ward}
         />
       </Field>
 
-      <Field label="বিস্তারিত ঠিকানা" required error={errors.address?.message}>
+      <Field label={t("rn.address")} required error={errors.address?.message}>
         <Input
-          placeholder="রাস্তা বা নিকটবর্তী স্থান"
+          placeholder={t("rn.addressPh")}
           className={`h-11 rounded-xl border transition-all focus-visible:ring-green-500
             ${errors.address ? "border-red-300 bg-red-50" : "border-gray-200"}
           `}

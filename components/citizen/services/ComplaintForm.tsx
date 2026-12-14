@@ -12,6 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -21,17 +22,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, ChevronDown, AlertTriangle } from "lucide-react";
 import type { Department, Report } from "./types";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { localizeDigits, type Translator } from "@/lib/i18n/translate";
 
-const schema = z.object({
-  subject: z
-    .string()
-    .min(5, "বিষয় কমপক্ষে ৫ অক্ষরের হতে হবে")
-    .max(200, "বিষয় ২০০ অক্ষরের বেশি হবে না"),
-  body: z.string().min(30, "বিবরণ কমপক্ষে ৩০ অক্ষরের হতে হবে"),
-  against_dept_id: z.string().optional(),
-  report_id: z.string().optional(),
-});
-export type ComplaintFormData = z.infer<typeof schema>;
+function createSchema(t: Translator) {
+  return z.object({
+    subject: z.string().min(5, t("v.cSubjectMin")).max(200, t("v.cSubjectMax")),
+    body: z.string().min(30, t("v.cBodyMin")),
+    against_dept_id: z.string().optional(),
+    report_id: z.string().optional(),
+  });
+}
+export type ComplaintFormData = z.infer<ReturnType<typeof createSchema>>;
 
 function Field({
   label,
@@ -46,13 +48,16 @@ function Field({
   error?: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="space-y-1.5">
       <Label className="text-[13px] font-medium text-gray-700">
         {label}
         {required && <span className="text-red-500 ml-0.5">*</span>}
         {optional && (
-          <span className="text-gray-400 font-normal ml-1">(ঐচ্ছিক)</span>
+          <span className="text-gray-400 font-normal ml-1">
+            {t("common.optional")}
+          </span>
         )}
       </Label>
       {children}
@@ -110,6 +115,9 @@ export function ComplaintForm({
   onCancel,
   loading,
 }: ComplaintFormProps) {
+  const t = useT();
+  const locale = useLocale();
+  const schema = useMemo(() => createSchema(t), [t]);
   const {
     register,
     handleSubmit,
@@ -120,7 +128,7 @@ export function ComplaintForm({
   const onInvalid = () => {
     const first = Object.values(errors)[0];
     if (first?.message)
-      toast.error("ফর্ম পূরণ সম্পন্ন করুন", {
+      toast.error(t("rn.fillForm"), {
         description: first.message as string,
       });
   };
@@ -134,7 +142,7 @@ export function ComplaintForm({
     <div className="bg-white md:rounded-2xl md:border md:border-gray-100 md:shadow-sm -mx-4 md:mx-0 overflow-hidden">
       <div className="px-4 pt-4 pb-3 border-b border-gray-50">
         <span className="text-[13px] font-semibold text-gray-800">
-          অভিযোগের বিবরণ
+          {t("cs.details")}
         </span>
       </div>
       <div className="px-4 py-4">
@@ -143,18 +151,22 @@ export function ComplaintForm({
           noValidate
           className="space-y-3"
         >
-          <Field label="বিষয়" required error={errors.subject?.message}>
+          <Field
+            label={t("cs.subject")}
+            required
+            error={errors.subject?.message}
+          >
             <Input
-              placeholder="অভিযোগের বিষয় সংক্ষেপে লিখুন"
+              placeholder={t("cs.subjectPh")}
               className={`h-11 rounded-xl border transition-all focus-visible:ring-green-500
                 ${errors.subject ? "border-red-300 bg-red-50" : "border-gray-200"}`}
               {...register("subject")}
             />
           </Field>
 
-          <Field label="কোন বিভাগের বিরুদ্ধে" optional>
+          <Field label={t("cs.againstDept")} optional>
             <SelectField
-              placeholder="বিভাগ নির্বাচন করুন"
+              placeholder={t("cs.selectDept")}
               {...register("against_dept_id")}
             >
               {departments.map((d) => (
@@ -166,9 +178,9 @@ export function ComplaintForm({
           </Field>
 
           {reports.length > 0 && (
-            <Field label="সংশ্লিষ্ট রিপোর্ট" optional>
+            <Field label={t("cs.relatedReport")} optional>
               <SelectField
-                placeholder="রিপোর্ট নির্বাচন করুন"
+                placeholder={t("cs.selectReport")}
                 {...register("report_id")}
               >
                 {reports.map((r) => (
@@ -180,9 +192,13 @@ export function ComplaintForm({
             </Field>
           )}
 
-          <Field label="বিস্তারিত বিবরণ" required error={errors.body?.message}>
+          <Field
+            label={t("rn.description")}
+            required
+            error={errors.body?.message}
+          >
             <textarea
-              placeholder="অভিযোগের বিস্তারিত বিবরণ লিখুন (কমপক্ষে ৩০ অক্ষর)"
+              placeholder={t("cs.bodyPh", { n: localizeDigits(30, locale) })}
               className={`w-full min-h-32 px-3 py-2.5 text-sm rounded-xl border transition-all resize-none
                 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent
                 ${errors.body ? "border-red-300 bg-red-50" : "border-gray-200"}`}
@@ -197,7 +213,7 @@ export function ComplaintForm({
               className="flex-1 h-11 rounded-xl"
               onClick={handleCancel}
             >
-              বাতিল
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
@@ -207,7 +223,7 @@ export function ComplaintForm({
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                "জমা দিন"
+                t("cs.submit")
               )}
             </Button>
           </div>
