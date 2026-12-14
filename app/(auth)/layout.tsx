@@ -13,12 +13,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ShieldCheck, MapPin, Eye, ArrowLeft } from "lucide-react";
-
-const points = [
-  { icon: ShieldCheck, text: "AI দিয়ে যাচাইকৃত রিপোর্ট" },
-  { icon: MapPin, text: "লাইভ স্ট্যাটাস ট্র্যাকিং" },
-  { icon: Eye, text: "সম্পূর্ণ স্বচ্ছতা ও জবাবদিহিতা" },
-];
+import LanguageToggle from "@/components/layout/LanguageToggle";
+import { getLocale } from "@/lib/i18n/server";
+import { createT, currentYear } from "@/lib/i18n/translate";
 
 function Brand({ className = "" }: { className?: string }) {
   return (
@@ -37,11 +34,19 @@ function Brand({ className = "" }: { className?: string }) {
   );
 }
 
-export default function AuthLayout({
+export default async function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const locale = await getLocale();
+  const t = createT(locale);
+  const points = [
+    { icon: ShieldCheck, text: t("hero.chipVerified") },
+    { icon: MapPin, text: t("hero.chipTracking") },
+    { icon: Eye, text: t("authLayout.pointTransparency") },
+  ];
+
   return (
     <div className="min-h-screen bg-white lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* Left: framed image panel (desktop only) */}
@@ -70,13 +75,12 @@ export default function AuthLayout({
           {/* Slogan + glass feature box (bottom) */}
           <div className="absolute inset-x-0 bottom-0 p-8 xl:p-10 text-white">
             <h2 className="text-3xl xl:text-4xl font-bold leading-snug mb-3">
-              নাগরিক ও সরকারের মধ্যে
+              {t("authLayout.slogan1")}
               <br />
-              সেতুবন্ধন
+              {t("authLayout.slogan2")}
             </h2>
             <p className="text-green-50/90 text-sm leading-relaxed mb-6 max-w-md">
-              আপনার এলাকার সমস্যা সরাসরি কর্তৃপক্ষের কাছে পৌঁছে দিন এবং সমাধানের
-              প্রতিটি ধাপ নিজে দেখুন।
+              {t("authLayout.sloganSub")}
             </p>
 
             <div className="rounded-2xl bg-white/10 border border-white/20 backdrop-blur-md p-4">
@@ -106,13 +110,16 @@ export default function AuthLayout({
           <div className="flex items-center justify-between lg:justify-end">
             {/* Logo only on mobile/tablet (desktop shows it on the image) */}
             <Brand className="lg:hidden text-gray-800" />
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 py-1.5 text-sm text-gray-600 hover:border-green-300 hover:text-green-700 transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              হোমপেজে ফিরুন
-            </Link>
+            <div className="flex items-center gap-2">
+              <LanguageToggle />
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 sm:px-4 py-1.5 text-sm text-gray-600 hover:border-green-300 hover:text-green-700 transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                {t("authLayout.backHome")}
+              </Link>
+            </div>
           </div>
         </nav>
 
@@ -123,7 +130,7 @@ export default function AuthLayout({
 
         {/* Footer */}
         <footer className="relative z-10 text-center text-xs text-gray-400 py-4 border-t border-gray-100 lg:border-transparent">
-          © ২০২৬ CGCP — নাগরিক সরকার সংযোগ প্ল্যাটফর্ম
+          {t("footer.copy", { year: currentYear(locale) })}
         </footer>
       </div>
     </div>

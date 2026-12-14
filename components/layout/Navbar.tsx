@@ -25,9 +25,12 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useInstallPrompt } from "@/app/hooks/useInstallPrompt";
+import { useT } from "@/lib/i18n/client";
+import LanguageToggle from "@/components/layout/LanguageToggle";
 import { useEffect, useState } from "react";
 
 export default function Navbar() {
+  const t = useT();
   const { canInstall, handleInstall } = useInstallPrompt();
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -86,13 +89,15 @@ export default function Navbar() {
               CGCP
             </span>
             <span className="hidden sm:block text-[11px] text-gray-500 font-medium">
-              নাগরিক পোর্টাল
+              {t("nav.portal")}
             </span>
           </div>
         </Link>
 
         {/* Desktop Menu */}
         <div className="hidden sm:flex items-center gap-2.5">
+          <LanguageToggle />
+
           <Link href="/chatbot">
             <Button
               variant="outline"
@@ -102,7 +107,7 @@ export default function Navbar() {
               <span className="flex items-center justify-center w-5 h-5 rounded-full bg-green-600">
                 <Bot className="w-3 h-3 text-white" />
               </span>
-              সহায়তা
+              {t("nav.help")}
             </Button>
           </Link>
 
@@ -112,7 +117,7 @@ export default function Navbar() {
               className="inline-flex items-center gap-2 px-4 h-10 text-xs font-medium text-green-700 bg-green-50 border border-green-200 hover:bg-green-100 hover:border-green-300 rounded-full transition-colors duration-200"
             >
               <Download className="w-4 h-4" />
-              <span>ইনস্টল অ্যাপ</span>
+              <span>{t("nav.install")}</span>
             </button>
           )}
 
@@ -123,7 +128,7 @@ export default function Navbar() {
               className="h-10 px-5 gap-2 rounded-full text-xs font-medium text-gray-700 border-gray-200 bg-white hover:text-green-700 hover:border-green-300 hover:bg-green-50 shadow-sm transition-all"
             >
               <LogIn className="w-3.5 h-3.5" />
-              প্রবেশ
+              {t("nav.login")}
             </Button>
           </Link>
 
@@ -132,13 +137,15 @@ export default function Navbar() {
               size="sm"
               className="group/btn h-10 pl-5 pr-4 gap-1.5 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 ring-2 ring-green-100 shadow-md shadow-green-600/30 hover:shadow-lg hover:shadow-green-600/40 transition-all duration-200"
             >
-              নিবন্ধন
+              {t("nav.register")}
               <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover/btn:translate-x-0.5" />
             </Button>
           </Link>
         </div>
 
-        {/* Mobile Hamburger */}
+        {/* Mobile: language toggle + hamburger */}
+        <div className="sm:hidden flex items-center gap-2">
+        <LanguageToggle />
         <button
           onClick={toggleMenu}
           className={`sm:hidden flex items-center justify-center w-10 h-10 rounded-xl border transition-colors ${
@@ -146,11 +153,12 @@ export default function Navbar() {
               ? "bg-green-50 border-green-200 text-green-700"
               : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
           }`}
-          aria-label="Toggle menu"
+          aria-label={t("nav.toggleMenu")}
           aria-expanded={isOpen}
         >
           {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
+        </div>
       </nav>
 
       {/* Mobile Menu */}
@@ -175,10 +183,10 @@ export default function Navbar() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-gray-900">
-                      সহায়তা
+                      {t("nav.help")}
                     </p>
                     <p className="text-xs text-gray-500">
-                      AI সহায়কের কাছে প্রশ্ন করুন
+                      {t("nav.helpSub")}
                     </p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
@@ -194,7 +202,7 @@ export default function Navbar() {
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-green-700 bg-green-50 border border-green-200 hover:bg-green-100 rounded-xl transition-colors"
                 >
                   <Download className="w-4 h-4" />
-                  <span>অ্যাপ ইনস্টল করুন</span>
+                  <span>{t("nav.installFull")}</span>
                 </button>
               )}
 
@@ -204,13 +212,13 @@ export default function Navbar() {
                 <Link href="/login" onClick={closeMenu}>
                   <button className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-700 bg-white border border-gray-200 hover:border-green-300 hover:text-green-700 rounded-xl transition-colors">
                     <LogIn className="w-4 h-4" />
-                    প্রবেশ
+                    {t("nav.login")}
                   </button>
                 </Link>
 
                 <Link href="/register" onClick={closeMenu}>
                   <button className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 rounded-xl shadow-md shadow-green-600/25 transition-all">
-                    নিবন্ধন
+                    {t("nav.register")}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </Link>

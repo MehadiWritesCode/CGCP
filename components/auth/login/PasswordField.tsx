@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import type { UseFormRegister, FieldErrors } from "react-hook-form";
 import type { LoginFormData } from "@/lib/schemas/auth/login";
+import { useT } from "@/lib/i18n/client";
 
 interface PasswordFieldProps {
   register: UseFormRegister<LoginFormData>;
@@ -32,20 +33,21 @@ export function PasswordField({
   errors,
   disabled,
 }: PasswordFieldProps) {
+  const t = useT();
   const [showPassword, setShowPassword] = useState(false);
 
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <Label htmlFor="password" className="text-sm text-gray-700">
-          পাসওয়ার্ড
+          {t("auth.password")}
         </Label>
         <Link
           href="/forgot-password"
           className="text-xs text-green-600 hover:underline"
           tabIndex={disabled ? -1 : undefined}
         >
-          পাসওয়ার্ড ভুলে গেছেন?
+          {t("login.forgot")}
         </Link>
       </div>
 
@@ -53,7 +55,7 @@ export function PasswordField({
         <Input
           id="password"
           type={showPassword ? "text" : "password"}
-          placeholder="পাসওয়ার্ড লিখুন"
+          placeholder={t("auth.passwordPlaceholder")}
           className="h-12 pr-11"
           autoComplete="current-password"
           aria-invalid={!!errors.password}
@@ -65,7 +67,9 @@ export function PasswordField({
           type="button"
           onClick={() => setShowPassword((prev) => !prev)}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-          aria-label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+          aria-label={
+            showPassword ? t("auth.hidePassword") : t("auth.showPassword")
+          }
           tabIndex={-1}
         >
           {showPassword ? (

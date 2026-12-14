@@ -13,26 +13,34 @@
 import type { Metadata } from "next";
 import { Hind_Siliguri } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
+import { I18nProvider } from "@/lib/i18n/client";
+import { getLocale, getT } from "@/lib/i18n/server";
 import "./globals.css";
 
+// "latin" added so English text uses Hind Siliguri too (not only Bangla glyphs)
 const hind = Hind_Siliguri({
   variable: "--font-hind",
-  subsets: ["bengali"],
+  subsets: ["bengali", "latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "CGCP — নাগরিক সরকার সংযোগ প্ল্যাটফর্ম",
-  description: "নাগরিক সমস্যা সমাধানের ডিজিটাল সেতু",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("meta.title"),
+    description: t("meta.description"),
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
+
   return (
     <html
-      lang="bn"
+      lang={locale}
       className={`${hind.variable} h-full`}
       suppressHydrationWarning
     >
@@ -40,8 +48,10 @@ export default function RootLayout({
         className="min-h-full flex flex-col font-[var(--font-hind)] antialiased"
         suppressHydrationWarning
       >
-        {children}
-        <Toaster richColors position="top-right" />
+        <I18nProvider locale={locale}>
+          {children}
+          <Toaster richColors position="top-right" />
+        </I18nProvider>
       </body>
     </html>
   );

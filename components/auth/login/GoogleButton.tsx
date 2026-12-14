@@ -18,19 +18,21 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { loginWithGoogle } from "@/app/(auth)/login/actions";
+import { useT } from "@/lib/i18n/client";
 
 interface GoogleButtonProps {
   disabled?: boolean;
 }
 
 export function GoogleButton({ disabled }: GoogleButtonProps) {
+  const t = useT();
   const [loading, setLoading] = useState(false);
 
   async function handleGoogle() {
     setLoading(true);
     const result = await loginWithGoogle();
     if (result?.error) {
-      toast.error("Google লগইন ব্যর্থ হয়েছে", { description: result.error });
+      toast.error(t("login.googleFailed"), { description: result.error });
       setLoading(false);
     }
   }
@@ -66,7 +68,7 @@ export function GoogleButton({ disabled }: GoogleButtonProps) {
           />
         </svg>
       )}
-      Google দিয়ে প্রবেশ করুন
+      {t("login.google")}
     </Button>
   );
 }

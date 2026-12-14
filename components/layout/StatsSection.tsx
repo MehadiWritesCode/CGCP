@@ -14,18 +14,22 @@ import { Suspense } from "react";
 import Image from "next/image";
 import { FileText, CheckCircle2, Users, TrendingUp } from "lucide-react";
 import { getHomeStats } from "@/lib/queries/homeStats";
+import { getLocale } from "@/lib/i18n/server";
+import { createT, localizeDigits } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/config";
 
-function toBengaliNumber(n: number): string {
-  const bengaliDigits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  return String(n).replace(/\d/g, (d) => bengaliDigits[parseInt(d)]);
-}
-
-function formatStat(value: number, isPercent = false): string {
-  if (isPercent) return `${toBengaliNumber(Math.round(value))}%`;
+function formatStat(value: number, locale: Locale, isPercent = false): string {
+  if (isPercent) return `${localizeDigits(Math.round(value), locale)}%`;
   if (value >= 1000) {
-    return `${toBengaliNumber(Math.floor(value / 1000) * 1000)}+`;
+    const rounded = Math.floor(value / 1000) * 1000;
+    // English gets a thousands separator (12,000+); Bangla keeps Bangla digits
+    const text =
+      locale === "en"
+        ? rounded.toLocaleString("en-US")
+        : localizeDigits(rounded, locale);
+    return `${text}+`;
   }
-  return toBengaliNumber(value);
+  return localizeDigits(value, locale);
 }
 
 function StatsSkeleton() {
@@ -43,28 +47,29 @@ function StatsSkeleton() {
 }
 
 async function StatsNumbers() {
-  const stats = await getHomeStats();
+  const [stats, locale] = await Promise.all([getHomeStats(), getLocale()]);
+  const t = createT(locale);
 
   const statItems = [
     {
       icon: FileText,
-      label: "মোট রিপোর্ট",
-      value: stats ? formatStat(stats.total_reports) : "—",
+      label: t("stats.total"),
+      value: stats ? formatStat(stats.total_reports, locale) : "—",
     },
     {
       icon: CheckCircle2,
-      label: "সমাধান হয়েছে",
-      value: stats ? formatStat(stats.resolved_reports) : "—",
+      label: t("stats.resolved"),
+      value: stats ? formatStat(stats.resolved_reports, locale) : "—",
     },
     {
       icon: Users,
-      label: "নিবন্ধিত নাগরিক",
-      value: stats ? formatStat(stats.total_citizens) : "—",
+      label: t("stats.citizens"),
+      value: stats ? formatStat(stats.total_citizens, locale) : "—",
     },
     {
       icon: TrendingUp,
-      label: "সমাধানের হার",
-      value: stats ? formatStat(stats.resolution_rate, true) : "—",
+      label: t("stats.rate"),
+      value: stats ? formatStat(stats.resolution_rate, locale, true) : "—",
     },
   ];
 

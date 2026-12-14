@@ -19,45 +19,47 @@ import {
   ArrowRight,
   ShoppingCart,
 } from "lucide-react";
+import { getT } from "@/lib/i18n/server";
 
-const publicServices = [
-  {
-    icon: ShoppingCart,
-    label: "বাজার দর",
-    sub: "নিত্যপ্রয়োজনীয় পণ্যের মূল্য তালিকা",
-    href: "/services/bazar-dor",
-    color: "text-amber-600",
-    bg: "bg-amber-50",
-    border: "hover:border-amber-200",
-  },
-  {
-    icon: Hospital,
-    label: "হাসপাতাল খুঁজুন",
-    sub: "কাছের হাসপাতাল ও ক্লিনিক",
-    href: "/services/hospitals",
-    color: "text-green-600",
-    bg: "bg-green-50",
-    border: "hover:border-green-200",
-  },
-  {
-    icon: Phone,
-    label: "জরুরি সেবা",
-    sub: "ফায়ার, পুলিশ, অ্যাম্বুলেন্স",
-    href: "/services/emergency",
-    color: "text-red-600",
-    bg: "bg-red-50",
-    border: "hover:border-red-200",
-  },
-];
+export default async function QuickAccess() {
+  const t = await getT();
+  const publicServices = [
+    {
+      icon: ShoppingCart,
+      label: t("quick.bazar"),
+      sub: t("quick.bazarSub"),
+      href: "/services/bazar-dor",
+      color: "text-amber-600",
+      bg: "bg-amber-50",
+      border: "hover:border-amber-200",
+    },
+    {
+      icon: Hospital,
+      label: t("quick.hospital"),
+      sub: t("quick.hospitalSub"),
+      href: "/services/hospitals",
+      color: "text-green-600",
+      bg: "bg-green-50",
+      border: "hover:border-green-200",
+    },
+    {
+      icon: Phone,
+      label: t("quick.emergency"),
+      sub: t("quick.emergencySub"),
+      href: "/services/emergency",
+      color: "text-red-600",
+      bg: "bg-red-50",
+      border: "hover:border-red-200",
+    },
+  ];
 
-export default function QuickAccess() {
   return (
     <section className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Services */}
         <div className="lg:col-span-2 flex flex-col gap-3">
           <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest">
-            জনসেবা — লগইন ছাড়াই
+            {t("quick.heading")}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {publicServices.map((s) => (
@@ -109,16 +111,15 @@ export default function QuickAccess() {
                 <Bot className="w-6 h-6 text-white" />
               </div>
               <h3 className="font-bold text-gray-900 text-base leading-snug mb-2">
-                CGCP AI সহায়ক
+                {t("quick.aiTitle")}
               </h3>
               <p className="text-gray-600 text-xs leading-relaxed">
-                আইন, স্বাস্থ্য, কৃষি ও শিক্ষা বিষয়ে যেকোনো প্রশ্ন — বিনামূল্যে,
-                লগইন ছাড়াই
+                {t("quick.aiDesc")}
               </p>
             </div>
 
             <div className="relative mt-5 flex items-center gap-2 text-green-700 text-sm font-semibold">
-              জিজ্ঞেস করুন
+              {t("quick.aiCta")}
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </div>
           </div>

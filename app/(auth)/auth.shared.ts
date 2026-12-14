@@ -15,6 +15,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { redirect } from "next/navigation";
+import { getT } from "@/lib/i18n/server";
 
 // ── Shared Google OAuth ───────────────────────────────────────────
 // Used by both login and register — identical flow
@@ -40,7 +41,9 @@ export async function guardTurnstile(
 ): Promise<{ error: string } | null> {
   const token = formData.get("cf-turnstile-response") as string | null;
   const isHuman = await verifyTurnstile(token);
-  if (!isHuman)
-    return { error: "ক্যাপচা যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।" };
+  if (!isHuman) {
+    const t = await getT();
+    return { error: t("server.captchaFailed") };
+  }
   return null;
 }

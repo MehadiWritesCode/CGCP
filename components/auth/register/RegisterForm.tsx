@@ -12,11 +12,10 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Turnstile } from "@marsidev/react-turnstile";
@@ -27,25 +26,15 @@ import {
   registerWithEmail,
   registerWithGoogle,
 } from "@/app/(auth)/register/actions";
-
-const schema = z
-  .object({
-    full_name: z.string().min(2, "নাম কমপক্ষে ২ অক্ষরের হতে হবে").max(100),
-    email: z.string().email("সঠিক ইমেইল দিন"),
-    phone: z
-      .string()
-      .regex(/^(\+880|880|0)?1[3-9]\d{8}$/, "সঠিক বাংলাদেশি নম্বর দিন"),
-    password: z.string().min(6, "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে"),
-    confirm_password: z.string(),
-  })
-  .refine((d) => d.password === d.confirm_password, {
-    message: "পাসওয়ার্ড মিলছে না",
-    path: ["confirm_password"],
-  });
-
-type FormData = z.infer<typeof schema>;
+import {
+  createRegisterSchema,
+  type RegisterFormData as FormData,
+} from "@/lib/schemas/auth/register";
+import { useT } from "@/lib/i18n/client";
 
 export function RegisterForm() {
+  const t = useT();
+  const schema = useMemo(() => createRegisterSchema(t), [t]);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -68,7 +57,7 @@ export function RegisterForm() {
   const onSubmit: SubmitHandler<FormData> = async (data) => {
     // Guard: captcha must be solved before submitting
     if (!captchaToken) {
-      toast.error("ক্যাপচা সম্পন্ন করুন");
+      toast.error(t("auth.captchaRequired"));
       return;
     }
 
@@ -93,7 +82,7 @@ export function RegisterForm() {
       });
       resetCaptcha();
     } else if (result?.error) {
-      toast.error("নিবন্ধন ব্যর্থ হয়েছে", { description: result.error });
+      toast.error(t("register.failed"), { description: result.error });
       resetCaptcha();
     } else {
       setSubmitted(true);
@@ -106,7 +95,7 @@ export function RegisterForm() {
     setGoogleLoading(true);
     const result = await registerWithGoogle();
     if (result?.error) {
-      toast.error("Google নিবন্ধন ব্যর্থ হয়েছে", {
+      toast.error(t("register.googleFailed"), {
         description: result.error,
       });
       setGoogleLoading(false);
@@ -119,11 +108,10 @@ export function RegisterForm() {
       <div className="text-center space-y-3 py-4">
         <div className="text-4xl">✅</div>
         <h2 className="text-lg font-semibold text-gray-900">
-          নিবন্ধন সম্পন্ন হয়েছে
+          {t("register.doneTitle")}
         </h2>
         <p className="text-sm text-gray-500">
-          আপনার ইমেইলে একটি যাচাইকরণ লিংক পাঠানো হয়েছে। লিংকে ক্লিক করে
-          অ্যাকাউন্ট সক্রিয় করুন।
+          {t("register.doneDesc")}
         </p>
       </div>
     );
@@ -161,7 +149,7 @@ export function RegisterForm() {
             />
           </svg>
         )}
-        Google দিয়ে নিবন্ধন করুন
+        {t("register.google")}
       </Button>
 
       {/* Divider */}
@@ -170,7 +158,9 @@ export function RegisterForm() {
           <span className="w-full border-t border-gray-200" />
         </div>
         <div className="relative flex justify-center text-xs">
-          <span className="bg-white px-2 text-gray-400">অথবা ইমেইল দিয়ে</span>
+          <span className="bg-white px-2 text-gray-400">
+            {t("auth.orEmail")}
+          </span>
         </div>
       </div>
 
@@ -178,33 +168,33 @@ export function RegisterForm() {
         {[
           {
             id: "full_name",
-            label: "পূর্ণ নাম",
+            label: t("auth.fullName"),
             type: "text",
-            placeholder: "আপনার পূর্ণ নাম লিখুন",
+            placeholder: t("auth.fullNamePlaceholder"),
           },
           {
             id: "email",
-            label: "ইমেইল",
+            label: t("auth.email"),
             type: "email",
-            placeholder: "আপনার ইমেইল লিখুন",
+            placeholder: t("auth.emailPlaceholder"),
           },
           {
             id: "phone",
-            label: "মোবাইল নম্বর",
+            label: t("auth.phone"),
             type: "tel",
             placeholder: "01XXXXXXXXX",
           },
           {
             id: "password",
-            label: "পাসওয়ার্ড",
+            label: t("auth.password"),
             type: "password",
-            placeholder: "পাসওয়ার্ড লিখুন",
+            placeholder: t("auth.passwordPlaceholder"),
           },
           {
             id: "confirm_password",
-            label: "পাসওয়ার্ড নিশ্চিত করুন",
+            label: t("auth.confirmPassword"),
             type: "password",
-            placeholder: "আবার পাসওয়ার্ড লিখুন",
+            placeholder: t("auth.confirmPasswordPlaceholder"),
           },
         ].map(({ id, label, type, placeholder }) => (
           <div key={id} className="space-y-1.5">
@@ -235,7 +225,7 @@ export function RegisterForm() {
           onExpire={() => setCaptchaToken(null)}
           onError={() => {
             setCaptchaToken(null);
-            toast.error("ক্যাপচা লোড ব্যর্থ হয়েছে। পেজ রিফ্রেশ করুন।");
+            toast.error(t("auth.captchaLoadFailed"));
           }}
           options={{ language: "auto" }}
         />
@@ -249,21 +239,21 @@ export function RegisterForm() {
           {loading ? (
             <span className="flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
-              নিবন্ধন হচ্ছে...
+              {t("register.submitting")}
             </span>
           ) : (
-            "নিবন্ধন করুন"
+            t("register.submit")
           )}
         </Button>
       </form>
 
       <p className="text-center text-sm text-gray-500">
-        ইতিমধ্যে অ্যাকাউন্ট আছে?{" "}
+        {t("register.haveAccount")}{" "}
         <Link
           href="/login"
           className="text-green-600 font-medium hover:underline"
         >
-          প্রবেশ করুন
+          {t("register.loginLink")}
         </Link>
       </p>
     </div>

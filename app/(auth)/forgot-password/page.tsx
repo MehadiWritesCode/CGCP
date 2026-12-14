@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,14 +23,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
-
-const schema = z.object({
-  email: z.string().email("সঠিক ইমেইল দিন"),
-});
-
-type FormData = z.infer<typeof schema>;
+import { useT } from "@/lib/i18n/client";
 
 export default function ForgotPasswordPage() {
+  const t = useT();
+  const schema = useMemo(
+    () => z.object({ email: z.string().email(t("v.email")) }),
+    [t],
+  );
+  type FormData = z.infer<typeof schema>;
+
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
 
@@ -49,7 +51,7 @@ export default function ForgotPasswordPage() {
     });
 
     if (error) {
-      toast.error("ব্যর্থ হয়েছে", { description: error.message });
+      toast.error(t("auth.failed"), { description: error.message });
       setLoading(false);
       return;
     }
@@ -63,17 +65,19 @@ export default function ForgotPasswordPage() {
       <CardHeader className="space-y-1 pb-4">
         <div className="flex items-center gap-2 mb-2">
           <div className="w-8 h-8 rounded-md bg-green-600 flex items-center justify-center">
-            <span className="text-white text-sm font-bold">স</span>
+            <span className="text-white text-sm font-bold">
+              {t("auth.brandMark")}
+            </span>
           </div>
           <span className="text-sm font-semibold text-gray-700 tracking-wide">
             CGCP
           </span>
         </div>
         <h1 className="text-2xl font-semibold text-gray-900">
-          পাসওয়ার্ড পুনরুদ্ধার
+          {t("forgot.title")}
         </h1>
         <p className="text-sm text-gray-500">
-          আপনার ইমেইলে পুনরুদ্ধারের লিংক পাঠানো হবে
+          {t("forgot.subtitle")}
         </p>
       </CardHeader>
 
@@ -84,14 +88,16 @@ export default function ForgotPasswordPage() {
               <span className="text-2xl">📧</span>
             </div>
             <div>
-              <p className="font-medium text-gray-800">ইমেইল পাঠানো হয়েছে!</p>
+              <p className="font-medium text-gray-800">
+                {t("forgot.sentTitle")}
+              </p>
               <p className="text-sm text-gray-500 mt-1">
-                আপনার ইমেইল চেক করুন এবং লিংকে ক্লিক করুন।
+                {t("forgot.sentDesc")}
               </p>
             </div>
             <Link href="/login">
               <Button variant="outline" className="w-full h-11 text-sm mt-2">
-                লগইন পেজে ফিরুন
+                {t("forgot.backToLogin")}
               </Button>
             </Link>
           </div>
@@ -99,12 +105,12 @@ export default function ForgotPasswordPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="email" className="text-sm text-gray-700">
-                ইমেইল
+                {t("auth.email")}
               </Label>
               <Input
                 id="email"
                 type="email"
-                placeholder="আপনার ইমেইল লিখুন"
+                placeholder={t("auth.emailPlaceholder")}
                 className="h-11"
                 {...register("email")}
               />
@@ -121,17 +127,17 @@ export default function ForgotPasswordPage() {
               {loading ? (
                 <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
-                "লিংক পাঠান"
+                t("forgot.send")
               )}
             </Button>
 
             <p className="text-center text-sm text-gray-500">
-              মনে পড়েছে?{" "}
+              {t("forgot.remembered")}{" "}
               <Link
                 href="/login"
                 className="text-green-600 font-medium hover:underline"
               >
-                প্রবেশ করুন
+                {t("login.submit")}
               </Link>
             </p>
           </form>

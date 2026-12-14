@@ -13,7 +13,7 @@
 // components/auth/login/LoginForm.tsx
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useForm, type SubmitHandler, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,12 +23,15 @@ import { Turnstile } from "@marsidev/react-turnstile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { loginSchema, type LoginFormData } from "@/lib/schemas/auth/login";
+import { createLoginSchema, type LoginFormData } from "@/lib/schemas/auth/login";
+import { useT } from "@/lib/i18n/client";
 import { PasswordField } from "./PasswordField";
 import { GoogleButton } from "./GoogleButton";
 import { loginWithEmail } from "@/app/(auth)/login/actions";
 
 export function LoginForm() {
+  const t = useT();
+  const loginSchema = useMemo(() => createLoginSchema(t), [t]);
   const [loading, setLoading] = useState(false);
   const [serverBlocked, setServerBlocked] = useState(false);
   const [serverRemaining, setServerRemaining] = useState<number | null>(null);
@@ -56,15 +59,15 @@ export function LoginForm() {
 
   const onSubmit: SubmitHandler<LoginFormData> = async (data) => {
     if (isBlocked) {
-      toast.error("অনেকবার চেষ্টা করা হয়েছে", {
-        description: "কিছুক্ষণ পরে আবার চেষ্টা করুন",
+      toast.error(t("login.tooMany"), {
+        description: t("login.tryLater"),
       });
       return;
     }
 
     // Guard: captcha must be solved before submitting
     if (!captchaToken) {
-      toast.error("ক্যাপচা সম্পন্ন করুন");
+      toast.error(t("auth.captchaRequired"));
       return;
     }
 
@@ -81,7 +84,7 @@ export function LoginForm() {
 
     if (result?.blocked) {
       setServerBlocked(true);
-      toast.error("অনেকবার ভুল চেষ্টা", { description: result.error });
+      toast.error(t("login.tooManyWrong"), { description: result.error });
       resetCaptcha();
     } else if (result?.fieldError) {
       setClientAttempts((p) => p + 1);
@@ -100,7 +103,7 @@ export function LoginForm() {
       // Reset captcha after every failed attempt
       resetCaptcha();
     } else if (result?.error) {
-      toast.error("লগইন ব্যর্থ হয়েছে", { description: result.error });
+      toast.error(t("login.failed"), { description: result.error });
       resetCaptcha();
     }
 
@@ -120,8 +123,7 @@ export function LoginForm() {
           className="rounded-lg bg-yellow-50 border border-yellow-200 px-3 py-2.5 text-xs text-yellow-700"
           role="alert"
         >
-          ⚠️ আর {effectiveRemaining}টি চেষ্টা বাকি আছে। এরপর সাময়িকভাবে লক হয়ে
-          যাবে।
+          {t("login.attemptsLeft", { n: effectiveRemaining })}
         </div>
       )}
 
@@ -131,9 +133,9 @@ export function LoginForm() {
           className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-xs text-red-700"
           role="alert"
         >
-          🔒 অনেকবার ভুল চেষ্টার কারণে সাময়িকভাবে বন্ধ।{" "}
+          {t("login.blocked")}{" "}
           <Link href="/forgot-password" className="font-medium underline">
-            পাসওয়ার্ড রিসেট করুন
+            {t("login.resetPassword")}
           </Link>
         </div>
       )}
@@ -146,7 +148,9 @@ export function LoginForm() {
           <span className="w-full border-t border-gray-200" />
         </div>
         <div className="relative flex justify-center text-xs">
-          <span className="bg-white px-2 text-gray-400">অথবা ইমেইল দিয়ে</span>
+          <span className="bg-white px-2 text-gray-400">
+            {t("auth.orEmail")}
+          </span>
         </div>
       </div>
 
@@ -154,12 +158,12 @@ export function LoginForm() {
         {/* Email field */}
         <div className="space-y-1.5">
           <Label htmlFor="email" className="text-sm text-gray-700">
-            ইমেইল
+            {t("auth.email")}
           </Label>
           <Input
             id="email"
             type="email"
-            placeholder="আপনার ইমেইল লিখুন"
+            placeholder={t("auth.emailPlaceholder")}
             className="h-12"
             autoComplete="email"
             aria-invalid={!!errors.email}
@@ -194,7 +198,7 @@ export function LoginForm() {
             htmlFor="rememberMe"
             className="text-sm text-gray-600 cursor-pointer select-none"
           >
-            আমাকে মনে রাখুন
+            {t("login.remember")}
           </Label>
         </div>
 
@@ -207,7 +211,7 @@ export function LoginForm() {
             onExpire={() => setCaptchaToken(null)}
             onError={() => {
               setCaptchaToken(null);
-              toast.error("ক্যাপচা লোড ব্যর্থ হয়েছে। পেজ রিফ্রেশ করুন।");
+              toast.error(t("auth.captchaLoadFailed"));
             }}
             options={{ language: "auto" }}
           />
@@ -223,21 +227,21 @@ export function LoginForm() {
           {loading ? (
             <span className="flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
-              প্রবেশ করা হচ্ছে...
+              {t("login.signingIn")}
             </span>
           ) : (
-            "প্রবেশ করুন"
+            t("login.submit")
           )}
         </Button>
       </form>
 
       <p className="text-center text-sm text-gray-500">
-        অ্যাকাউন্ট নেই?{" "}
+        {t("login.noAccount")}{" "}
         <Link
           href="/register"
           className="text-green-600 font-medium hover:underline"
         >
-          নিবন্ধন করুন
+          {t("login.registerLink")}
         </Link>
       </p>
     </div>

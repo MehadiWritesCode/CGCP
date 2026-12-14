@@ -14,7 +14,8 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { loginSchema } from "@/lib/schemas/auth/login";
+import { createLoginSchema } from "@/lib/schemas/auth/login";
+import { getT } from "@/lib/i18n/server";
 import { headers } from "next/headers";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
@@ -64,6 +65,8 @@ async function getUserDashboardPath(userId: string): Promise<string> {
 export async function loginWithEmail(
   formData: FormData,
 ): Promise<LoginActionResult | never> {
+  const t = await getT();
+
   try {
     // Turnstile check via shared guard
     const captchaError = await guardTurnstile(formData);
@@ -77,8 +80,7 @@ export async function loginWithEmail(
       const result = await ratelimit.limit(ip);
       if (!result.success) {
         return {
-          error:
-            "অনেকবার ভুল চেষ্টার কারণে সাময়িকভাবে বন্ধ। ১৫ মিনিট পরে চেষ্টা করুন।",
+          error: t("server.rateLimited"),
           blocked: true,
         };
       }
@@ -94,7 +96,7 @@ export async function loginWithEmail(
       rememberMe: formData.get("rememberMe") === "on",
     };
 
-    const parsed = loginSchema.safeParse(raw);
+    const parsed = createLoginSchema(t).safeParse(raw);
     if (!parsed.success) {
       const fieldErrors = parsed.error.flatten().fieldErrors;
       return {
@@ -115,13 +117,13 @@ export async function loginWithEmail(
     if (error) {
       console.error("Supabase signIn error:", error.message, error.status);
       return {
-        fieldError: { password: "ইমেইল বা পাসওয়ার্ড সঠিক নয়" },
+        fieldError: { password: t("server.badCredentials") },
         remaining,
       };
     }
 
     if (!data.user?.id) {
-      return { error: "লগইন ব্যর্থ হয়েছে, আবার চেষ্টা করুন।" };
+      return { error: t("server.loginFailed") };
     }
 
     let dashboardPath = "/dashboard";
@@ -145,7 +147,7 @@ export async function loginWithEmail(
       throw err;
     }
     console.error("Unexpected error in loginWithEmail:", err);
-    return { error: "একটি অপ্রত্যাশিত সমস্যা হয়েছে। আবার চেষ্টা করুন।" };
+    return { error: t("server.unexpected") };
   }
 }
 

@@ -12,11 +12,16 @@
 
 // lib/schemas/auth/login.ts
 import { z } from "zod";
+import type { Translator } from "@/lib/i18n/translate";
 
-export const loginSchema = z.object({
-  email: z.string().email("সঠিক ইমেইল দিন"),
-  password: z.string().min(6, "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে"),
-  rememberMe: z.boolean().default(false),
-});
+// Factory: pass the translator so validation messages follow the language.
+//   client: createLoginSchema(useT())      server: createLoginSchema(await getT())
+export function createLoginSchema(t: Translator) {
+  return z.object({
+    email: z.string().email(t("v.email")),
+    password: z.string().min(6, t("v.passwordMin")),
+    rememberMe: z.boolean().default(false),
+  });
+}
 
-export type LoginFormData = z.infer<typeof loginSchema>;
+export type LoginFormData = z.infer<ReturnType<typeof createLoginSchema>>;

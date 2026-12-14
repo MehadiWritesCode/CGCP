@@ -18,61 +18,63 @@ import {
   ShieldCheck,
   Bell,
 } from "lucide-react";
+import { getT } from "@/lib/i18n/server";
 
-const features = [
-  {
-    icon: MapPin,
-    title: "সমস্যা রিপোর্ট করুন",
-    desc: "ছবি ও ভিডিওসহ যেকোনো নাগরিক সমস্যা সরাসরি সংশ্লিষ্ট বিভাগে পাঠান।",
-    color: "text-green-600",
-    bg: "bg-green-50",
-  },
-  {
-    icon: Bot,
-    title: "AI যাচাইকরণ",
-    desc: "কৃত্রিম বুদ্ধিমত্তা দিয়ে রিপোর্ট যাচাই করা হয়, যা প্রতারণামূলক রিপোর্ট ঠেকায়।",
-    color: "text-purple-600",
-    bg: "bg-purple-50",
-  },
-  {
-    icon: BarChart3,
-    title: "স্বচ্ছ পরিসংখ্যান",
-    desc: "কতটি সমস্যা সমাধান হয়েছে তা সবাই দেখতে পারে — জবাবদিহিতা নিশ্চিত।",
-    color: "text-blue-600",
-    bg: "bg-blue-50",
-  },
-  {
-    icon: MessageCircle,
-    title: "AI চ্যাটবট",
-    desc: "আইন, স্বাস্থ্য, কৃষি ও শিক্ষা বিষয়ে যেকোনো প্রশ্নের উত্তর পান।",
-    color: "text-green-600",
-    bg: "bg-green-50",
-  },
-  {
-    icon: ShieldCheck,
-    title: "জরুরি সেবা",
-    desc: "কাছের হাসপাতাল, ফায়ার সার্ভিস ও পুলিশ স্টেশন খুঁজে পান সহজেই।",
-    color: "text-red-500",
-    bg: "bg-red-50",
-  },
-  {
-    icon: Bell,
-    title: "রিয়েল-টাইম আপডেট",
-    desc: "আপনার রিপোর্টের অগ্রগতি সম্পর্কে তাৎক্ষণিক বিজ্ঞপ্তি পান।",
-    color: "text-amber-600",
-    bg: "bg-amber-50",
-  },
-];
+export default async function FeaturesSection() {
+  const t = await getT();
+  const features = [
+    {
+      icon: MapPin,
+      title: t("features.reportTitle"),
+      desc: t("features.reportDesc"),
+      color: "text-green-600",
+      bg: "bg-green-50",
+    },
+    {
+      icon: Bot,
+      title: t("features.verifyTitle"),
+      desc: t("features.verifyDesc"),
+      color: "text-purple-600",
+      bg: "bg-purple-50",
+    },
+    {
+      icon: BarChart3,
+      title: t("features.statsTitle"),
+      desc: t("features.statsDesc"),
+      color: "text-blue-600",
+      bg: "bg-blue-50",
+    },
+    {
+      icon: MessageCircle,
+      title: t("features.chatbotTitle"),
+      desc: t("features.chatbotDesc"),
+      color: "text-green-600",
+      bg: "bg-green-50",
+    },
+    {
+      icon: ShieldCheck,
+      title: t("features.emergencyTitle"),
+      desc: t("features.emergencyDesc"),
+      color: "text-red-500",
+      bg: "bg-red-50",
+    },
+    {
+      icon: Bell,
+      title: t("features.updatesTitle"),
+      desc: t("features.updatesDesc"),
+      color: "text-amber-600",
+      bg: "bg-amber-50",
+    },
+  ];
 
-export default function FeaturesSection() {
   return (
     <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-20">
       <div className="text-center mb-8 sm:mb-10">
         <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-2">
-          সুবিধাসমূহ
+          {t("features.eyebrow")}
         </p>
         <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
-          কেন CGCP ব্যবহার করবেন?
+          {t("features.heading")}
         </h2>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">

@@ -13,6 +13,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { getT } from "@/lib/i18n/server";
 import {
   ArrowRight,
   Bot,
@@ -22,13 +23,14 @@ import {
   Eye,
 } from "lucide-react";
 
-const features = [
-  { icon: ShieldCheck, label: "AI দিয়ে যাচাইকৃত রিপোর্ট" },
-  { icon: MapPin, label: "লাইভ স্ট্যাটাস ট্র্যাকিং" },
-  { icon: Eye, label: "সম্পূর্ণ স্বচ্ছতা" },
-];
+export default async function HeroSection() {
+  const t = await getT();
+  const features = [
+    { icon: ShieldCheck, label: t("hero.chipVerified") },
+    { icon: MapPin, label: t("hero.chipTracking") },
+    { icon: Eye, label: t("hero.chipTransparency") },
+  ];
 
-export default function HeroSection() {
   return (
     <section className="relative overflow-hidden bg-white">
       {/* One background image for every screen size (it used to be two <Image>s:
@@ -74,30 +76,28 @@ export default function HeroSection() {
           {/* Badge */}
           <div className="inline-flex items-center gap-2 bg-green-50 text-green-700 border border-green-200 text-xs font-medium px-3 py-1.5 rounded-full mb-5">
             <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse inline-block shrink-0" />
-            🇧🇩 বাংলাদেশ সরকারের ডিজিটাল নাগরিক সেবা
+            {t("hero.badge")}
           </div>
 
           {/* Headline */}
           <h1 className="text-[1.85rem] sm:text-4xl md:text-[2.75rem] font-bold text-gray-900 leading-[1.2] mb-4">
-            নাগরিক ও সরকারের মধ্যে{" "}
+            {t("hero.titleA")}{" "}
             <span className="text-green-600 relative inline-block">
-              সেতুবন্ধন
+              {t("hero.titleB")}
               <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-green-300 rounded-full" />
             </span>
           </h1>
 
           {/* Subtext */}
           <p className="text-gray-600 text-sm sm:text-base leading-relaxed mb-7 max-w-lg">
-            রাস্তার সমস্যা, বিদ্যুৎ বিভ্রাট, অপরাধ বা যেকোনো নাগরিক সমস্যা
-            সরাসরি কর্তৃপক্ষের কাছে পৌঁছে দিন। স্বচ্ছতা ও জবাবদিহিতা নিশ্চিত
-            করুন।
+            {t("hero.sub")}
           </p>
 
           {/* CTAs */}
           <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 mb-8">
             <Link href="/register" className="w-full sm:w-auto">
               <Button className="h-11 w-full sm:w-auto px-7 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold shadow-md shadow-green-200">
-                এখনই শুরু করুন
+                {t("hero.ctaStart")}
                 <ArrowRight className="w-4 h-4 ml-1.5" />
               </Button>
             </Link>
@@ -108,7 +108,7 @@ export default function HeroSection() {
                 className="h-11 w-full sm:w-auto px-5 text-sm text-green-700 border-green-200 bg-white/80 backdrop-blur hover:bg-green-50 gap-2"
               >
                 <Bot className="w-4 h-4" />
-                AI সহায়তা নিন
+                {t("hero.ctaAi")}
               </Button>
             </Link>
 
@@ -118,7 +118,7 @@ export default function HeroSection() {
                 className="h-11 w-full sm:w-auto px-5 text-sm text-green-700 border-green-200 bg-white/80 backdrop-blur hover:bg-green-50 gap-2"
               >
                 <BarChart2 className="w-4 h-4" />
-                পরিসংখ্যান দেখুন
+                {t("hero.ctaStats")}
               </Button>
             </Link>
           </div>
