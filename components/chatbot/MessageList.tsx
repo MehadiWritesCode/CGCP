@@ -12,13 +12,19 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useEffect, useRef, useState } from "react";
-import { Bot, User, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { User, Volume2, VolumeX } from "lucide-react";
+import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import type { Message } from "./ChatInterface";
 import { useT } from "@/lib/i18n/client";
 
-const SUGGESTION_KEYS = ["cb.suggest1", "cb.suggest2", "cb.suggest3", "cb.suggest4"] as const;
+const SUGGESTIONS = [
+  { key: "cb.suggest1", emoji: "⚖️", tint: "bg-indigo-50" },
+  { key: "cb.suggest2", emoji: "🏥", tint: "bg-rose-50" },
+  { key: "cb.suggest3", emoji: "🌾", tint: "bg-amber-50" },
+  { key: "cb.suggest4", emoji: "📚", tint: "bg-sky-50" },
+] as const;
 
 const currentAudios: HTMLAudioElement[] = [];
 
@@ -67,30 +73,31 @@ function stopSpeaking() {
 interface Props {
   messages: Message[];
   loading: boolean;
+  voiceEnabled: boolean;
   onSuggestion: (text: string) => void;
 }
 
 export default function MessageList({
   messages,
   loading,
+  voiceEnabled,
   onSuggestion,
 }: Props) {
   const t = useT();
   const endRef = useRef<HTMLDivElement>(null);
   const unlockedRef = useRef(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
-  const voiceEnabledRef = useRef(true);
+  const voiceEnabledRef = useRef(voiceEnabled);
 
   // autoplay unlock
   useEffect(() => {
     const firstUser = messages.find((m) => m.role === "user");
-    if (firstUser && !unlockedRef.current) {
+    if (firstUser && !unlockedRef.current && voiceEnabledRef.current) {
       unlockedRef.current = true;
       const silent = new Audio("/api/tts?text=.");
       silent.volume = 0;
       silent.play().catch(() => {});
     }
-  }, [messages]);
+  }, [messages, voiceEnabled]);
 
   useEffect(() => {
     voiceEnabledRef.current = voiceEnabled;
@@ -106,55 +113,44 @@ export default function MessageList({
     }
   }, [messages]);
 
-  function toggleVoice() {
-    setVoiceEnabled((v) => !v);
-  }
-
   return (
-    <div className="flex-1 overflow-y-auto px-3 md:px-6 py-4 space-y-4 overscroll-contain scrollbar-hide">
-      {/* Voice toggle button */}
-      <div className="flex justify-end sticky top-0 z-10 pb-1">
-        <button
-          onClick={toggleVoice}
-          className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-all ${
-            voiceEnabled
-              ? "bg-green-50 border-green-200 text-green-600"
-              : "bg-gray-100 border-gray-200 text-gray-400"
-          }`}
-        >
-          {voiceEnabled ? (
-            <>
-              <Volume2 className="w-3.5 h-3.5" /> {t("cb.voiceOn")}
-            </>
-          ) : (
-            <>
-              <VolumeX className="w-3.5 h-3.5" /> {t("cb.voiceOff")}
-            </>
-          )}
-        </button>
-      </div>
-
+    <div className="flex-1 overflow-y-auto px-3 md:px-6 py-4 overscroll-contain scrollbar-hide">
+      <div className="max-w-3xl mx-auto w-full space-y-4">
       {messages.length === 0 && (
-        <div className="flex flex-col items-center justify-center h-full text-center space-y-5 py-8">
-          <div className="w-14 h-14 rounded-2xl bg-green-100 flex items-center justify-center">
-            <Bot className="w-7 h-7 text-green-600" />
+        <div className="flex flex-col items-center text-center space-y-4 md:space-y-6 pt-2 md:pt-[8vh] pb-4">
+          <div className="w-28 h-20 md:w-36 md:h-24 rounded-3xl bg-white border border-green-100 shadow-sm flex items-center justify-center p-1.5">
+            <Image
+              src="/logo.png"
+              alt="CGCP"
+              width={256}
+              height={171}
+              priority
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
-            <h2 className="font-semibold text-gray-800">{t("cb.title")}</h2>
-            <p className="text-sm text-gray-400 mt-1 max-w-xs">
+            <h2 className="text-lg md:text-2xl font-semibold text-gray-800">
+              {t("cb.title")}
+            </h2>
+            <p className="text-sm md:text-base text-gray-600 mt-1.5 max-w-xs md:max-w-sm mx-auto">
               {t("cb.welcomeSub")}
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-sm">
-            {SUGGESTION_KEYS.map((key) => {
+          <div className="grid grid-cols-2 gap-2.5 md:gap-3 w-full max-w-xl">
+            {SUGGESTIONS.map(({ key, emoji, tint }) => {
               const q = t(key);
               return (
                 <button
                   key={key}
                   onClick={() => onSuggestion(q)}
-                  className="text-xs text-left px-3 py-2.5 bg-white border border-gray-200 rounded-xl hover:border-green-300 hover:bg-green-50 transition-all text-gray-600"
+                  className="flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-3 text-[13px] md:text-[15px] leading-snug text-left p-3 md:px-4 md:py-3.5 bg-white border border-gray-200 rounded-2xl hover:border-green-400 hover:shadow-md transition-all text-gray-700"
                 >
-                  {q}
+                  <span
+                    className={`w-9 h-9 rounded-xl ${tint} flex items-center justify-center text-lg shrink-0`}
+                  >
+                    {emoji}
+                  </span>
+                  <span className="flex-1">{q}</span>
                 </button>
               );
             })}
@@ -168,8 +164,8 @@ export default function MessageList({
           className={`flex gap-2.5 ${msg.role === "user" ? "justify-end" : "justify-start"}`}
         >
           {msg.role === "assistant" && (
-            <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center shrink-0 mt-0.5">
-              <Bot className="w-3.5 h-3.5 text-green-600" />
+            <div className="w-8 h-8 rounded-full bg-white border border-green-100 flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">
+              <Image src="/logo.png" alt="CGCP" width={32} height={21} className="w-7 h-7 object-contain" />
             </div>
           )}
           <div
@@ -185,13 +181,13 @@ export default function MessageList({
               <div className="flex gap-2 mt-1.5">
                 <button
                   onClick={() => speak(msg.content)}
-                  className="flex items-center gap-1 text-[10px] text-gray-400 hover:text-green-600 transition-colors"
+                  className="flex items-center gap-1 text-xs text-gray-500 hover:text-green-600 transition-colors"
                 >
                   <Volume2 className="w-3 h-3" /> {t("cb.listenAgain")}
                 </button>
                 <button
                   onClick={stopSpeaking}
-                  className="flex items-center gap-1 text-[10px] text-gray-400 hover:text-red-500 transition-colors"
+                  className="flex items-center gap-1 text-xs text-gray-500 hover:text-red-500 transition-colors"
                 >
                   <VolumeX className="w-3 h-3" /> {t("cb.stop")}
                 </button>
@@ -208,9 +204,9 @@ export default function MessageList({
 
       {loading && (
         <div className="flex gap-2.5 justify-start">
-          <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center shrink-0 mt-0.5">
-            <Bot className="w-3.5 h-3.5 text-green-600" />
-          </div>
+          <div className="w-8 h-8 rounded-full bg-white border border-green-100 flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">
+            <Image src="/logo.png" alt="CGCP" width={32} height={21} className="w-7 h-7 object-contain" />
+            </div>
           <div className="bg-white border border-gray-100 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
             <div className="flex items-center gap-1">
               {[0, 150, 300].map((delay) => (
@@ -226,6 +222,7 @@ export default function MessageList({
       )}
 
       <div ref={endRef} />
+      </div>
     </div>
   );
 }

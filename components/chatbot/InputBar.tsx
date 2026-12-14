@@ -99,57 +99,61 @@ export default function InputBar({
   }
 
   return (
-    <div className="bg-white border-t border-gray-100 px-3 py-2.5 shrink-0">
-      <div className="flex items-center gap-2 max-w-3xl mx-auto">
-        {supported && (
+    <div className="bg-[#f6fbf7] px-3 pt-2 pb-3 shrink-0">
+      <div className="max-w-3xl mx-auto">
+        <div className="flex items-center gap-2 bg-white border border-green-200 rounded-3xl shadow-md shadow-green-900/5 p-1.5 focus-within:border-green-400 focus-within:ring-2 focus-within:ring-green-100 transition-all">
+          {supported && (
+            <button
+              type="button"
+              onClick={recording ? stopRecording : startRecording}
+              disabled={loading}
+              aria-label="Voice input"
+              className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                recording
+                  ? "bg-red-500 hover:bg-red-600 animate-pulse"
+                  : "bg-green-50 hover:bg-green-100 disabled:opacity-50"
+              }`}
+            >
+              {recording ? (
+                <Square className="w-4 h-4 text-white fill-white" />
+              ) : (
+                <Mic className="w-5 h-5 text-green-600" />
+              )}
+            </button>
+          )}
+
+          <Input
+            ref={onFocusRef}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                onSend();
+              }
+            }}
+            placeholder={recording ? t("cb.placeholderRec") : t("cb.placeholder")}
+            className="flex-1 h-11 border-0 shadow-none bg-transparent text-base focus-visible:ring-0 focus-visible:border-0"
+            disabled={loading || recording}
+          />
+
           <button
-            type="button"
-            onClick={recording ? stopRecording : startRecording}
-            disabled={loading}
-            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-              recording
-                ? "bg-red-500 hover:bg-red-600 animate-pulse"
-                : "bg-gray-100 hover:bg-gray-200 disabled:opacity-50"
-            }`}
+            onClick={onSend}
+            disabled={loading || !value.trim() || recording}
+            aria-label="Send"
+            className="w-11 h-11 rounded-full bg-green-600 hover:bg-green-700 disabled:bg-green-200 flex items-center justify-center shrink-0 transition-colors"
           >
-            {recording ? (
-              <Square className="w-4 h-4 text-white fill-white" />
+            {loading ? (
+              <Loader2 className="w-4 h-4 text-white animate-spin" />
             ) : (
-              <Mic className="w-4 h-4 text-gray-500" />
+              <Send className="w-4 h-4 text-white" />
             )}
           </button>
-        )}
-
-        <Input
-          ref={onFocusRef}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              onSend();
-            }
-          }}
-          placeholder={recording ? t("cb.placeholderRec") : t("cb.placeholder")}
-          className="flex-1 h-11 rounded-xl border-gray-200 text-sm bg-gray-50 focus:bg-white"
-          disabled={loading || recording}
-        />
-
-        <button
-          onClick={onSend}
-          disabled={loading || !value.trim() || recording}
-          className="w-11 h-11 rounded-xl bg-green-600 hover:bg-green-700 disabled:bg-gray-200 flex items-center justify-center shrink-0 transition-colors"
-        >
-          {loading ? (
-            <Loader2 className="w-4 h-4 text-white animate-spin" />
-          ) : (
-            <Send className="w-4 h-4 text-white" />
-          )}
-        </button>
+        </div>
+        <p className="text-center text-xs text-gray-500 mt-2">
+          {t("cb.disclaimer")}
+        </p>
       </div>
-      <p className="text-center text-[10px] text-gray-300 mt-1.5">
-        {t("cb.disclaimer")}
-      </p>
     </div>
   );
 }

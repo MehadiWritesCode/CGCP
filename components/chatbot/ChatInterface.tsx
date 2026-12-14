@@ -13,7 +13,7 @@
  */
 
 import { useState, useRef, useEffect } from "react";
-import { MessageSquare, ArrowLeft, Bot } from "lucide-react";
+import { Menu, ArrowLeft, Volume2, VolumeX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { sendChatMessage } from "@/app/chatbot/actions";
 import MessageList from "./MessageList";
@@ -77,6 +77,7 @@ export default function ChatInterface() {
   const [loading, setLoading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false); // off by default
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const t = useT();
@@ -187,6 +188,7 @@ export default function ChatInterface() {
           setDrawerOpen(false);
         }}
         onDelete={handleDelete}
+        onBack={() => router.back()}
       />
 
       <div className="flex" style={{ height: "100dvh" }}>
@@ -198,49 +200,72 @@ export default function ChatInterface() {
           onNewChat={handleNewChat}
         />
 
-        <div className="flex flex-col flex-1 bg-gray-50 min-w-0">
-          <div className="bg-white px-3 pt-3 pb-2 flex items-center justify-between shrink-0">
-            <button
-              onClick={() => setDrawerOpen(true)}
-              className={`md:hidden w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
-                drawerOpen ? "bg-green-100" : "hover:bg-gray-100"
-              }`}
-            >
-              <MessageSquare
-                className={`w-5 h-5 ${drawerOpen ? "text-green-600" : "text-gray-600"}`}
-              />
-            </button>
+        <div className="flex flex-col flex-1 bg-[#f6fbf7] min-w-0">
+          <header className="bg-white border-b border-green-100 shrink-0">
+            <div className="px-3 pt-3 pb-2 flex items-center justify-between gap-2">
+              {/* Mobile: open history */}
+              <button
+                onClick={() => setDrawerOpen(true)}
+                aria-label={t("cb.menu")}
+                title={t("cb.menu")}
+                className="md:hidden w-10 h-10 rounded-xl flex items-center justify-center hover:bg-green-50 active:bg-green-100 transition-colors"
+              >
+                <Menu className="w-5 h-5 text-gray-700" />
+              </button>
 
-            <div className="flex items-center gap-2 mx-auto md:mx-0">
-              <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center md:hidden">
-                <Bot className="w-4 h-4 text-green-600" />
-              </div>
-              <span className="text-sm font-semibold text-gray-800">
+              <span className="flex-1 text-center md:text-left text-base font-semibold text-gray-800 truncate">
                 {t("cb.title")}
               </span>
-            </div>
 
-            <div className="flex items-center gap-1.5">
-              <LanguageToggle />
+              {/* Voice (read-aloud) toggle — off by default */}
               <button
-                onClick={() => router.back()}
-                className="w-9 h-9 rounded-xl hover:bg-gray-100 flex items-center justify-center transition-colors"
+                onClick={() => setVoiceEnabled((v) => !v)}
+                aria-label={t("cb.voiceToggle")}
+                aria-pressed={voiceEnabled}
+                title={t("cb.voiceToggle")}
+                className={`h-10 w-10 md:w-auto md:px-3 rounded-xl flex items-center justify-center gap-1.5 text-sm shrink-0 transition-colors ${
+                  voiceEnabled
+                    ? "bg-green-100 text-green-700"
+                    : "text-gray-500 hover:bg-green-50"
+                }`}
               >
-                <ArrowLeft className="w-5 h-5 text-gray-600" />
+                {voiceEnabled ? (
+                  <Volume2 className="w-5 h-5" />
+                ) : (
+                  <VolumeX className="w-5 h-5" />
+                )}
+                <span className="hidden md:inline">
+                  {voiceEnabled ? t("cb.voiceOn") : t("cb.voiceOff")}
+                </span>
               </button>
-            </div>
-          </div>
 
-          <div className="bg-white px-3 pb-2 shrink-0">
-            <TopicPills
-              active={activeSession?.topic ?? "general"}
-              onChange={(topic) => update(activeId, { topic })}
-            />
-          </div>
+              {/* Desktop only: language + back (on mobile they live in the menu) */}
+              <div className="hidden md:flex items-center gap-1.5 shrink-0 md:ml-2">
+                <LanguageToggle />
+                <button
+                  onClick={() => router.back()}
+                  aria-label={t("cb.back")}
+                  title={t("cb.back")}
+                  className="h-10 px-3 rounded-xl hover:bg-green-50 flex items-center justify-center gap-1.5 text-sm text-gray-600 transition-colors"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                  <span>{t("cb.back")}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="px-3 pb-2.5 md:px-4">
+              <TopicPills
+                active={activeSession?.topic ?? "general"}
+                onChange={(topic) => update(activeId, { topic })}
+              />
+            </div>
+          </header>
 
           <MessageList
             messages={activeSession?.messages ?? []}
             loading={loading}
+            voiceEnabled={voiceEnabled}
             onSuggestion={(text) => {
               setInput(text);
               inputRef.current?.focus();
