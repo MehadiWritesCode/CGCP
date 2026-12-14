@@ -45,21 +45,44 @@ import {
 import { useT } from "@/lib/i18n/client";
 import type { Translator } from "@/lib/i18n/translate";
 
-const buildNavItems = (t: Translator) => [
-  { label: t("cnav.dashboard"), href: "/dashboard", icon: LayoutDashboard },
-  { label: t("cnav.report"), href: "/report/new", icon: FilePlus },
-  { label: t("cnav.myReports"), href: "/report/history", icon: FileText },
-  { label: t("cnav.chatbot"), href: "/chatbot", icon: MessageSquare },
-  { label: t("cnav.contact"), href: "/chat", icon: MessagesSquare },
-  { label: t("cnav.notifications"), href: "/notifications", icon: Bell },
-  { label: t("cnav.hospitals"), href: "/services/hospitals", icon: Hospital },
-  { label: t("cnav.emergency"), href: "/services/emergency", icon: Phone },
-  { label: t("cnav.complaints"), href: "/services/complaints", icon: FileWarning },
+const buildNavGroups = (t: Translator) => [
+  {
+    title: t("cnav.group.main"),
+    items: [
+      { label: t("cnav.dashboard"), href: "/dashboard", icon: LayoutDashboard },
+      { label: t("cnav.report"), href: "/report/new", icon: FilePlus },
+      { label: t("cnav.myReports"), href: "/report/history", icon: FileText },
+    ],
+  },
+  {
+    title: t("cnav.group.support"),
+    items: [
+      { label: t("cnav.chatbot"), href: "/chatbot", icon: MessageSquare },
+      { label: t("cnav.contact"), href: "/chat", icon: MessagesSquare },
+      { label: t("cnav.notifications"), href: "/notifications", icon: Bell },
+    ],
+  },
+  {
+    title: t("cnav.group.services"),
+    items: [
+      {
+        label: t("cnav.hospitals"),
+        href: "/services/hospitals",
+        icon: Hospital,
+      },
+      { label: t("cnav.emergency"), href: "/services/emergency", icon: Phone },
+      {
+        label: t("cnav.complaints"),
+        href: "/services/complaints",
+        icon: FileWarning,
+      },
+    ],
+  },
 ];
 
 export function Sidebar() {
   const t = useT();
-  const navItems = buildNavItems(t);
+  const navGroups = buildNavGroups(t);
   const pathname = usePathname();
   const router = useRouter();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -82,16 +105,16 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="hidden md:flex flex-col w-64 min-h-screen bg-white border-r border-gray-100 fixed left-0 top-0 z-30">
+      <aside className="hidden md:flex flex-col w-64 h-screen bg-white border-r border-gray-100 fixed left-0 top-0 z-30">
         {/* Logo */}
-        <div className="px-6 py-5 border-b border-gray-100">
-          <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-md overflow-hidden shrink-0">
+        <div className="h-16 px-6 flex items-center border-b border-gray-100 shrink-0">
+          <Link href="/dashboard" className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-md overflow-hidden shrink-0">
               <Image
                 src="/logo.png"
                 alt="CGCP Logo"
-                width={32}
-                height={32}
+                width={36}
+                height={36}
                 className="w-full h-full object-cover"
               />
             </div>
@@ -99,61 +122,75 @@ export function Sidebar() {
               <p className="font-semibold text-gray-900 text-sm leading-none">
                 CGCP
               </p>
-              <p className="text-xs text-gray-400 mt-0.5">
-                {t("nav.portal")}
-              </p>
+              <p className="text-xs text-gray-500 mt-1">{t("nav.portal")}</p>
             </div>
           </Link>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-          {navItems.map((item) => {
-            const active =
-              pathname === item.href || pathname.startsWith(item.href + "/");
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all",
-                  active
-                    ? "bg-green-50 text-green-700 font-medium"
-                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
-                )}
-              >
-                <PendingIcon
-                  icon={item.icon}
-                  className={cn(
-                    "w-4 h-4 shrink-0",
-                    active ? "text-green-600" : "text-gray-400",
-                  )}
-                />
-                {item.label}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+          {navGroups.map((group) => (
+            <div key={group.title}>
+              <p className="px-3 mb-1.5 text-xs font-semibold text-gray-400">
+                {group.title}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active =
+                    pathname === item.href ||
+                    pathname.startsWith(item.href + "/");
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[15px] font-medium transition-all",
+                        active
+                          ? "bg-green-50 text-green-700 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-r before:bg-green-600"
+                          : "text-gray-700 hover:bg-gray-50 hover:text-gray-900",
+                      )}
+                    >
+                      <PendingIcon
+                        icon={item.icon}
+                        className={cn(
+                          "w-[18px] h-[18px] shrink-0",
+                          active ? "text-green-600" : "text-gray-400",
+                        )}
+                      />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         {/* Bottom */}
-        <div className="px-3 py-4 border-t border-gray-100 space-y-0.5">
+        <div className="px-3 py-4 border-t border-gray-100 space-y-0.5 shrink-0">
           <Link
             href="/profile"
             className={cn(
-              "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all",
+              "flex items-center gap-3 px-3 py-2.5 rounded-lg text-[15px] font-medium transition-all",
               pathname === "/profile"
-                ? "bg-green-50 text-green-700 font-medium"
-                : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
+                ? "bg-green-50 text-green-700"
+                : "text-gray-700 hover:bg-gray-50 hover:text-gray-900",
             )}
           >
-            <PendingIcon icon={User} className="w-4 h-4 shrink-0 text-gray-400" />
+            <PendingIcon
+              icon={User}
+              className={cn(
+                "w-[18px] h-[18px] shrink-0",
+                pathname === "/profile" ? "text-green-600" : "text-gray-400",
+              )}
+            />
             {t("cnav.profile")}
           </Link>
           <button
             onClick={() => setShowLogoutConfirm(true)}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-600 hover:bg-red-50 hover:text-red-600 transition-all"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[15px] font-medium text-gray-700 hover:bg-red-50 hover:text-red-600 transition-all"
           >
-            <LogOut className="w-4 h-4 shrink-0 text-gray-400" />
+            <LogOut className="w-[18px] h-[18px] shrink-0 text-gray-400" />
             {t("cnav.logout")}
           </button>
         </div>

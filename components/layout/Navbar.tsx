@@ -13,6 +13,7 @@
  */
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,8 +36,15 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  const toggleMenu = () => setIsOpen(!isOpen);
+  const router = useRouter();
+
+  const toggleMenu = () => setIsOpen((v) => !v);
   const closeMenu = () => setIsOpen(false);
+
+  // The mobile menu links mount all at once when the menu opens. Letting
+  // <Link> auto-prefetch them at that moment blocks the main thread and makes
+  // the menu feel laggy, so we prefetch only when a link is actually touched.
+  const warm = (href: string) => () => router.prefetch(href);
 
   // UI only: add a shadow and stronger blur after the page is scrolled
   useEffect(() => {
@@ -58,10 +66,12 @@ export default function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ${
+      // backdrop-filter is expensive to repaint (and impossible to animate
+      // smoothly) on phones, so it is desktop-only and never transitioned.
+      className={`fixed top-0 left-0 right-0 z-50 border-b transition-[background-color,border-color,box-shadow] duration-200 sm:backdrop-blur-md ${
         scrolled || isOpen
-          ? "bg-white/90 backdrop-blur-xl border-green-100 shadow-sm shadow-green-900/5"
-          : "bg-white/70 backdrop-blur-md border-transparent"
+          ? "bg-white border-green-100 shadow-sm shadow-green-900/5"
+          : "bg-white/95 sm:bg-white/70 border-transparent"
       }`}
     >
       {/* Thin brand accent line on top */}
@@ -145,19 +155,19 @@ export default function Navbar() {
 
         {/* Mobile: language toggle + hamburger */}
         <div className="sm:hidden flex items-center gap-2">
-        <LanguageToggle />
-        <button
-          onClick={toggleMenu}
-          className={`sm:hidden flex items-center justify-center w-10 h-10 rounded-xl border transition-colors ${
-            isOpen
-              ? "bg-green-50 border-green-200 text-green-700"
-              : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
-          }`}
-          aria-label={t("nav.toggleMenu")}
-          aria-expanded={isOpen}
-        >
-          {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+          <LanguageToggle />
+          <button
+            onClick={toggleMenu}
+            className={`sm:hidden flex items-center justify-center w-10 h-10 rounded-xl border transition-[background-color,border-color,transform] active:scale-95 touch-manipulation ${
+              isOpen
+                ? "bg-green-50 border-green-200 text-green-700"
+                : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
+            }`}
+            aria-label={t("nav.toggleMenu")}
+            aria-expanded={isOpen}
+          >
+            {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </nav>
 
@@ -166,17 +176,23 @@ export default function Navbar() {
         <>
           {/* Dim backdrop: tap outside to close */}
           <div
-            className="sm:hidden fixed inset-0 top-16 bg-gray-900/20 backdrop-blur-[2px] -z-10"
+            className="sm:hidden fixed inset-0 top-16 bg-gray-900/30 -z-10"
             onClick={closeMenu}
             aria-hidden="true"
           />
 
-          <div className="sm:hidden relative overflow-hidden bg-white border-t border-green-100 shadow-xl shadow-green-900/10 animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="sm:hidden relative overflow-hidden bg-white border-t border-green-100 shadow-xl shadow-green-900/10 animate-in fade-in slide-in-from-top-2 duration-150">
             {/* Soft decorative glow */}
-            <div className="pointer-events-none absolute -right-16 -top-16 w-48 h-48 rounded-full bg-green-100/70 blur-3xl" />
+            <div className="pointer-events-none absolute -right-16 -top-16 w-48 h-48 rounded-full bg-[radial-gradient(circle,rgba(187,247,208,0.7),transparent_70%)]" />
 
             <div className="relative max-w-7xl mx-auto px-4 py-4 space-y-3">
-              <Link href="/chatbot" onClick={closeMenu} className="block">
+              <Link
+                href="/chatbot"
+                prefetch={false}
+                onTouchStart={warm("/chatbot")}
+                onClick={closeMenu}
+                className="block"
+              >
                 <div className="flex items-center gap-3 p-3 rounded-2xl border border-green-100 bg-gradient-to-br from-green-50 via-white to-emerald-50 hover:border-green-300 transition-colors">
                   <div className="w-10 h-10 rounded-xl bg-green-600 flex items-center justify-center shadow-sm shadow-green-200 shrink-0">
                     <Bot className="w-5 h-5 text-white" />
@@ -185,9 +201,7 @@ export default function Navbar() {
                     <p className="text-sm font-semibold text-gray-900">
                       {t("nav.help")}
                     </p>
-                    <p className="text-xs text-gray-500">
-                      {t("nav.helpSub")}
-                    </p>
+                    <p className="text-xs text-gray-500">{t("nav.helpSub")}</p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
                 </div>
@@ -209,14 +223,24 @@ export default function Navbar() {
               <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent" />
 
               <div className="grid grid-cols-2 gap-2.5">
-                <Link href="/login" onClick={closeMenu}>
+                <Link
+                  href="/login"
+                  prefetch={false}
+                  onTouchStart={warm("/login")}
+                  onClick={closeMenu}
+                >
                   <button className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-700 bg-white border border-gray-200 hover:border-green-300 hover:text-green-700 rounded-xl transition-colors">
                     <LogIn className="w-4 h-4" />
                     {t("nav.login")}
                   </button>
                 </Link>
 
-                <Link href="/register" onClick={closeMenu}>
+                <Link
+                  href="/register"
+                  prefetch={false}
+                  onTouchStart={warm("/register")}
+                  onClick={closeMenu}
+                >
                   <button className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 rounded-xl shadow-md shadow-green-600/25 transition-all">
                     {t("nav.register")}
                     <ArrowRight className="w-4 h-4" />

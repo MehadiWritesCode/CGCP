@@ -34,7 +34,9 @@ interface DashboardContentProps {
 
 function Shimmer({ className }: { className?: string }) {
   return (
-    <div className={`bg-gray-100 rounded-lg animate-pulse ${className ?? ""}`} />
+    <div
+      className={`bg-gray-100 rounded-lg animate-pulse ${className ?? ""}`}
+    />
   );
 }
 
@@ -89,7 +91,7 @@ export async function DashboardContent({
   const firstName = profile.full_name?.split(" ")[0] ?? t("dash.citizen");
 
   return (
-    <main className="flex-1 w-full max-w-5xl mx-auto px-4 md:px-6 pt-4 md:pt-6 pb-2 md:pb-6 space-y-4 md:space-y-6">
+    <main className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 pt-4 md:pt-6 pb-2 md:pb-6 space-y-4 md:space-y-6">
       {/* Welcome + CTA */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

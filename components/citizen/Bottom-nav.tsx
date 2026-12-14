@@ -74,7 +74,11 @@ const buildMoreItems = (t: Translator) => [
   { label: t("cnav.notifications"), href: "/notifications", icon: Bell },
   { label: t("cnav.hospitals"), href: "/services/hospitals", icon: Hospital },
   { label: t("cnav.emergency"), href: "/services/emergency", icon: Phone },
-  { label: t("cnav.complaints"), href: "/services/complaints", icon: FileWarning },
+  {
+    label: t("cnav.complaints"),
+    href: "/services/complaints",
+    icon: FileWarning,
+  },
   { label: t("cnav.profile"), href: "/profile", icon: User },
 ];
 
@@ -93,7 +97,7 @@ function NavLink({
     <Link
       href={href}
       className={cn(
-        "flex flex-col items-center gap-1 py-1.5 rounded-xl transition-all duration-150 active:scale-90",
+        "flex flex-col items-center gap-1 py-1.5 rounded-xl transition-[transform,background-color] duration-150 active:scale-90 touch-manipulation",
         active ? "bg-green-50" : "bg-transparent",
       )}
     >
@@ -125,7 +129,7 @@ const NavSheetTrigger = React.forwardRef<
       ref={ref}
       {...props}
       className={cn(
-        "flex flex-col items-center gap-1 py-1.5 w-full rounded-xl transition-all duration-150 active:scale-90 outline-none",
+        "flex flex-col items-center gap-1 py-1.5 w-full rounded-xl transition-[transform,background-color] duration-150 active:scale-90 outline-none touch-manipulation",
         active ? "bg-green-50" : "bg-transparent",
       )}
     >
@@ -163,12 +167,19 @@ function SheetRow({
   active: boolean;
   onNavigate: () => void;
 }) {
+  const router = useRouter();
   return (
     <Link
       href={href}
+      // Sheet rows mount all at once when the sheet opens. Letting <Link>
+      // auto-prefetch every row at that moment blocks the main thread and
+      // makes the open animation stutter, so prefetch only when tapped.
+      prefetch={false}
+      onTouchStart={() => router.prefetch(href)}
+      onPointerEnter={() => router.prefetch(href)}
       onClick={onNavigate}
       className={cn(
-        "flex items-center gap-3 px-5 py-3.5 active:bg-gray-50 transition-colors",
+        "flex items-center gap-3 px-5 py-3.5 active:bg-gray-50 transition-colors touch-manipulation",
         active && "bg-green-50",
       )}
     >

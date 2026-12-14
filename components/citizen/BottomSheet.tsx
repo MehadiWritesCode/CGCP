@@ -57,6 +57,7 @@ function BottomSheetContent({
   className,
   children,
   showHandle = true,
+  onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showHandle?: boolean;
@@ -66,8 +67,15 @@ function BottomSheetContent({
       <BottomSheetOverlay />
       <DialogPrimitive.Content
         data-slot="bottom-sheet-content"
+        // No description needed; silences Radix's a11y warning
+        aria-describedby={undefined}
+        // Don't auto-focus the first link on open (causes focus ring + extra work mid-animation)
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          onOpenAutoFocus?.(e);
+        }}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 flex max-h-[80vh] flex-col rounded-t-2xl bg-white pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] shadow-2xl outline-none duration-200 data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom",
+          "fixed inset-x-0 bottom-0 z-50 flex max-h-[80vh] flex-col rounded-t-2xl bg-white pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] shadow-2xl outline-none will-change-transform duration-150 data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom",
           className,
         )}
         {...props}
