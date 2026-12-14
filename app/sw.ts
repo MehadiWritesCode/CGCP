@@ -48,7 +48,7 @@ serwist.addEventListeners();
 
 // ---- Push Notification handlers ----
 self.addEventListener("push", (event) => {
-  let data: { title?: string; body?: string; url?: string } = {};
+  let data: { title?: string; body?: string; url?: string; tag?: string } = {};
   try {
     data = event.data?.json() ?? {};
   } catch {
@@ -61,6 +61,8 @@ self.addEventListener("push", (event) => {
     icon: "/icon-192.png",
     badge: "/icon-192.png",
     data: { url: data.url ?? "/" },
+    // Same tag replaces the previous notification instead of stacking
+    ...(data.tag ? { tag: data.tag } : {}),
   };
 
   event.waitUntil(self.registration.showNotification(title, options));
@@ -69,13 +71,15 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = (event.notification.data?.url as string) ?? "/";
+  // client.url is absolute, so compare against the absolute form of the target
+  const target = new URL(url, self.location.origin).href;
 
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clientList) => {
         for (const client of clientList) {
-          if (client.url === url && "focus" in client) {
+          if (client.url === target && "focus" in client) {
             return client.focus();
           }
         }

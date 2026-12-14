@@ -19,6 +19,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { sendMessage, setTypingStatus } from "@/lib/chat/actions";
 import type { ChatMessage } from "@/hooks/useChatMessages";
+import { prepareImageForUpload } from "@/lib/media/compressImage";
 
 interface ChatInputProps {
   conversationId: string;
@@ -75,13 +76,20 @@ export function ChatInput({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const uploadImage = async (file: File): Promise<string | null> => {
+  const uploadImage = async (original: File): Promise<string | null> => {
+    // Resize/compress in the browser first (also strips GPS). Phone photos are
+    // often 3-8 MB, which is slow and costly on mobile data.
+    const file = await prepareImageForUpload(original);
     const ext = file.name.split(".").pop();
     const path = `${conversationId}/${Date.now()}.${ext}`;
 
     const { error } = await supabase.storage
       .from("chat-media")
-      .upload(path, file, { cacheControl: "3600", upsert: false });
+      .upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type || undefined,
+      });
 
     if (error) {
       console.error("[chat] Image upload failed:", error.message);

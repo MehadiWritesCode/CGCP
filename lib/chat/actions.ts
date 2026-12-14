@@ -12,6 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
@@ -43,6 +44,13 @@ interface ChatMessage {
   isRead: boolean;
   createdAt: string;
 }
+
+interface ConversationHistoryPage {
+  messages: ChatMessage[];
+  hasMore: boolean;
+}
+
+const HISTORY_PAGE_SIZE = 40;
 
 // ─────────────────────────────────────────────
 // Get or create a conversation between the current citizen and a department
@@ -131,40 +139,38 @@ export async function getMyConversations(): Promise<ConversationSummary[]> {
       ...new Set(conversations.map((c) => c.department_id)),
     ];
 
-    const [{ data: citizens }, { data: departments }] = await Promise.all([
+    const [
+      { data: citizens },
+      { data: departments },
+      { data: previews, error: previewError },
+    ] = await Promise.all([
       supabase.from("profiles").select("id, full_name").in("id", citizenIds),
       supabase
         .from("departments")
         .select("id, name, type")
         .in("id", departmentIds),
+      // Last-message preview + unread count computed in the database (one
+      // round trip, no message rows transferred). See the SQL migration.
+      supabase.rpc("get_conversation_previews", {
+        p_conversation_ids: conversations.map((c) => c.id),
+      }),
     ]);
+
+    if (previewError) {
+      // Degrade gracefully (no previews/badges) instead of an empty chat list
+      console.error("[chat] get_conversation_previews failed:", previewError);
+    }
 
     const citizenMap = new Map(citizens?.map((c) => [c.id, c.full_name]) || []);
     const deptMap = new Map(
       departments?.map((d) => [d.id, { name: d.name, type: d.type }]) || [],
     );
 
-    // Last message preview + unread count per conversation
-    const conversationIds = conversations.map((c) => c.id);
-    const { data: recentMessages } = await supabase
-      .from("chat_messages")
-      .select("conversation_id, content, sender_id, is_read, created_at")
-      .in("conversation_id", conversationIds)
-      .order("created_at", { ascending: false });
-
     const previewMap = new Map<string, string | null>();
     const unreadMap = new Map<string, number>();
-
-    for (const msg of recentMessages || []) {
-      if (!previewMap.has(msg.conversation_id)) {
-        previewMap.set(msg.conversation_id, msg.content);
-      }
-      if (!msg.is_read && msg.sender_id !== user.id) {
-        unreadMap.set(
-          msg.conversation_id,
-          (unreadMap.get(msg.conversation_id) || 0) + 1,
-        );
-      }
+    for (const p of previews ?? []) {
+      previewMap.set(p.conversation_id, p.last_message_preview);
+      unreadMap.set(p.conversation_id, Number(p.unread_count) || 0);
     }
 
     return conversations.map((c) => {
@@ -192,20 +198,32 @@ export async function getMyConversations(): Promise<ConversationSummary[]> {
 // ─────────────────────────────────────────────
 export async function getConversationHistory(
   conversationId: string,
-): Promise<ChatMessage[]> {
+  options?: { before?: string; limit?: number },
+): Promise<ConversationHistoryPage> {
   const supabase = await createClient();
+  const limit = options?.limit ?? HISTORY_PAGE_SIZE;
 
   try {
-    const { data: messages, error } = await supabase
+    // Newest first so LIMIT keeps the latest messages; reversed below.
+    // `before` = created_at of the oldest message already on screen.
+    let query = supabase
       .from("chat_messages")
       .select(
         "id, conversation_id, sender_id, sender_role, content, media_url, media_type, report_id, is_read, created_at",
       )
       .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: false })
+      .limit(limit + 1);
+
+    if (options?.before) query = query.lt("created_at", options.before);
+
+    const { data: rows, error } = await query;
 
     if (error) throw error;
-    if (!messages || messages.length === 0) return [];
+    if (!rows || rows.length === 0) return { messages: [], hasMore: false };
+
+    const hasMore = rows.length > limit;
+    const messages = (hasMore ? rows.slice(0, limit) : rows).reverse();
 
     const senderIds = [...new Set(messages.map((m) => m.sender_id))];
     const { data: senders } = await supabase
@@ -215,22 +233,25 @@ export async function getConversationHistory(
 
     const senderMap = new Map(senders?.map((s) => [s.id, s.full_name]) || []);
 
-    return messages.map((m) => ({
-      id: m.id,
-      conversationId: m.conversation_id,
-      senderId: m.sender_id,
-      senderRole: m.sender_role,
-      senderName: senderMap.get(m.sender_id) || "Unknown",
-      content: m.content,
-      mediaUrl: m.media_url,
-      mediaType: m.media_type,
-      reportId: m.report_id,
-      isRead: m.is_read,
-      createdAt: m.created_at,
-    }));
+    return {
+      hasMore,
+      messages: messages.map((m) => ({
+        id: m.id,
+        conversationId: m.conversation_id,
+        senderId: m.sender_id,
+        senderRole: m.sender_role,
+        senderName: senderMap.get(m.sender_id) || "Unknown",
+        content: m.content,
+        mediaUrl: m.media_url,
+        mediaType: m.media_type,
+        reportId: m.report_id,
+        isRead: m.is_read,
+        createdAt: m.created_at,
+      })),
+    };
   } catch (error) {
     console.error("[chat] getConversationHistory failed:", error);
-    return [];
+    return { messages: [], hasMore: false };
   }
 }
 
@@ -249,11 +270,18 @@ export async function sendMessage(
 
     if (!user) throw new Error("Not authenticated");
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, full_name")
-      .eq("id", user.id)
-      .single();
+    const [{ data: profile }, { data: conversation }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("role, full_name")
+        .eq("id", user.id)
+        .single(),
+      supabase
+        .from("chat_conversations")
+        .select("citizen_id, department_id")
+        .eq("id", conversationId)
+        .maybeSingle(),
+    ]);
 
     if (!profile) throw new Error("Profile not found");
 
@@ -299,6 +327,29 @@ export async function sendMessage(
         "[chat] Failed to bump last_message_at:",
         updateError.message,
       );
+    }
+
+    // Push the other side AFTER the response is sent, so it never slows the
+    // sender down. Lazy import: a push/VAPID config problem must not be able
+    // to break chat itself.
+    if (conversation) {
+      const pushInput = {
+        conversationId,
+        citizenId: conversation.citizen_id,
+        departmentId: conversation.department_id,
+        senderId: user.id,
+        senderRole,
+        senderName: profile.full_name ?? "",
+        text,
+      };
+      after(async () => {
+        try {
+          const { pushChatMessage } = await import("@/lib/chat/notify");
+          await pushChatMessage(pushInput);
+        } catch (err) {
+          console.error("[chat] push notification failed:", err);
+        }
+      });
     }
 
     // Returned so the sender sees their own message immediately, without

@@ -53,17 +53,25 @@ export function useChatMessages(
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const supabase = createClient();
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   // senderId -> display name. Realtime rows carry only the id, so names are
   // remembered from history / sent messages and looked up once for new senders.
   const namesRef = useRef<Map<string, string>>(new Map());
   const lookingUpRef = useRef<Set<string>>(new Set());
+  const activeConvRef = useRef<string | null>(conversationId);
+
+  useEffect(() => {
+    activeConvRef.current = conversationId;
+  }, [conversationId]);
 
   // Load initial history whenever the conversation changes
   useEffect(() => {
     if (!conversationId) {
       setMessages([]);
+      setHasMore(false);
       setLoading(false);
       return;
     }
@@ -73,12 +81,13 @@ export function useChatMessages(
     namesRef.current = new Map();
     lookingUpRef.current = new Set();
 
-    getConversationHistory(conversationId).then((history) => {
+    getConversationHistory(conversationId).then((page) => {
       if (!cancelled) {
-        for (const m of history) {
+        for (const m of page.messages) {
           if (m.senderName) namesRef.current.set(m.senderId, m.senderName);
         }
-        setMessages(history);
+        setMessages(page.messages);
+        setHasMore(page.hasMore);
         setLoading(false);
         // Mark anything from the other side as read on open
         markMessagesRead(conversationId);
@@ -235,10 +244,48 @@ export function useChatMessages(
     });
   }, []);
 
+  /**
+   * Loads the next older page and prepends it. Resolves true when older
+   * messages were added (the caller uses that to restore its scroll position).
+   */
+  const loadOlder = useCallback(async (): Promise<boolean> => {
+    const oldest = messages[0]?.createdAt;
+    if (!conversationId || !oldest || !hasMore || loadingOlder) return false;
+
+    setLoadingOlder(true);
+    try {
+      const page = await getConversationHistory(conversationId, {
+        before: oldest,
+      });
+      // User switched conversation while this was loading
+      if (activeConvRef.current !== conversationId) return false;
+
+      if (page.messages.length === 0) {
+        setHasMore(false);
+        return false;
+      }
+
+      for (const m of page.messages) {
+        if (m.senderName) namesRef.current.set(m.senderId, m.senderName);
+      }
+      setMessages((prev) => {
+        const have = new Set(prev.map((m) => m.id));
+        return [...page.messages.filter((m) => !have.has(m.id)), ...prev];
+      });
+      setHasMore(page.hasMore);
+      return true;
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [conversationId, messages, hasMore, loadingOlder]);
+
   return {
     messages,
     loading,
     isAnyoneTyping,
     appendOptimisticMessage,
+    hasMore,
+    loadingOlder,
+    loadOlder,
   };
 }

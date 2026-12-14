@@ -12,7 +12,7 @@
 
 import "server-only";
 import webpush from "web-push";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 webpush.setVapidDetails(
   process.env.VAPID_SUBJECT!,
@@ -24,10 +24,15 @@ interface PushPayload {
   title: string;
   body: string;
   url?: string;
+  /** Same tag = the newer notification replaces the older one (no stacking). */
+  tag?: string;
 }
 
 export async function sendPushToUser(userId: string, payload: PushPayload) {
-  const supabase = await createClient();
+  // Admin client: the recipient is usually NOT the signed-in user (e.g. a
+  // department replying to a citizen), and push_subscriptions is protected by
+  // RLS. Safe because this module is server-only.
+  const supabase = await createAdminClient();
 
   const { data: subs, error } = await supabase
     .from("push_subscriptions")

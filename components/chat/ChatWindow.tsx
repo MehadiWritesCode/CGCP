@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, Menu, X, Loader2 } from "lucide-react";
 import { useChatMessages } from "@/hooks/useChatMessages";
 import { MessageBubble } from "@/components/chat/MessageBubble";
@@ -38,14 +38,64 @@ export function ChatWindow({
   onBack,
   onNewChat,
 }: ChatWindowProps) {
-  const { messages, loading, isAnyoneTyping, appendOptimisticMessage } =
-    useChatMessages(conversationId, currentUserId);
+  const {
+    messages,
+    loading,
+    isAnyoneTyping,
+    appendOptimisticMessage,
+    hasMore,
+    loadingOlder,
+    loadOlder,
+  } = useChatMessages(conversationId, currentUserId);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const lastIdRef = useRef<string | null>(null);
+  const restoreRef = useRef<{ height: number; top: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // New conversation -> the first batch should jump to the bottom instantly
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isAnyoneTyping]);
+    lastIdRef.current = null;
+  }, [conversationId]);
+
+  // Scroll rules:
+  //  - older messages were just prepended -> keep the viewport where it was
+  //  - a new last message (first load / sent / received) -> go to the bottom
+  //    (instantly on first load, smoothly afterwards)
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    if (restoreRef.current) {
+      el.scrollTop =
+        el.scrollHeight - restoreRef.current.height + restoreRef.current.top;
+      restoreRef.current = null;
+      return;
+    }
+
+    const lastId = messages.at(-1)?.id ?? null;
+    if (lastId !== lastIdRef.current) {
+      const first = lastIdRef.current === null;
+      lastIdRef.current = lastId;
+      bottomRef.current?.scrollIntoView({
+        behavior: first ? "auto" : "smooth",
+      });
+    }
+  }, [messages]);
+
+  // Typing indicator appearing should also keep the bottom in view
+  useEffect(() => {
+    if (isAnyoneTyping) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [isAnyoneTyping]);
+
+  const handleLoadOlder = async () => {
+    const el = scrollRef.current;
+    if (el) restoreRef.current = { height: el.scrollHeight, top: el.scrollTop };
+    const added = await loadOlder();
+    if (!added) restoreRef.current = null;
+  };
 
   const handleMenuClick = () => {
     setMenuOpen((prev) => !prev);
@@ -92,7 +142,7 @@ export function ChatWindow({
       </div>
 
       {/* Messages */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-3">
         <div className="max-w-2xl mx-auto w-full h-full">
           {loading ? (
             <div className="flex items-center justify-center h-full">
@@ -103,13 +153,30 @@ export function ChatWindow({
               এখনো কোনো বার্তা নেই। কথোপকথন শুরু করুন।
             </div>
           ) : (
-            messages.map((msg) => (
-              <MessageBubble
-                key={msg.id}
-                message={msg}
-                isOwnMessage={msg.senderId === currentUserId}
-              />
-            ))
+            <>
+              {hasMore && (
+                <div className="flex justify-center pb-2">
+                  <button
+                    type="button"
+                    onClick={handleLoadOlder}
+                    disabled={loadingOlder}
+                    className="flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-50 disabled:opacity-60"
+                  >
+                    {loadingOlder && (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    )}
+                    আগের বার্তা দেখুন
+                  </button>
+                </div>
+              )}
+              {messages.map((msg) => (
+                <MessageBubble
+                  key={msg.id}
+                  message={msg}
+                  isOwnMessage={msg.senderId === currentUserId}
+                />
+              ))}
+            </>
           )}
           <TypingIndicator visible={isAnyoneTyping} />
           <div ref={bottomRef} />

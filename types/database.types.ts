@@ -1869,6 +1869,14 @@ export type Database = {
         Returns: boolean;
       };
       geomfromewkt: { Args: { "": string }; Returns: unknown };
+      get_conversation_previews: {
+        Args: { p_conversation_ids: string[] };
+        Returns: {
+          conversation_id: string;
+          last_message_preview: string;
+          unread_count: number;
+        }[];
+      };
       get_my_department: { Args: Record<PropertyKey, never>; Returns: string };
       get_my_role: { Args: Record<PropertyKey, never>; Returns: string };
       gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown };
