@@ -17,6 +17,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -24,6 +25,8 @@ interface ErrorProps {
 }
 
 export default function Error({ error, reset }: ErrorProps) {
+  const t = useT();
+
   useEffect(() => {
     console.error("[app/error]", error);
   }, [error]);
@@ -37,11 +40,10 @@ export default function Error({ error, reset }: ErrorProps) {
 
       {/* Text */}
       <h1 className="text-2xl font-bold text-gray-900 mb-2">
-        কিছু একটা ভুল হয়েছে
+        {t("err.title")}
       </h1>
       <p className="text-gray-500 text-sm leading-relaxed max-w-xs mb-8">
-        সাময়িক সমস্যার কারণে পেজটি লোড হয়নি। আবার চেষ্টা করুন অথবা হোমে ফিরে
-        যান।
+        {t("err.body")}
       </p>
 
       {/* Actions */}
@@ -51,12 +53,12 @@ export default function Error({ error, reset }: ErrorProps) {
           className="w-full gap-2 bg-red-500 hover:bg-red-600"
         >
           <RefreshCw className="w-4 h-4" />
-          আবার চেষ্টা করুন
+          {t("err.retry")}
         </Button>
         <Link href="/" className="w-full">
           <Button variant="outline" className="w-full gap-2">
             <Home className="w-4 h-4" />
-            হোমে যান
+            {t("err.home")}
           </Button>
         </Link>
       </div>

@@ -755,4 +755,13 @@ export const en: Record<keyof typeof bn, string> = {
   "bazar.demoTitle": "Showing demo data",
   "bazar.demoA": "For live data, add price data to the",
   "bazar.demoB": "table.",
+  "nf.title": "Page not found",
+  "nf.body": "The page you are looking for has been moved, or this link is incorrect.",
+  "nf.home": "Go home",
+  "nf.reports": "My reports",
+  "nf.code": "404 — NOT FOUND",
+  "err.title": "Something went wrong",
+  "err.body": "The page could not load because of a temporary problem. Try again or go back home.",
+  "err.retry": "Try again",
+  "err.home": "Go home",
 };

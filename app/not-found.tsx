@@ -14,8 +14,11 @@
 import Link from "next/link";
 import { FileSearch, Home, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getT } from "@/lib/i18n/server";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const t = await getT();
+
   return (
     <div className="flex flex-col min-h-screen bg-gray-50 items-center justify-center px-6 text-center">
       {/* Icon */}
@@ -24,9 +27,9 @@ export default function NotFound() {
       </div>
 
       {/* Text */}
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">পাওয়া যায়নি</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-2">{t("nf.title")}</h1>
       <p className="text-gray-500 text-sm leading-relaxed max-w-xs mb-8">
-        আপনি যে পেজটি খুঁজছেন সেটি সরিয়ে ফেলা হয়েছে, অথবা এই লিঙ্কটি সঠিক নয়।
+        {t("nf.body")}
       </p>
 
       {/* Actions */}
@@ -34,19 +37,19 @@ export default function NotFound() {
         <Link href="/" className="w-full">
           <Button className="w-full gap-2 bg-blue-600 hover:bg-blue-700">
             <Home className="w-4 h-4" />
-            হোমে যান
+            {t("nf.home")}
           </Button>
         </Link>
         <Link href="/report/history" className="w-full">
           <Button variant="outline" className="w-full gap-2">
             <ArrowLeft className="w-4 h-4" />
-            রিপোর্ট তালিকা
+            {t("nf.reports")}
           </Button>
         </Link>
       </div>
 
       {/* Error code */}
-      <p className="mt-10 text-xs text-gray-300 font-mono">404 — NOT FOUND</p>
+      <p className="mt-10 text-xs text-gray-300 font-mono">{t("nf.code")}</p>
     </div>
   );
 }

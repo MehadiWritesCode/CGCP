@@ -101,7 +101,8 @@ export default function LanguageToggle({
 
       <DropdownMenuContent
         align="end"
-        className="min-w-40 rounded-xl p-1.5 shadow-lg ring-1 ring-green-200 outline-none focus:outline-none focus-visible:outline-none"
+        sideOffset={8}
+        className="z-[100] min-w-40 rounded-xl border border-green-200 !bg-white p-1.5 text-gray-700 opacity-100 shadow-xl ring-1 ring-green-200 outline-none focus:outline-none focus-visible:outline-none"
       >
         {OPTIONS.map((o) => {
           const active = o.value === locale;
@@ -110,10 +111,10 @@ export default function LanguageToggle({
               key={o.value}
               lang={o.value}
               onSelect={() => choose(o.value)}
-              className={`cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm ${
+              className={`cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm focus:bg-green-50 focus:text-green-700 ${
                 active
                   ? "bg-green-50 font-semibold text-green-700"
-                  : "text-gray-700"
+                  : "bg-white text-gray-700"
               }`}
             >
               <Flag locale={o.value} />
