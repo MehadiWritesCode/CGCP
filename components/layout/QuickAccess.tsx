@@ -14,7 +14,7 @@ import Link from "next/link";
 import {
   Hospital,
   Phone,
-  Bot,
+  Sparkles,
   ChevronRight,
   ArrowRight,
   ShoppingCart,
@@ -108,7 +108,7 @@ export default async function QuickAccess() {
 
             <div className="relative">
               <div className="w-11 h-11 rounded-xl bg-green-600 flex items-center justify-center mb-4 shadow-sm shadow-green-200">
-                <Bot className="w-6 h-6 text-white" />
+                <Sparkles className="w-6 h-6 text-white" />
               </div>
               <h3 className="font-bold text-gray-900 text-base leading-snug mb-2">
                 {t("quick.aiTitle")}

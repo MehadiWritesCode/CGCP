@@ -284,7 +284,9 @@ export function NewReportForm({
 
       // Files for which the server could not issue an upload slot.
       const slotted = new Set(result.uploads.map((u) => u.index));
-      const missing = mediaFiles.map((_, i) => i).filter((i) => !slotted.has(i));
+      const missing = mediaFiles
+        .map((_, i) => i)
+        .filter((i) => !slotted.has(i));
       setNonRetryable(missing);
       setStatuses(
         mediaFiles.map((_, i) => (slotted.has(i) ? "idle" : "failed")),
@@ -344,7 +346,9 @@ export function NewReportForm({
     { key: "finalizing", label: t("rn.stepFinalize") },
   ];
   const order = ["creating", "uploading", "finalizing"];
-  const currentIdx = order.indexOf(phase === "uploadsFailed" ? "uploading" : phase);
+  const currentIdx = order.indexOf(
+    phase === "uploadsFailed" ? "uploading" : phase,
+  );
 
   return (
     <div className="flex flex-col min-h-screen bg-gray-50">
@@ -374,7 +378,7 @@ export function NewReportForm({
                 (it locks add/remove itself via the `locked` prop). */}
             <fieldset
               disabled={locked}
-              className="space-y-3 min-w-0 border-0 p-0 m-0"
+              className="space-y-3 min-w-0 border-0 p-0"
             >
               <ToggleRow
                 icon={
@@ -407,10 +411,7 @@ export function NewReportForm({
               nonRetryable={nonRetryable}
             />
 
-            <fieldset
-              disabled={locked}
-              className="min-w-0 border-0 p-0 m-0"
-            >
+            <fieldset disabled={locked} className="min-w-0 border-0 p-0">
               <ToggleRow
                 icon={
                   <EyeOff

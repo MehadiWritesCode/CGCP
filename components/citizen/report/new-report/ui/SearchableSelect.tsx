@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import Fuse from "fuse.js";
 import { ChevronDown, Search, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
@@ -46,14 +46,35 @@ export function SearchableSelect({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const fuse = new Fuse(options, {
-    keys: ["label", "labelEn"],
-    threshold: 0.4,
-    includeScore: true,
-  });
+  const fuse = useMemo(
+    () =>
+      new Fuse(options, {
+        keys: ["label", "labelEn"],
+        threshold: 0.25,
+        ignoreLocation: true,
+        minMatchCharLength: 2,
+      }),
+    [options],
+  );
 
-  const results =
-    query.trim() === "" ? options : fuse.search(query).map((r) => r.item);
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+
+    const ranked = options
+      .map((o) => {
+        const names = [o.label.toLowerCase(), (o.labelEn ?? "").toLowerCase()];
+        if (names.some((n) => n.startsWith(q))) return { o, rank: 0 };
+        if (names.some((n) => n.includes(q))) return { o, rank: 1 };
+        return { o, rank: -1 };
+      })
+      .filter((x) => x.rank >= 0)
+      .sort((a, b) => a.rank - b.rank)
+      .map((x) => x.o);
+
+    if (ranked.length > 0) return ranked;
+    return fuse.search(q).map((r) => r.item);
+  }, [query, options, fuse]);
 
   const selected = options.find((o) => o.value === value);
 
@@ -71,10 +92,6 @@ export function SearchableSelect({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 50);
-  }, [open]);
-
   function handleSelect(val: string) {
     onChange(val);
     setOpen(false);
@@ -87,25 +104,56 @@ export function SearchableSelect({
     setQuery("");
   }
 
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (results.length > 0) handleSelect(results[0].value);
+    }
+    if (e.key === "Escape") {
+      setOpen(false);
+      setQuery("");
+      inputRef.current?.blur();
+    }
+  }
+
   return (
     <div ref={containerRef} className="relative">
-      {/* Trigger */}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setOpen((p) => !p)}
-        className={`w-full h-11 px-3 rounded-xl border text-sm flex items-center justify-between gap-2 transition-all bg-white
+      <div
+        onClick={() => {
+          if (disabled) return;
+          setOpen(true);
+          inputRef.current?.focus();
+        }}
+        className={`w-full h-11 px-3 rounded-xl border text-sm flex items-center gap-2 transition-all bg-white
           ${error ? "border-red-300 bg-red-50" : "border-gray-200"}
-          ${disabled ? "opacity-50 cursor-not-allowed bg-gray-50" : "hover:border-gray-300"}
+          ${disabled ? "opacity-50 cursor-not-allowed bg-gray-50" : "hover:border-gray-300 cursor-text"}
           ${open ? "border-green-400 ring-2 ring-green-100" : ""}
         `}
       >
-        <span className={selected ? "text-gray-900" : "text-gray-400"}>
-          {selected ? selected.label : (placeholder ?? t("common.select"))}
-        </span>
+        <Search className="w-4 h-4 text-gray-400 shrink-0" />
+        <input
+          ref={inputRef}
+          type="text"
+          disabled={disabled}
+          value={open ? query : (selected?.label ?? "")}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={handleKeyDown}
+          placeholder={
+            open && selected
+              ? selected.label
+              : (placeholder ?? t("common.select"))
+          }
+          autoComplete="off"
+          className="flex-1 min-w-0 bg-transparent outline-none text-gray-900 placeholder:text-gray-400 disabled:cursor-not-allowed"
+        />
         <div className="flex items-center gap-1 shrink-0">
-          {selected && !disabled && (
+          {(selected || query) && !disabled && (
             <span
+              onMouseDown={(e) => e.preventDefault()}
               onClick={handleClear}
               className="p-0.5 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600 cursor-pointer"
             >
@@ -116,31 +164,10 @@ export function SearchableSelect({
             className={`w-4 h-4 text-gray-400 transition-transform ${open ? "rotate-180" : ""}`}
           />
         </div>
-      </button>
+      </div>
 
-      {/* Dropdown */}
-      {open && (
+      {open && !disabled && (
         <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden">
-          {/* Search input */}
-          <div className="p-2 border-b border-gray-100">
-            <div className="flex items-center gap-2 px-2.5 py-1.5 bg-gray-50 rounded-lg">
-              <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-              <input
-                ref={inputRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("common.search")}
-                className="flex-1 bg-transparent text-sm outline-none text-gray-700 placeholder:text-gray-400"
-              />
-              {query && (
-                <button type="button" onClick={() => setQuery("")}>
-                  <X className="w-3 h-3 text-gray-400" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Options */}
           <ul className="max-h-52 overflow-y-auto py-1">
             {results.length === 0 ? (
               <li className="px-4 py-3 text-sm text-gray-400 text-center">
@@ -150,6 +177,7 @@ export function SearchableSelect({
               results.map((opt) => (
                 <li
                   key={opt.value}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSelect(opt.value)}
                   className={`px-4 py-2.5 text-sm cursor-pointer flex items-center justify-between transition-colors
                     ${opt.value === value ? "bg-green-50 text-green-700 font-medium" : "text-gray-700 hover:bg-gray-50"}

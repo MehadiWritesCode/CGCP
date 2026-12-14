@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { getT } from "@/lib/i18n/server";
 import {
   ArrowRight,
-  Bot,
+  Sparkles,
   BarChart2,
   ShieldCheck,
   MapPin,
@@ -107,7 +107,7 @@ export default async function HeroSection() {
                 variant="outline"
                 className="h-11 w-full sm:w-auto px-5 text-sm text-green-700 border-green-200 bg-white/80 backdrop-blur hover:bg-green-50 gap-2"
               >
-                <Bot className="w-4 h-4" />
+                <Sparkles className="w-4 h-4" />
                 {t("hero.ctaAi")}
               </Button>
             </Link>

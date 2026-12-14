@@ -12,8 +12,8 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Bot } from "lucide-react";
 import { getT } from "@/lib/i18n/server";
+import { Sparkles } from "lucide-react";
 
 export default async function CTASection() {
   const t = await getT();
@@ -27,9 +27,7 @@ export default async function CTASection() {
         <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">
           {t("cta.heading")}
         </h2>
-        <p className="text-gray-400 text-sm mb-7">
-          {t("cta.sub")}
-        </p>
+        <p className="text-gray-400 text-sm mb-7">{t("cta.sub")}</p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link href="/register" className="w-full sm:w-auto">
             <Button className="h-11 px-9 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold w-full shadow-sm shadow-green-200">
@@ -41,7 +39,7 @@ export default async function CTASection() {
               variant="outline"
               className="h-11 px-9 text-sm text-green-600 border-green-200 hover:bg-green-50 w-full gap-2"
             >
-              <Bot className="w-4 h-4" />
+              <Sparkles className="w-4 h-4" />
               {t("hero.ctaAi")}
             </Button>
           </Link>

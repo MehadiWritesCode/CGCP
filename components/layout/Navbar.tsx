@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
-  Bot,
+  MessageCircleQuestion,
   Download,
   Menu,
   X,
@@ -115,7 +115,7 @@ export default function Navbar() {
               className="h-10 px-4 gap-2 rounded-full text-xs font-medium text-green-700 border-green-200 bg-white hover:bg-green-50 hover:border-green-300 shadow-sm transition-all"
             >
               <span className="flex items-center justify-center w-5 h-5 rounded-full bg-green-600">
-                <Bot className="w-3 h-3 text-white" />
+                <MessageCircleQuestion className="w-3 h-3 text-white" />
               </span>
               {t("nav.help")}
             </Button>
@@ -195,7 +195,7 @@ export default function Navbar() {
               >
                 <div className="flex items-center gap-3 p-3 rounded-2xl border border-green-100 bg-gradient-to-br from-green-50 via-white to-emerald-50 hover:border-green-300 transition-colors">
                   <div className="w-10 h-10 rounded-xl bg-green-600 flex items-center justify-center shadow-sm shadow-green-200 shrink-0">
-                    <Bot className="w-5 h-5 text-white" />
+                    <MessageCircleQuestion className="w-5 h-5 text-white" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-gray-900">

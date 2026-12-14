@@ -12,7 +12,7 @@
 
 import {
   MapPin,
-  Bot,
+  Sparkles,
   BarChart3,
   MessageCircle,
   ShieldCheck,
@@ -31,7 +31,7 @@ export default async function FeaturesSection() {
       bg: "bg-green-50",
     },
     {
-      icon: Bot,
+      icon: Sparkles,
       title: t("features.verifyTitle"),
       desc: t("features.verifyDesc"),
       color: "text-purple-600",
